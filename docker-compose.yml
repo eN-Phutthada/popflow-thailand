@@ -35,6 +35,16 @@ services:
       - geoserver_data:/opt/geoserver/data_dir
     restart: unless-stopped
 
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: geonext-osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./osrm-data:/data
+    command: osrm-routed --algorithm mld /data/thailand-latest.osrm
+    restart: unless-stopped
+
 volumes:
   postgis_data:
   geoserver_data:

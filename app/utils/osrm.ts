@@ -127,6 +127,9 @@ interface OsrmApiResponse {
   }>;
 }
 
+const OSRM_BASE_URL =
+  process.env.NEXT_PUBLIC_OSRM_URL ?? 'http://localhost:5000';
+
 let cachedRoutesPromise: Promise<TravelRouteStats[]> | null = null;
 
 export function fetchOsrmRoutes(): Promise<TravelRouteStats[]> {
@@ -136,7 +139,7 @@ export function fetchOsrmRoutes(): Promise<TravelRouteStats[]> {
     TRAVEL_CORRIDORS.map(async (corridor): Promise<TravelRouteStats> => {
       const [lng1, lat1] = corridor.fromCoords;
       const [lng2, lat2] = corridor.toCoords;
-      const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+      const url = `${OSRM_BASE_URL}/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
 
       try {
         const res = await fetch(url);

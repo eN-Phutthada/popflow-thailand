@@ -20,12 +20,12 @@ export default function SidebarPanel({
   loadingRoutes = false,
 }: SidebarPanelProps) {
   return (
-    <div className="w-full rounded-xl bg-white/95 p-2.5 text-sm text-zinc-800 shadow-lg backdrop-blur">
-      <div className="mb-2 border-b border-zinc-200 px-2 pb-2">
-        <div className="text-sm font-bold tracking-tight text-zinc-900">
+    <div className="w-full rounded-xl bg-white/95 p-3 text-sm text-zinc-800 shadow-lg backdrop-blur">
+      <div className="mb-2.5 border-b border-zinc-200 px-1.5 pb-2.5">
+        <div className="text-base font-bold tracking-tight text-zinc-900">
           PopFlow Thailand
         </div>
-        <div className="text-[11px] text-zinc-500">
+        <div className="mt-0.5 text-xs text-zinc-500">
           แผนที่ประชากรและการเดินทาง
         </div>
       </div>
