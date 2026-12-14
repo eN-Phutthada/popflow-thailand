@@ -2,7 +2,7 @@ import MapView from './components/MapView';
 
 export default function Home() {
   return (
-    <main className="h-screen w-full">
+    <main className="h-dvh w-full overflow-hidden">
       <MapView />
     </main>
   );

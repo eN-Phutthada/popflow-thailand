@@ -49,7 +49,8 @@ export interface GeoServerDistrictProps {
 
 export interface TravelCorridor {
   id: string;
-  city: 'bangkok' | 'chiangmai';
+  proCode: string;
+  city: string;
   fromName: string;
   toName: string;
   fromCoords: [number, number];
@@ -60,7 +61,8 @@ export interface TravelCorridor {
 
 export interface TravelRouteStats {
   id: string;
-  city: 'bangkok' | 'chiangmai';
+  proCode: string;
+  city: string;
   fromName: string;
   toName: string;
   commuters: number;

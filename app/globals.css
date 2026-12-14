@@ -12,6 +12,22 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
+@media (max-width: 767px) {
+  .maplibregl-ctrl-bottom-left {
+    bottom: 4.25rem !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .maplibregl-ctrl-top-right {
+    top: 6.75rem !important;
+  }
+
+  .maplibregl-ctrl-bottom-left {
+    bottom: 4.25rem !important;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
