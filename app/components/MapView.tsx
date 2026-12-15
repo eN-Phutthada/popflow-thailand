@@ -7,6 +7,7 @@ import {
   Map as MapLibreMap,
   NavigationControl,
   Popup,
+  type RasterTileSource,
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
@@ -26,188 +27,50 @@ import {
   getFilterRatio,
 } from '../utils/population';
 import { fetchOsrmRoutes } from '../utils/osrm';
+import {
+  buildDistrictsWfsUrl,
+  buildHotspotPopupHtml,
+  buildHotspotsFeatureInfoUrl,
+  buildHotspotsWmsUrl,
+  computeCollectionBbox,
+  easeOutCubic,
+  FIXED_ENTRY_EXIT_STOPS,
+  FIXED_HOTSPOT_STOPS,
+  FIXED_POPULATION_STOPS,
+  FIXED_TRAVEL_STOPS,
+  GEOSERVER_BASEMAP_WMS_URL,
+  GEOSERVER_PROVINCES_WFS_URL,
+  getResponsiveMapPadding,
+  type HotspotProps,
+  LABELS_TILE_URL,
+  normalizeDistrictsCollection,
+  parseHotspotFeatureInfo,
+  readSessionCache,
+  SATELLITE_TILE_URL,
+  writeSessionCache,
+} from '../utils/geoserver';
+import DetailCards from './DetailCards';
 import FilterPanel from './FilterPanel';
+import MapLegend from './MapLegend';
 import SidebarPanel from './SidebarPanel';
 
-interface HotspotProps {
-  amp_code?: string;
-  amp_th: string;
-  pro_code?: string;
-  pro_th: string;
-  lat: number;
-  lng: number;
-  density: number;
-  raw_density?: number;
-}
-
-const GEOSERVER_BASE_URL =
-  process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
-const SATELLITE_TILE_URL =
-  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ?? '';
-
-const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en`;
-
-const GEOSERVER_BASEMAP_WMS_URL = `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:basemap&bbox={bbox-epsg-3857}&width=256&height=256&srs=EPSG:3857&format=image/png&transparent=true`;
-
-function buildHotspotsWfsUrl(proCode: string): string {
-  const base = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:population_hotspots&outputFormat=application/json`;
-  if (proCode === 'ALL') return base;
-  return `${base}&cql_filter=${encodeURIComponent(`pro_code='${proCode}'`)}`;
-}
-
-function buildDistrictsWfsUrl(proCode: string): string {
-  const typeName =
-    proCode === 'ALL'
-      ? 'geonext:districts_population_lite'
-      : 'geonext:districts_population_web';
-  const filter =
-    proCode === 'ALL'
-      ? 'has_data%3Dtrue'
-      : encodeURIComponent(`pro_code='${proCode}'`);
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&cql_filter=${filter}`;
-}
-
-function computeCollectionBbox(
-  fc: FeatureCollection<Geometry, GeoServerDistrictProps>,
-): [[number, number], [number, number]] | null {
-  let minLng = Infinity;
-  let minLat = Infinity;
-  let maxLng = -Infinity;
-  let maxLat = -Infinity;
-
-  const visitRing = (ring: number[][]) => {
-    for (const pt of ring) {
-      if (pt[0] < minLng) minLng = pt[0];
-      if (pt[1] < minLat) minLat = pt[1];
-      if (pt[0] > maxLng) maxLng = pt[0];
-      if (pt[1] > maxLat) maxLat = pt[1];
-    }
-  };
-
-  for (const f of fc.features) {
-    if (f.geometry.type === 'Polygon') {
-      visitRing(f.geometry.coordinates[0] ?? []);
-    } else if (f.geometry.type === 'MultiPolygon') {
-      for (const poly of f.geometry.coordinates) {
-        visitRing(poly[0] ?? []);
-      }
-    }
-  }
-
-  if (!Number.isFinite(minLng)) return null;
-  return [
-    [minLng, minLat],
-    [maxLng, maxLat],
-  ];
-}
-
-function densityToRadiusMeters(density: number): number {
-  const stops: [number, number][] = [
-    [1000, 120],
-    [5000, 300],
-    [12000, 800],
-    [22000, 1800],
-    [35000, 3200],
-    [65000, 5200],
-  ];
-
-  if (density <= stops[0][0]) return stops[0][1];
-  const last = stops[stops.length - 1];
-  if (density >= last[0]) return last[1];
-
-  for (let i = 0; i < stops.length - 1; i++) {
-    const [d1, r1] = stops[i];
-    const [d2, r2] = stops[i + 1];
-    if (density >= d1 && density <= d2) {
-      const t = (density - d1) / (d2 - d1);
-      return r1 + t * (r2 - r1);
-    }
-  }
-  return stops[0][1];
-}
-
-function createGeoCirclePolygon(
-  lng: number,
-  lat: number,
-  radiusMeters: number,
-  steps = radiusMeters < 500 ? 18 : 24,
-): number[][][] {
-  const coords: number[][] = [];
-  const earthRadius = 6378137;
-  const latRad = (lat * Math.PI) / 180;
-
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * 2 * Math.PI;
-    const dx = radiusMeters * Math.cos(angle);
-    const dy = radiusMeters * Math.sin(angle);
-
-    const dLng = (dx / (earthRadius * Math.cos(latRad))) * (180 / Math.PI);
-    const dLat = (dy / earthRadius) * (180 / Math.PI);
-    coords.push([lng + dLng, lat + dLat]);
-  }
-
-  return [coords];
-}
-
-function computePolygonCenter(geometry: Geometry): [number, number] | null {
-  const ring =
-    geometry.type === 'Polygon'
-      ? geometry.coordinates[0]
-      : geometry.type === 'MultiPolygon'
-        ? geometry.coordinates[0]?.[0]
-        : null;
-  if (!ring || ring.length === 0) return null;
-
-  let sumLng = 0;
-  let sumLat = 0;
-  for (const pt of ring) {
-    sumLng += pt[0];
-    sumLat += pt[1];
-  }
-  return [sumLng / ring.length, sumLat / ring.length];
-}
-
-function getResponsiveMapPadding(
-  vertical = 72,
-  horizontal = 48,
-): { top: number; bottom: number; left: number; right: number } {
-  const isDesktop =
-    typeof window !== 'undefined' && window.innerWidth > 767;
-
-  return {
-    top: vertical,
-    bottom: isDesktop ? 84 : 110,
-    left: isDesktop ? 330 : horizontal,
-    right: horizontal,
-  };
-}
-
-const FIXED_POPULATION_STOPS = [0, 30000, 60000, 90000, 120000, 150000, 180000];
-const FIXED_HOTSPOT_STOPS = [1000, 5000, 12000, 22000, 35000, 65000];
-const FIXED_ENTRY_EXIT_STOPS = [0, 50000, 100000, 150000, 200000, 250000, 300000];
-const FIXED_TRAVEL_STOPS = [0, 40000, 80000, 120000];
-
 export default function MapView() {
-  const [rawHotspots, setRawHotspots] = useState<FeatureCollection<
-    Geometry,
-    HotspotProps
-  > | null>(null);
-  const hotspotRequestIdRef = useRef<number>(0);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const selectedAmpCodeRef = useRef<string | null>(null);
+  const selectedProvinceCodeRef = useRef<string>('10');
+  const districtRatioMapRef = useRef<{
+    mapByCode: Map<string, number>;
+    mapByName: Map<string, number>;
+  }>({ mapByCode: new Map(), mapByName: new Map() });
   const filterRef = useRef<DemographicFilter>(DEFAULT_DEMOGRAPHIC_FILTER);
   const activeTabRef = useRef<MenuTab>('density');
   const densityViewModeRef = useRef<'polygon' | 'circles'>('polygon');
   const provinceCacheRef = useRef<
     Map<string, FeatureCollection<Geometry, GeoServerDistrictProps>>
   >(new Map());
-  const hotspotCacheRef = useRef<
-    Map<string, FeatureCollection<Geometry, HotspotProps>>
-  >(new Map());
+  const prevDistrictMetricsRef = useRef<Map<string, number>>(new Map());
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -288,66 +151,12 @@ export default function MapView() {
     filter.age60Plus,
   ]);
 
-  const filteredHotspotGeoJson = useMemo<
-    FeatureCollection<Geometry, HotspotProps>
-  >(() => {
-    if (
-      activeTab !== 'density' ||
-      densityViewMode !== 'circles' ||
-      !rawHotspots
-    ) {
-      return { type: 'FeatureCollection', features: [] };
-    }
-
-    const features = rawHotspots.features
-      .map((f) => {
-        const geomCoords =
-          f.geometry?.type === 'Point'
-            ? (f.geometry.coordinates as [number, number])
-            : null;
-        const lng = Number(f.properties.lng ?? geomCoords?.[0] ?? 0);
-        const lat = Number(f.properties.lat ?? geomCoords?.[1] ?? 0);
-        const rawDensity = Number(f.properties.density ?? 0);
-
-        const multiplier =
-          (f.properties.amp_code
-            ? districtRatioMap.mapByCode.get(f.properties.amp_code)
-            : undefined) ??
-          districtRatioMap.mapByName.get(
-            `${f.properties.pro_th}:${f.properties.amp_th}`,
-          ) ??
-          districtRatioMap.mapByName.get(f.properties.amp_th) ??
-          1;
-
-        const filteredDensity = Math.round(rawDensity * multiplier);
-        return { f, lng, lat, rawDensity, filteredDensity };
-      })
-      .filter((item) => item.filteredDensity > 0)
-      .sort((a, b) => b.filteredDensity - a.filteredDensity)
-      .map(({ f, lng, lat, rawDensity, filteredDensity }) => ({
-        type: 'Feature' as const,
-        properties: {
-          ...f.properties,
-          lng,
-          lat,
-          density: filteredDensity,
-          raw_density: rawDensity,
-        },
-        geometry: {
-          type: 'Polygon' as const,
-          coordinates: createGeoCirclePolygon(
-            lng,
-            lat,
-            densityToRadiusMeters(filteredDensity),
-          ),
-        },
-      }));
-
-    return {
-      type: 'FeatureCollection',
-      features,
-    };
-  }, [activeTab, densityViewMode, rawHotspots, districtRatioMap]);
+  const hotspotEnvScale = useMemo(() => {
+    const ratios = Array.from(districtRatioMap.mapByCode.values());
+    if (ratios.length === 0) return 1;
+    const sum = ratios.reduce((acc, val) => acc + val, 0);
+    return sum / ratios.length;
+  }, [districtRatioMap]);
 
   const activeSelectedHotspot = useMemo(() => {
     if (!selectedHotspot) return null;
@@ -429,7 +238,7 @@ export default function MapView() {
     for (const p of districts) {
       const metricValue =
         activeTab === 'entry-exit'
-          ? computeEntryExitByGender(p, metricFilter).trafficVolume
+          ? computeEntryExitByGender(p, metricFilter).netFlow
           : computeFilteredPopulation(p, metricFilter);
 
       metrics.set(p.amp_code, metricValue);
@@ -447,44 +256,6 @@ export default function MapView() {
     filter.age60Plus,
   ]);
 
-  const loadHotspotsForProvince = useCallback(async (proCode: string) => {
-    const requestId = ++hotspotRequestIdRef.current;
-
-    const cached = hotspotCacheRef.current.get(proCode);
-    if (cached) {
-      setRawHotspots(cached);
-      setLoadingProvince(false);
-      return;
-    }
-
-    setRawHotspots(null);
-    setLoadingProvince(true);
-
-    try {
-      const res = await fetch(buildHotspotsWfsUrl(proCode));
-      if (!res.ok) {
-        throw new Error(`GeoServer Hotspots WFS error (${res.status})`);
-      }
-      const raw = (await res.json()) as FeatureCollection<
-        Geometry,
-        HotspotProps
-      >;
-
-      if (requestId !== hotspotRequestIdRef.current) return;
-
-      hotspotCacheRef.current.set(proCode, raw);
-      setRawHotspots(raw);
-    } catch (err) {
-      if (requestId === hotspotRequestIdRef.current) {
-        console.error('Error loading GeoServer population_hotspots:', err);
-      }
-    } finally {
-      if (requestId === hotspotRequestIdRef.current) {
-        setLoadingProvince(false);
-      }
-    }
-  }, []);
-
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
@@ -493,6 +264,19 @@ export default function MapView() {
     const map = new MapLibreMap({
       container: mapContainerRef.current,
       attributionControl: false,
+      dragPan: {
+        linearity: 0.25,
+        deceleration: 2200,
+        maxSpeed: 1600,
+      },
+      scrollZoom: {
+        around: 'center',
+      },
+      fadeDuration: 150,
+      maxTileCacheSize: 512,
+      canvasContextAttributes: {
+        preserveDrawingBuffer: true,
+      },
       pixelRatio:
         typeof window !== 'undefined'
           ? Math.min(window.devicePixelRatio, 2)
@@ -526,10 +310,10 @@ export default function MapView() {
             id: 'background-layer',
             type: 'background',
             paint: {
-              'background-color': '#dbeafe',
+              'background-color': '#1e293b',
             },
             layout: {
-              visibility: 'none',
+              visibility: 'visible',
             },
           },
           {
@@ -556,13 +340,14 @@ export default function MapView() {
             : []),
         ],
       },
-      center: [100.54, 13.76],
-      zoom: 10,
+      center: [100.65, 13.70],
+      zoom: 9.8,
       minZoom: 4,
-      maxZoom: 16.5,
+      maxZoom: 16,
       maxBounds: [
         [95.0, 4.0],
         [106.5, 23.0],
+
       ],
     });
 
@@ -575,50 +360,29 @@ export default function MapView() {
 
     map.on('load', async () => {
       try {
-        const [provRes, distRes] = await Promise.all([
-          fetch(GEOSERVER_PROVINCES_WFS_URL),
-          fetch(buildDistrictsWfsUrl('10')),
-        ]);
-        if (!distRes.ok)
-          throw new Error(`GeoServer WFS error (${distRes.status})`);
-
-        if (provRes.ok) {
-          const provJson = (await provRes.json()) as FeatureCollection<
-            Geometry,
-            ProvinceOption
-          >;
-          const list = provJson.features
-            .map((f) => f.properties)
-            .sort((a, b) => a.pro_th.localeCompare(b.pro_th, 'th'));
-          setProvinces(list);
+        const cachedProvinces = readSessionCache<ProvinceOption[]>('provinces');
+        if (cachedProvinces && cachedProvinces.length > 0) {
+          setProvinces(cachedProvinces);
         }
 
-        const data = (await distRes.json()) as FeatureCollection<
+        const cachedBangkok = readSessionCache<
+          FeatureCollection<Geometry, GeoServerDistrictProps>
+        >('districts:10');
+
+        const initialDistricts: FeatureCollection<
           Geometry,
           GeoServerDistrictProps
-        >;
+        > = cachedBangkok
+            ? normalizeDistrictsCollection(cachedBangkok)
+            : { type: 'FeatureCollection', features: [] };
 
-        const withCenters: FeatureCollection<Geometry, GeoServerDistrictProps> =
-        {
-          ...data,
-          features: data.features.map((f) => {
-            const center = computePolygonCenter(f.geometry);
-            return {
-              ...f,
-              properties: {
-                ...f.properties,
-                center_lng: center?.[0],
-                center_lat: center?.[1],
-              },
-            };
-          }),
-        };
-
-        provinceCacheRef.current.set('10', withCenters);
+        if (cachedBangkok) {
+          provinceCacheRef.current.set('10', initialDistricts);
+        }
 
         map.addSource('districts-data', {
           type: 'geojson',
-          data: withCenters,
+          data: initialDistricts,
           promoteId: 'amp_code',
         });
 
@@ -629,6 +393,8 @@ export default function MapView() {
           paint: {
             'fill-color': '#93c5fd',
             'fill-opacity': 0.5,
+            'fill-color-transition': { duration: 280, delay: 0 },
+            'fill-opacity-transition': { duration: 280, delay: 0 },
           },
         });
 
@@ -655,68 +421,34 @@ export default function MapView() {
           },
         });
 
+        map.addSource('hotspots-wms', {
+          type: 'raster',
+          tiles: [buildHotspotsWmsUrl('10')],
+          tileSize: 256,
+          maxzoom: 14,
+        });
+
+        map.addLayer({
+          id: 'hotspots-wms-layer',
+          type: 'raster',
+          source: 'hotspots-wms',
+          layout: {
+            visibility: 'none',
+          },
+          paint: {
+            'raster-opacity': 0.9,
+            'raster-fade-duration': 0,
+          },
+        });
+
         if (map.getLayer('satellite-labels-layer')) {
           map.moveLayer('satellite-labels-layer');
         }
 
-        // GeoServer WFS Lat/Lng Hotspot Circles (geographic Polygons attached to map)
-        map.addSource('hotspots-data', {
-          type: 'geojson',
-          data: { type: 'FeatureCollection', features: [] },
-        });
-
-        const [, h2, h3, h4, h5, h6] = FIXED_HOTSPOT_STOPS;
-        const densityExpr: ['to-number', ['get', 'density'], number] = [
-          'to-number',
-          ['get', 'density'],
-          0,
-        ];
-
-        map.addLayer({
-          id: 'hotspots-circles',
-          type: 'fill',
-          source: 'hotspots-data',
-          layout: {
-            visibility: 'none',
-          },
-          paint: {
-            'fill-color': [
-              'step',
-              densityExpr,
-              '#e0f2fe', // 1,000+
-              h2,
-              '#93c5fd', // 5,000+
-              h3,
-              '#60a5fa', // 12,000+
-              h4,
-              '#3b82f6', // 22,000+
-              h5,
-              '#6366f1', // 35,000+
-              h6,
-              '#6d28d9', // 65,000+
-            ],
-            'fill-opacity': 0.65,
-          },
-        });
-
-        map.addLayer({
-          id: 'hotspots-circles-outline',
-          type: 'line',
-          source: 'hotspots-data',
-          layout: {
-            visibility: 'none',
-          },
-          paint: {
-            'line-color': '#ffffff',
-            'line-opacity': 0.85,
-            'line-width': 1.2,
-          },
-        });
-
-        // OSRM Travel Routes Source & Layers
         map.addSource('travel-routes', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
+          promoteId: 'id',
         });
 
         map.addLayer({
@@ -730,8 +462,25 @@ export default function MapView() {
           },
           paint: {
             'line-color': '#0f172a',
-            'line-opacity': 0.65,
+            'line-opacity': 0.78,
             'line-width': 9,
+          },
+        });
+
+        map.addLayer({
+          id: 'travel-routes-selected',
+          type: 'line',
+          source: 'travel-routes',
+          filter: ['==', ['get', 'id'], ''],
+          layout: {
+            'line-cap': 'round',
+            'line-join': 'round',
+            visibility: 'none',
+          },
+          paint: {
+            'line-color': '#facc15',
+            'line-opacity': 0.95,
+            'line-width': 13,
           },
         });
 
@@ -745,87 +494,81 @@ export default function MapView() {
             visibility: 'none',
           },
           paint: {
-            'line-color': '#f59e0b',
-            'line-opacity': 0.92,
+            'line-color': '#38bdf8',
+            'line-opacity': 0.94,
             'line-width': 5,
           },
         });
 
         let lastHoveredAmpCode: string | null = null;
-        let lastHoveredHotspotKey: string | null = null;
         let lastHoveredRouteId: string | null = null;
+        let hotspotClickAbort: AbortController | null = null;
 
-        // Instant hover tooltip for Hotspot circles (updates HTML only when switching points)
-        map.on('mousemove', 'hotspots-circles', (e) => {
-          map.getCanvas().style.cursor = 'pointer';
-          lastHoveredAmpCode = null;
-          const feature = e.features?.[0];
-          const pt = feature?.properties as HotspotProps | undefined;
-          if (!pt) return;
-
-          const lng = Number(pt.lng ?? e.lngLat.lng);
-          const lat = Number(pt.lat ?? e.lngLat.lat);
-          const key = `${pt.amp_code ?? pt.amp_th}-${lat}-${lng}`;
-
-          if (key === lastHoveredHotspotKey) {
-            popup.setLngLat([lng, lat]);
+        map.on('click', async (e) => {
+          if (
+            activeTabRef.current !== 'density' ||
+            densityViewModeRef.current !== 'circles'
+          ) {
             return;
           }
 
-          lastHoveredHotspotKey = key;
-          popup
-            .setLngLat([lng, lat])
-            .setHTML(
-              `<div style="color:#111827;font-size:12px;">
-                <strong>${pt.amp_th}</strong> <span style="color:#6b7280;">${pt.pro_th}</span><br/>
-                ความหนาแน่น: <strong>${Number(pt.density).toLocaleString()}</strong> คน/จุด<br/>
-                <span style="color:#6b7280;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
-              </div>`,
-            )
-            .addTo(map);
-        });
+          if (hotspotClickAbort) hotspotClickAbort.abort();
+          const controller = new AbortController();
+          hotspotClickAbort = controller;
 
-        map.on('mouseleave', 'hotspots-circles', () => {
-          map.getCanvas().style.cursor = '';
-          lastHoveredHotspotKey = null;
+          try {
+            const url = buildHotspotsFeatureInfoUrl(
+              map,
+              e.point,
+              selectedProvinceCodeRef.current,
+            );
+            const res = await fetch(url, { signal: controller.signal });
+            if (res.ok) {
+              const info = (await res.json()) as FeatureCollection<
+                Geometry,
+                HotspotProps
+              >;
+              if (controller.signal.aborted) return;
+
+              const parsed = parseHotspotFeatureInfo(
+                info,
+                e.lngLat,
+                districtRatioMapRef.current,
+              );
+              if (parsed) {
+                const { hotspotData } = parsed;
+                lastHoveredAmpCode = null;
+                setSelectedDistrict(null);
+                setSelectedHotspot(hotspotData);
+                setMobileFilterOpen(false);
+
+                popup
+                  .setLngLat([hotspotData.lng, hotspotData.lat])
+                  .setHTML(buildHotspotPopupHtml(hotspotData))
+                  .addTo(map);
+                return;
+              }
+            }
+          } catch (err) {
+            if ((err as { name?: string })?.name === 'AbortError') return;
+            console.error('WMS GetFeatureInfo error:', err);
+          }
+
+          const hitDistricts = map.queryRenderedFeatures(e.point, {
+            layers: ['districts-fill'],
+          });
+          const props = hitDistricts[0]?.properties as
+            | GeoServerDistrictProps
+            | undefined;
+          if (!props) return;
+          lastHoveredAmpCode = null;
           popup.remove();
-        });
-
-        map.on('click', 'hotspots-circles', (e) => {
-          const feature = e.features?.[0];
-          const pt = feature?.properties as HotspotProps | undefined;
-          if (!pt) return;
-
-          const lng = Number(pt.lng ?? e.lngLat.lng);
-          const lat = Number(pt.lat ?? e.lngLat.lat);
-          const hotspotData: HotspotProps = {
-            ...pt,
-            lng,
-            lat,
-            density: Number(pt.density ?? 0),
-          };
-
-          setSelectedDistrict(null);
-          setSelectedHotspot(hotspotData);
-          setMobileFilterOpen(false);
-          setSelectedDistrict(null);
-          setSelectedHotspot(hotspotData);
-
-          popup
-            .setLngLat([lng, lat])
-            .setHTML(
-              `<div style="color:#111827;font-size:12px;">
-                <strong>${hotspotData.amp_th}</strong> <span style="color:#6b7280;">${hotspotData.pro_th}</span><br/>
-                ความหนาแน่น: <strong>${hotspotData.density.toLocaleString()}</strong> คน/จุด<br/>
-                <span style="color:#6b7280;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
-              </div>`,
-            )
-            .addTo(map);
+          setSelectedHotspot(null);
+          setSelectedDistrict(props);
         });
 
         map.on('mousemove', 'districts-fill', (e) => {
           if (activeTabRef.current === 'travel') return;
-          if (lastHoveredHotspotKey) return;
 
           map.getCanvas().style.cursor = 'pointer';
           const props = e.features?.[0]?.properties as
@@ -834,11 +577,10 @@ export default function MapView() {
           if (!props) return;
 
           if (props.amp_code === selectedAmpCodeRef.current) {
-            lastHoveredAmpCode = null;
-            popup.remove();
-            setMobileFilterOpen(false);
-            setSelectedHotspot(null);
-            setSelectedDistrict(props);
+            if (lastHoveredAmpCode !== null) {
+              lastHoveredAmpCode = null;
+              popup.remove();
+            }
             return;
           }
 
@@ -850,10 +592,13 @@ export default function MapView() {
           lastHoveredAmpCode = props.amp_code;
           const currentFilter = filterRef.current;
           const currentTab = activeTabRef.current;
-          const metricLine =
+          const entryExitStats =
             currentTab === 'entry-exit'
-              ? `เข้า-ออก: <strong>${computeEntryExitByGender(props, currentFilter).trafficVolume.toLocaleString()}</strong> คน/วัน`
-              : `ประชากร: <strong>${computeFilteredPopulation(props, currentFilter).toLocaleString()}</strong> คน`;
+              ? computeEntryExitByGender(props, currentFilter)
+              : null;
+          const metricLine = entryExitStats
+            ? `สุทธิ: <strong style="color:${entryExitStats.netFlow >= 0 ? '#047857' : '#c2410c'}">${entryExitStats.netFlow >= 0 ? '+' : ''}${entryExitStats.netFlow.toLocaleString()}</strong> คน/วัน`
+            : `ประชากร: <strong>${computeFilteredPopulation(props, currentFilter).toLocaleString()}</strong> คน`;
 
           popup
             .setLngLat(e.lngLat)
@@ -920,15 +665,11 @@ export default function MapView() {
 
         map.on('click', 'districts-fill', (e) => {
           if (activeTabRef.current === 'travel') return;
-
           if (
             activeTabRef.current === 'density' &&
             densityViewModeRef.current === 'circles'
           ) {
-            const hitHotspots = map.queryRenderedFeatures(e.point, {
-              layers: ['hotspots-circles'],
-            });
-            if (hitHotspots.length > 0) return;
+            return;
           }
 
           const props = e.features?.[0]?.properties as
@@ -974,18 +715,60 @@ export default function MapView() {
             .addTo(map);
         });
 
-        setRawGeoJson(withCenters);
-        if (typeof window !== 'undefined' && window.innerWidth > 767) {
-          map.setPadding(getResponsiveMapPadding(72, 48));
+        if (cachedBangkok) {
+          setRawGeoJson(initialDistricts);
+        }
+        map.setPadding(getResponsiveMapPadding());
+
+        const [provRes, distRes] = await Promise.all([
+          fetch(GEOSERVER_PROVINCES_WFS_URL),
+          fetch(buildDistrictsWfsUrl('10')),
+        ]);
+
+        if (provRes.ok) {
+          const provJson = (await provRes.json()) as FeatureCollection<
+            Geometry,
+            ProvinceOption
+          >;
+          const list = provJson.features
+            .map((f) => f.properties)
+            .sort((a, b) => a.pro_th.localeCompare(b.pro_th, 'th'));
+          writeSessionCache('provinces', list);
+          setProvinces(list);
+        }
+
+        if (distRes.ok) {
+          const data = (await distRes.json()) as FeatureCollection<
+            Geometry,
+            GeoServerDistrictProps
+          >;
+          const withCenters = normalizeDistrictsCollection(data);
+          provinceCacheRef.current.set('10', withCenters);
+          writeSessionCache('districts:10', withCenters);
+
+          const distSource = map.getSource('districts-data') as
+            | GeoJSONSource
+            | undefined;
+          distSource?.setData(withCenters);
+          prevDistrictMetricsRef.current.clear();
+          setRawGeoJson(withCenters);
+        } else if (!cachedBangkok) {
+          throw new Error(`GeoServer WFS error (${distRes.status})`);
         }
       } catch (err) {
         console.error('Error loading GeoServer WFS data:', err);
       }
     });
 
+    const handleResizePadding = () => {
+      map.setPadding(getResponsiveMapPadding());
+    };
+    window.addEventListener('resize', handleResizePadding);
+
     mapRef.current = map;
 
     return () => {
+      window.removeEventListener('resize', handleResizePadding);
       map.remove();
       mapRef.current = null;
     };
@@ -1011,8 +794,11 @@ export default function MapView() {
     if (activeTab !== 'travel') return;
 
     let cancelled = false;
-    setLoadingRoutes(true);
-    fetchOsrmRoutes(selectedProvinceCode)
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setLoadingRoutes(true);
+        return fetchOsrmRoutes(selectedProvinceCode);
+      })
       .then((data) => {
         if (!cancelled) setRoutes(data);
       })
@@ -1039,110 +825,147 @@ export default function MapView() {
     }
 
     if (districtMetrics) {
+      const prevMap = prevDistrictMetricsRef.current;
       for (const [ampCode, metric] of districtMetrics) {
-        map.setFeatureState(
-          { source: 'districts-data', id: ampCode },
-          { metric },
-        );
+        if (prevMap.get(ampCode) !== metric) {
+          map.setFeatureState(
+            { source: 'districts-data', id: ampCode },
+            { metric },
+          );
+          prevMap.set(ampCode, metric);
+        }
       }
     }
 
     if (legendStops && legendStops.length === 7) {
-      const [, t2, t3, t4, t5, t6, t7] = legendStops;
+      const [t1, t2, t3, t4, t5, t6, t7] = legendStops;
       const metricExpr: ['coalesce', ['feature-state', 'metric'], number] = [
         'coalesce',
         ['feature-state', 'metric'],
         0,
       ];
 
-      map.setPaintProperty('districts-fill', 'fill-color', [
-        'case',
-        ['==', metricExpr, 0],
-        'rgba(148, 163, 184, 0.10)',
-        [
-          'step',
+      if (activeTab === 'entry-exit') {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'interpolate',
+          ['linear'],
           metricExpr,
+          t1,
+          '#c2410c',
+          t2,
+          '#f97316',
+          t3,
+          '#fbbf24',
+          t4,
           '#f8fafc',
-          t2,
-          '#e0f2fe',
-          t3,
-          '#93c5fd',
-          t4,
-          '#60a5fa',
           t5,
-          '#3b82f6',
+          '#6ee7b7',
           t6,
-          '#6366f1',
+          '#10b981',
           t7,
-          '#6d28d9',
-        ],
-      ]);
+          '#047857',
+        ]);
 
-      map.setPaintProperty('districts-fill', 'fill-opacity', [
-        'case',
-        ['==', metricExpr, 0],
-        0.1,
-        [
-          'step',
-          metricExpr,
-          0.18,
-          t2,
-          0.26,
-          t3,
-          0.34,
-          t4,
-          0.42,
-          t5,
+        map.setPaintProperty('districts-fill', 'fill-opacity', [
+          'interpolate',
+          ['linear'],
+          ['abs', metricExpr],
+          0,
+          0.22,
+          3000,
+          0.36,
+          8000,
           0.48,
-          t6,
-          0.54,
-          t7,
-          0.6,
-        ],
-      ]);
+          15000,
+          0.62,
+        ]);
+      } else {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'case',
+          ['==', metricExpr, 0],
+          'rgba(148, 163, 184, 0.10)',
+          [
+            'step',
+            metricExpr,
+            '#f8fafc',
+            t2,
+            '#e0f2fe',
+            t3,
+            '#93c5fd',
+            t4,
+            '#60a5fa',
+            t5,
+            '#3b82f6',
+            t6,
+            '#6366f1',
+            t7,
+            '#6d28d9',
+          ],
+        ]);
+
+        map.setPaintProperty('districts-fill', 'fill-opacity', [
+          'case',
+          ['==', metricExpr, 0],
+          0.1,
+          [
+            'step',
+            metricExpr,
+            0.18,
+            t2,
+            0.26,
+            t3,
+            0.34,
+            t4,
+            0.42,
+            t5,
+            0.48,
+            t6,
+            0.54,
+            t7,
+            0.6,
+          ],
+        ]);
+      }
     }
   }, [districtMetrics, activeTab, densityViewMode, legendStops]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.getLayer('hotspots-circles')) return;
+    if (!map || !map.getLayer('hotspots-wms-layer')) return;
 
     const showCircles =
       activeTab === 'density' && densityViewMode === 'circles';
-    const visibility = showCircles ? 'visible' : 'none';
-
-    map.setLayoutProperty('hotspots-circles', 'visibility', visibility);
-    if (map.getLayer('hotspots-circles-outline')) {
-      map.setLayoutProperty(
-        'hotspots-circles-outline',
-        'visibility',
-        visibility,
-      );
-    }
+    map.setLayoutProperty(
+      'hotspots-wms-layer',
+      'visibility',
+      showCircles ? 'visible' : 'none',
+    );
 
     if (showCircles) {
-      void loadHotspotsForProvince(selectedProvinceCode);
+      const source = map.getSource('hotspots-wms') as
+        | RasterTileSource
+        | undefined;
+      source?.setTiles([
+        buildHotspotsWmsUrl(selectedProvinceCode, hotspotEnvScale),
+      ]);
     }
-  }, [
-    activeTab,
-    densityViewMode,
-    selectedProvinceCode,
-    loadHotspotsForProvince,
-  ]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    const source = map?.getSource('hotspots-data') as GeoJSONSource | undefined;
-    if (!source) return;
-    source.setData(filteredHotspotGeoJson);
-  }, [filteredHotspotGeoJson]);
+  }, [activeTab, densityViewMode, selectedProvinceCode, hotspotEnvScale]);
 
   useEffect(() => {
     selectedAmpCodeRef.current = selectedDistrict?.amp_code ?? null;
+    selectedProvinceCodeRef.current = selectedProvinceCode;
+    districtRatioMapRef.current = districtRatioMap;
     filterRef.current = filter;
     activeTabRef.current = activeTab;
     densityViewModeRef.current = densityViewMode;
-  }, [selectedDistrict, filter, activeTab, densityViewMode]);
+  }, [
+    selectedDistrict,
+    selectedProvinceCode,
+    districtRatioMap,
+    filter,
+    activeTab,
+    densityViewMode,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1162,6 +985,9 @@ export default function MapView() {
     const visible = activeTab === 'travel' ? 'visible' : 'none';
     map.setLayoutProperty('travel-routes-layer', 'visibility', visible);
     map.setLayoutProperty('travel-routes-casing', 'visibility', visible);
+    if (map.getLayer('travel-routes-selected')) {
+      map.setLayoutProperty('travel-routes-selected', 'visibility', visible);
+    }
 
     if (activeTab !== 'travel') return;
 
@@ -1188,45 +1014,82 @@ export default function MapView() {
     const source = map.getSource('travel-routes') as GeoJSONSource;
     source.setData(routeGeoJson);
 
-    if (legendStops && legendStops.length === 4) {
-      const [, r2, r3, r4] = legendStops;
+    if (legendStops && legendStops.length === 5) {
+      const [r1, r2, r3, r4, r5] = legendStops;
       map.setPaintProperty('travel-routes-layer', 'line-color', [
-        'step',
+        'interpolate',
+        ['linear'],
         ['get', 'filteredCommuters'],
-        '#10b981',
+        r1,
+        '#38bdf8',
         r2,
-        '#f59e0b',
+        '#3b82f6',
         r3,
-        '#f97316',
+        '#a855f7',
         r4,
+        '#f43f5e',
+        r5,
         '#e11d48',
       ]);
       map.setPaintProperty('travel-routes-layer', 'line-width', [
-        'step',
-        ['get', 'filteredCommuters'],
-        3,
-        r2,
-        5,
-        r3,
-        7,
-        r4,
-        9,
+        'interpolate',
+        ['exponential', 2],
+        ['zoom'],
+        10,
+        ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 0.8, r2, 1.2, r3, 1.65, r4, 2.15, r5, 2.65],
+        16,
+        ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 51, r2, 77, r3, 106, r4, 138, r5, 170],
       ]);
       map.setPaintProperty('travel-routes-casing', 'line-width', [
-        'step',
-        ['get', 'filteredCommuters'],
-        5,
-        r2,
-        8,
-        r3,
+        'interpolate',
+        ['exponential', 2],
+        ['zoom'],
         10,
-        r4,
-        12,
+        ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 1.25, r2, 1.75, r3, 2.25, r4, 2.8, r5, 3.35],
+        16,
+        ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 80, r2, 112, r3, 144, r4, 179, r5, 214],
       ]);
+      if (map.getLayer('travel-routes-selected')) {
+        map.setPaintProperty('travel-routes-selected', 'line-width', [
+          'interpolate',
+          ['exponential', 2],
+          ['zoom'],
+          10,
+          ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 1.85, r2, 2.45, r3, 3.05, r4, 3.7, r5, 4.35],
+          16,
+          ['interpolate', ['linear'], ['get', 'filteredCommuters'], r1, 118, r2, 157, r3, 195, r4, 237, r5, 278],
+        ]);
+      }
     }
   }, [activeTab, filteredRoutes, legendStops]);
 
-  const handleSelectProvince = async (proCode: string) => {
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer('travel-routes-selected')) return;
+
+    map.setFilter('travel-routes-selected', [
+      '==',
+      ['get', 'id'],
+      selectedRouteId ?? '',
+    ]);
+
+    map.setPaintProperty(
+      'travel-routes-layer',
+      'line-opacity',
+      selectedRouteId
+        ? ['case', ['==', ['get', 'id'], selectedRouteId], 1, 0.35]
+        : 0.92,
+    );
+    map.setPaintProperty(
+      'travel-routes-casing',
+      'line-opacity',
+      selectedRouteId
+        ? ['case', ['==', ['get', 'id'], selectedRouteId], 0.85, 0.25]
+        : 0.65,
+    );
+  }, [selectedRouteId, activeTab]);
+
+  const handleSelectProvince = useCallback(async (proCode: string) => {
     setSelectedProvinceCode(proCode);
     setSelectedDistrict(null);
     setSelectedHotspot(null);
@@ -1239,20 +1102,43 @@ export default function MapView() {
 
     const cached = provinceCacheRef.current.get(proCode);
     if (cached) {
+      prevDistrictMetricsRef.current.clear();
       (map.getSource('districts-data') as GeoJSONSource).setData(cached);
       setRawGeoJson(cached);
       const bbox = computeCollectionBbox(cached);
       if (bbox) {
         map.fitBounds(bbox, {
-          padding: getResponsiveMapPadding(72, 48),
+          padding: getResponsiveMapPadding(),
           maxZoom: 10.5,
           duration: 900,
+          easing: easeOutCubic,
         });
       }
       return;
     }
 
-    setLoadingProvince(true);
+    const sessionCached = readSessionCache<
+      FeatureCollection<Geometry, GeoServerDistrictProps>
+    >(`districts:${proCode}`);
+    if (sessionCached) {
+      const normalized = normalizeDistrictsCollection(sessionCached);
+      provinceCacheRef.current.set(proCode, normalized);
+      prevDistrictMetricsRef.current.clear();
+      (map.getSource('districts-data') as GeoJSONSource).setData(normalized);
+      setRawGeoJson(normalized);
+      const bbox = computeCollectionBbox(normalized);
+      if (bbox) {
+        map.fitBounds(bbox, {
+          padding: getResponsiveMapPadding(),
+          maxZoom: 10.5,
+          duration: 900,
+          easing: easeOutCubic,
+        });
+      }
+    } else {
+      setLoadingProvince(true);
+    }
+
     try {
       const res = await fetch(buildDistrictsWfsUrl(proCode));
       if (!res.ok) throw new Error(`GeoServer WFS error (${res.status})`);
@@ -1260,39 +1146,33 @@ export default function MapView() {
         Geometry,
         GeoServerDistrictProps
       >;
-      const withCenters: FeatureCollection<Geometry, GeoServerDistrictProps> = {
-        ...data,
-        features: data.features.map((f) => {
-          const center = computePolygonCenter(f.geometry);
-          return {
-            ...f,
-            properties: {
-              ...f.properties,
-              center_lng: center?.[0],
-              center_lat: center?.[1],
-            },
-          };
-        }),
-      };
+      const withCenters = normalizeDistrictsCollection(data);
 
       provinceCacheRef.current.set(proCode, withCenters);
+      writeSessionCache(`districts:${proCode}`, withCenters);
+      prevDistrictMetricsRef.current.clear();
       (map.getSource('districts-data') as GeoJSONSource).setData(withCenters);
       setRawGeoJson(withCenters);
 
-      const bbox = computeCollectionBbox(withCenters);
-      if (bbox) {
-        map.fitBounds(bbox, {
-          padding: getResponsiveMapPadding(72, 48),
-          maxZoom: 10.5,
-          duration: 900,
-        });
+      if (!sessionCached) {
+        const bbox = computeCollectionBbox(withCenters);
+        if (bbox) {
+          map.fitBounds(bbox, {
+            padding: getResponsiveMapPadding(),
+            maxZoom: 10.5,
+            duration: 900,
+            easing: easeOutCubic,
+          });
+        }
       }
     } catch (err) {
-      console.error('Error loading province districts:', err);
+      if (!sessionCached) {
+        console.error('Error loading province districts:', err);
+      }
     } finally {
       setLoadingProvince(false);
     }
-  };
+  }, []);
 
   const toggleBasemap = (mode: 'satellite' | 'flat') => {
     setBasemapMode(mode);
@@ -1311,10 +1191,10 @@ export default function MapView() {
         mode === 'satellite' ? 'visible' : 'none',
       );
     }
-    map.setLayoutProperty(
+    map.setPaintProperty(
       'background-layer',
-      'visibility',
-      mode === 'flat' ? 'visible' : 'none',
+      'background-color',
+      mode === 'flat' ? '#dbeafe' : '#1e293b',
     );
     map.setLayoutProperty(
       'geoserver-basemap-layer',
@@ -1323,20 +1203,56 @@ export default function MapView() {
     );
   };
 
-  const handleSelectDistrict = (district: GeoServerDistrictProps) => {
-    if (activeTab === 'travel') return;
-    setSelectedDistrict(district);
-    setSelectedHotspot(null);
+  const handleSelectDistrict = useCallback(
+    (district: GeoServerDistrictProps) => {
+      if (activeTabRef.current === 'travel') return;
+      setSelectedDistrict(district);
+      setSelectedHotspot(null);
+      setMobileFilterOpen(false);
+      if (district.center_lng && district.center_lat) {
+        mapRef.current?.flyTo({
+          center: [district.center_lng, district.center_lat],
+          padding: getResponsiveMapPadding(),
+          zoom: 9.8,
+          curve: 1.15,
+          speed: 1.1,
+          duration: 1000,
+          easing: easeOutCubic,
+        });
+      }
+    },
+    [],
+  );
+
+  const handleCloseMobileFilter = useCallback(() => {
     setMobileFilterOpen(false);
-    if (district.center_lng && district.center_lat) {
-      mapRef.current?.flyTo({
-        center: [district.center_lng, district.center_lat],
-        padding: getResponsiveMapPadding(72, 48),
-        zoom: 12,
-        duration: 900,
-      });
-    }
-  };
+  }, []);
+
+  const handleDensityViewModeChange = useCallback(
+    (mode: 'polygon' | 'circles') => {
+      setDensityViewMode(mode);
+      if (mode === 'polygon') {
+        setSelectedHotspot(null);
+      } else {
+        setSelectedDistrict(null);
+      }
+    },
+    [],
+  );
+
+  const handleCloseDistrict = useCallback(() => setSelectedDistrict(null), []);
+  const handleCloseRoute = useCallback(() => setSelectedRouteId(null), []);
+  const handleCloseHotspot = useCallback(() => {
+    setSelectedHotspot(null);
+    popupRef.current?.remove();
+  }, []);
+  const handleSelectDistrictFromHotspot = useCallback(
+    (district: GeoServerDistrictProps) => {
+      setSelectedHotspot(null);
+      setSelectedDistrict(district);
+    },
+    [],
+  );
 
   const isDemographicFiltered =
     !filter.male ||
@@ -1352,16 +1268,13 @@ export default function MapView() {
   const selectedEntryExit = selectedDistrict
     ? computeEntryExitByGender(selectedDistrict, filter)
     : null;
-  const subDistrictList = selectedDistrict?.sub_districts
-    ? selectedDistrict.sub_districts
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    : [];
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
-      <div ref={mapContainerRef} className="h-full w-full" />
+      <div
+        ref={mapContainerRef}
+        className="h-full w-full"
+      />
 
       {/* Top / Left Stack: 3-Tab Menu + FilterPanel */}
       <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-col gap-2 md:top-3 md:right-auto md:left-3 md:w-72 md:gap-2.5">
@@ -1400,7 +1313,7 @@ export default function MapView() {
             loadingProvince={loadingProvince}
             districts={districts}
             onSelectDistrict={handleSelectDistrict}
-            onCloseMobile={() => setMobileFilterOpen(false)}
+            onCloseMobile={handleCloseMobileFilter}
           />
         </div>
       </div>
@@ -1419,455 +1332,30 @@ export default function MapView() {
         </div>
       )}
 
-      {/* Legend */}
-      {legendStops && legendStops.length > 0 && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-10 rounded-xl bg-white/95 px-3 py-2 text-zinc-800 shadow-lg md:right-auto md:bottom-3 md:left-1/2 md:w-[90vw] md:max-w-md md:-translate-x-1/2 md:px-3.5 md:py-2.5">
-          <div className="mb-1 text-[10px] font-semibold text-zinc-700 md:mb-1.5 md:text-[11px]">
-            {activeTab === 'travel'
-              ? 'ความหนาแน่นการเดินทาง (คน/วัน)'
-              : activeTab === 'entry-exit'
-                ? 'ปริมาณเข้า–ออกเขต (คน/วัน)'
-                : densityViewMode === 'circles'
-                  ? 'ความหนาแน่นระดับพิกัด (คน/จุด)'
-                  : 'จำนวนประชากร (คน)'}
-          </div>
-          <div
-            className="h-2 w-full rounded-full border border-zinc-200/80 md:h-2.5"
-            style={{
-              backgroundImage:
-                activeTab === 'travel'
-                  ? 'linear-gradient(90deg, rgba(16,185,129,0.9) 0%, rgba(245,158,11,0.92) 33%, rgba(249,115,22,0.94) 66%, rgba(225,29,72,0.95) 100%)'
-                  : 'linear-gradient(90deg, rgba(248,250,252,0.9) 0%, rgba(224,242,254,0.95) 17%, rgba(147,197,253,0.95) 34%, rgba(96,165,250,0.95) 50%, rgba(59,130,246,0.95) 67%, rgba(99,102,241,0.95) 84%, rgba(109,40,217,0.95) 100%)',
-            }}
-          />
-          <div className="mt-1 flex items-center justify-between text-[10px] font-medium text-zinc-700 tabular-nums md:text-[11px]">
-            {legendStops.map((stop, idx) => (
-              <span key={`${activeTab}-${densityViewMode}-${idx}`}>
-                {stop.toLocaleString()}
-                {idx === legendStops.length - 1 ? '+' : ''}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      <MapLegend
+        activeTab={activeTab}
+        densityViewMode={densityViewMode}
+        basemapMode={basemapMode}
+        legendStops={legendStops}
+        onDensityViewModeChange={handleDensityViewModeChange}
+        onBasemapModeChange={toggleBasemap}
+      />
 
-      {/* Bottom-Right Controls: Density View Mode + Basemap Switcher */}
-      <div className="absolute right-2.5 bottom-24 z-10 flex flex-col items-end gap-1.5 md:right-3 md:bottom-20 lg:bottom-3">
-        {activeTab === 'density' && (
-          <div className="flex gap-1 rounded-lg bg-white/95 p-1 text-[11px] shadow-lg md:text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setDensityViewMode('polygon');
-                setSelectedHotspot(null);
-              }}
-              className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${densityViewMode === 'polygon'
-                ? 'bg-zinc-900 text-white shadow-sm'
-                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-                }`}
-            >
-              รายเขต
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDensityViewMode('circles');
-                setSelectedDistrict(null);
-              }}
-              className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${densityViewMode === 'circles'
-                ? 'bg-zinc-900 text-white shadow-sm'
-                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-                }`}
-            >
-              วงกลม Lat/Lng
-            </button>
-          </div>
-        )}
-
-        <div className="flex gap-1 rounded-lg bg-white/95 p-1 text-[11px] shadow-lg md:text-xs">
-          <button
-            type="button"
-            onClick={() => toggleBasemap('flat')}
-            className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${basemapMode === 'flat'
-              ? 'bg-zinc-900 text-white shadow-sm'
-              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-              }`}
-          >
-            แผนที่เรียบ
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleBasemap('satellite')}
-            className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${basemapMode === 'satellite'
-              ? 'bg-zinc-900 text-white shadow-sm'
-              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-              }`}
-          >
-            ดาวเทียม
-          </button>
-        </div>
-      </div>
-
-      {/* Selected District or Route Detail (Bottom Sheet on Mobile, Right Card on Desktop) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-14 md:z-10">
-        {activeTab !== 'travel' && selectedDistrict && selectedEntryExit && (
-          <div className="pointer-events-auto thin-scrollbar max-h-[62dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-96 md:rounded-xl md:bg-white/95 md:p-5 md:shadow-lg">
-            <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
-            <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-              <div>
-                <h2 className="text-base font-bold text-zinc-900 md:text-lg">
-                  {selectedDistrict.amp_th} ({selectedDistrict.amp_en})
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  รหัส {selectedDistrict.csv_id || selectedDistrict.amp_code} •{' '}
-                  {selectedDistrict.pro_th}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDistrict(null)}
-                aria-label="ปิดรายละเอียดเขต"
-                className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="h-4 w-4"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M18 6 6 18M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="mt-3.5 space-y-3.5 text-sm">
-              {activeTab === 'density' && (
-                <>
-                  <div className="rounded-lg bg-zinc-50 p-3">
-                    <div className="text-xs text-zinc-500">
-                      {isDemographicFiltered
-                        ? 'จำนวนประชากรตามตัวกรอง'
-                        : 'จำนวนประชากรทั้งหมด'}
-                    </div>
-                    <div className="text-xl font-bold text-zinc-900">
-                      {selectedFilteredPop.toLocaleString()} คน
-                      {isDemographicFiltered && (
-                        <span className="ml-1.5 text-xs font-normal text-zinc-500">
-                          (ยอดเต็ม{' '}
-                          {Number(selectedDistrict.population).toLocaleString()})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-1.5 font-semibold text-zinc-700">
-                      สัดส่วนเพศ
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="rounded-lg bg-blue-50 p-2.5 text-blue-900">
-                        <div className="text-xs text-blue-600">
-                          ชาย ({selectedDistrict.male_percent}%)
-                        </div>
-                        <div className="font-semibold">
-                          {Number(selectedDistrict.male_count).toLocaleString()} คน
-                        </div>
-                      </div>
-                      <div className="rounded-lg bg-pink-50 p-2.5 text-pink-900">
-                        <div className="text-xs text-pink-600">
-                          หญิง ({selectedDistrict.female_percent}%)
-                        </div>
-                        <div className="font-semibold">
-                          {Number(selectedDistrict.female_count).toLocaleString()}{' '}
-                          คน
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-1.5 font-semibold text-zinc-700">
-                      ช่วงอายุ
-                    </div>
-                    <div className="space-y-2.5 rounded-lg border border-zinc-200 p-3">
-                      {[
-                        {
-                          label: '0–14 ปี',
-                          pct: Number(selectedDistrict.age_0_14_percent),
-                          count: Number(selectedDistrict.age_0_14_count),
-                        },
-                        {
-                          label: '15–24 ปี',
-                          pct: Number(selectedDistrict.age_15_24_percent),
-                          count: Number(selectedDistrict.age_15_24_count),
-                        },
-                        {
-                          label: '25–59 ปี',
-                          pct: Number(selectedDistrict.age_25_59_percent),
-                          count: Number(selectedDistrict.age_25_59_count),
-                        },
-                        {
-                          label: '60+ ปี',
-                          pct: Number(selectedDistrict.age_60_plus_percent),
-                          count: Number(selectedDistrict.age_60_plus_count),
-                        },
-                      ].map((age) => (
-                        <div key={age.label} className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-zinc-700">
-                              {age.label} ({age.pct}%)
-                            </span>
-                            <span className="font-semibold text-zinc-900 tabular-nums">
-                              {age.count.toLocaleString()} คน
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
-                            <div
-                              className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-                              style={{
-                                width: `${Math.min(100, Math.max(0, age.pct))}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {activeTab === 'entry-exit' && (
-                <div className="space-y-3">
-                  <div className="rounded-lg bg-zinc-50 p-3">
-                    <div className="text-xs text-zinc-500">
-                      ปริมาณเข้า–ออกรวม (ตามตัวกรอง)
-                    </div>
-                    <div className="text-xl font-bold text-zinc-900">
-                      {selectedEntryExit.trafficVolume.toLocaleString()} คน/วัน
-                    </div>
-                    <div className="mt-0.5 text-xs text-zinc-600">
-                      สุทธิ:{' '}
-                      <span
-                        className={
-                          selectedEntryExit.netFlow >= 0
-                            ? 'font-semibold text-emerald-700'
-                            : 'font-semibold text-amber-700'
-                        }
-                      >
-                        {selectedEntryExit.netFlow >= 0 ? '+' : ''}
-                        {selectedEntryExit.netFlow.toLocaleString()} คน/วัน
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-lg bg-emerald-50 p-3 text-emerald-950">
-                      <div className="text-xs font-medium text-emerald-700">
-                        เข้าเขต/วัน
-                      </div>
-                      <div className="text-base font-bold">
-                        +{selectedEntryExit.entryTotal.toLocaleString()}
-                      </div>
-                      <div className="mt-1 space-y-0.5 text-xs text-emerald-800">
-                        <div>
-                          ชาย: {selectedEntryExit.entryMale.toLocaleString()}
-                        </div>
-                        <div>
-                          หญิง: {selectedEntryExit.entryFemale.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg bg-amber-50 p-3 text-amber-950">
-                      <div className="text-xs font-medium text-amber-700">
-                        ออกเขต/วัน
-                      </div>
-                      <div className="text-base font-bold">
-                        -{selectedEntryExit.exitTotal.toLocaleString()}
-                      </div>
-                      <div className="mt-1 space-y-0.5 text-xs text-amber-800">
-                        <div>
-                          ชาย: {selectedEntryExit.exitMale.toLocaleString()}
-                        </div>
-                        <div>
-                          หญิง: {selectedEntryExit.exitFemale.toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {subDistrictList.length > 0 && (
-                <div className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-500">
-                  <span className="font-medium text-zinc-700">แขวง/ตำบล: </span>
-                  {subDistrictList.join(', ')}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'travel' && selectedRoute && (
-          <div className="pointer-events-auto w-full shrink-0 rounded-t-2xl bg-white/95 p-4 text-sm text-zinc-800 shadow-2xl md:w-96 md:rounded-xl md:p-5 md:shadow-lg">
-            <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
-            <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-              <div>
-                <h2 className="text-base font-bold text-zinc-900">
-                  {selectedRoute.fromName} → {selectedRoute.toName}
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  เส้นทางการเดินทาง (OSRM)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedRouteId(null)}
-                aria-label="ปิดรายละเอียดเส้นทาง"
-                className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="h-4 w-4"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M18 6 6 18M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-sm">
-              <div className="rounded-lg bg-zinc-50 p-3">
-                <div className="text-xs text-zinc-500">ความหนาแน่นผู้เดินทาง</div>
-                <div className="text-xl font-bold text-rose-600">
-                  {Number(selectedRoute.filteredCommuters).toLocaleString()} คน/วัน
-                </div>
-              </div>
-              <div className="flex justify-between text-xs text-zinc-600">
-                <span>ระยะทาง / เวลา</span>
-                <span className="font-semibold text-zinc-900">
-                  {selectedRoute.distanceKm > 0
-                    ? `${selectedRoute.distanceKm} กม. (${selectedRoute.durationMin} นาที)`
-                    : '-'}
-                </span>
-              </div>
-              <div className="flex justify-between text-xs text-zinc-600">
-                <span>ช่วงเวลาเร่งด่วน</span>
-                <span className="font-semibold text-zinc-900">
-                  {selectedRoute.peakHour}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'density' &&
-          densityViewMode === 'circles' &&
-          activeSelectedHotspot &&
-          !selectedDistrict && (
-            <div className="pointer-events-auto w-full shrink-0 rounded-t-2xl bg-white/95 p-4 text-sm text-zinc-800 shadow-2xl md:w-96 md:rounded-xl md:p-5 md:shadow-lg">
-              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
-              <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-                <div>
-                  <h2 className="text-base font-bold text-zinc-900 md:text-lg">
-                    {activeSelectedHotspot.amp_th}
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    {activeSelectedHotspot.pro_th} • จุดความหนาแน่นประชากร
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedHotspot(null);
-                    popupRef.current?.remove();
-                  }}
-                  aria-label="ปิดรายละเอียดจุดพิกัด"
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="h-4 w-4"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M18 6 6 18M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="mt-3 space-y-2.5 text-sm">
-                <div className="rounded-lg bg-zinc-50 p-3">
-                  <div className="text-xs text-zinc-500">
-                    {isDemographicFiltered
-                      ? 'ความหนาแน่นระดับพิกัด (ตามตัวกรอง)'
-                      : 'ความหนาแน่นระดับพิกัด'}
-                  </div>
-                  <div className="text-xl font-bold text-indigo-600 tabular-nums">
-                    {Number(activeSelectedHotspot.density).toLocaleString()} คน/จุด
-                    {isDemographicFiltered &&
-                      activeSelectedHotspot.raw_density !== undefined && (
-                        <span className="ml-1.5 text-xs font-normal text-zinc-500">
-                          (ยอดเต็ม{' '}
-                          {Number(
-                            activeSelectedHotspot.raw_density,
-                          ).toLocaleString()}
-                          )
-                        </span>
-                      )}
-                  </div>
-                </div>
-
-                <div className="flex justify-between text-xs text-zinc-600">
-                  <span>พิกัด (Lat, Lng)</span>
-                  <span className="font-mono font-semibold text-zinc-900">
-                    {Number(activeSelectedHotspot.lat).toFixed(5)},{' '}
-                    {Number(activeSelectedHotspot.lng).toFixed(5)}
-                  </span>
-                </div>
-
-                {districts.find(
-                  (d) =>
-                    d.amp_code === activeSelectedHotspot.amp_code ||
-                    d.amp_th === activeSelectedHotspot.amp_th,
-                ) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const matched = districts.find(
-                          (d) =>
-                            d.amp_code === activeSelectedHotspot.amp_code ||
-                            d.amp_th === activeSelectedHotspot.amp_th,
-                        );
-                        if (matched) {
-                          setSelectedHotspot(null);
-                          setSelectedDistrict(matched);
-                        }
-                      }}
-                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
-                    >
-                      ดูข้อมูลประชากรทั้งเขต {activeSelectedHotspot.amp_th} →
-                    </button>
-                  )}
-              </div>
-            </div>
-          )}
-      </div>
+      <DetailCards
+        activeTab={activeTab}
+        densityViewMode={densityViewMode}
+        selectedDistrict={selectedDistrict}
+        selectedRoute={selectedRoute}
+        activeSelectedHotspot={activeSelectedHotspot}
+        districts={districts}
+        isDemographicFiltered={isDemographicFiltered}
+        selectedFilteredPop={selectedFilteredPop}
+        selectedEntryExit={selectedEntryExit}
+        onCloseDistrict={handleCloseDistrict}
+        onCloseRoute={handleCloseRoute}
+        onCloseHotspot={handleCloseHotspot}
+        onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
+      />
     </div>
   );
 }
