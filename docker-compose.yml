@@ -35,6 +35,18 @@ services:
       - geoserver_data:/opt/geoserver/data_dir
     restart: unless-stopped
 
+  nginx-cache:
+    image: nginx:1.27-alpine
+    container_name: geonext-nginx-cache
+    depends_on:
+      - geoserver
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx/geoserver-cache.conf:/etc/nginx/conf.d/default.conf:ro
+      - nginx_wms_cache:/var/cache/nginx/geoserver
+    restart: unless-stopped
+
   osrm:
     image: ghcr.io/project-osrm/osrm-backend:latest
     container_name: geonext-osrm
@@ -48,3 +60,4 @@ services:
 volumes:
   postgis_data:
   geoserver_data:
+  nginx_wms_cache:
