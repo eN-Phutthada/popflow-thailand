@@ -26,7 +26,7 @@ export default function SidebarPanel({
   hasActiveFilter = false,
 }: SidebarPanelProps) {
   return (
-    <div className="w-full rounded-xl bg-white/95 p-2.5 text-sm text-zinc-800 shadow-lg backdrop-blur md:p-3">
+    <div className="w-full rounded-xl bg-white/95 p-2.5 text-sm text-zinc-800 shadow-lg md:p-3">
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:block md:px-1.5 md:pb-2.5">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -33,7 +33,7 @@ type SearchSuggestion =
     district: GeoServerDistrictProps;
   };
 
-export default function FilterPanel({
+const FilterPanel = memo(function FilterPanel({
   filter,
   onFilterChange,
   provinces,
@@ -467,6 +467,7 @@ export default function FilterPanel({
             <input
               type="text"
               role="combobox"
+              aria-controls="filter-search-listbox"
               aria-expanded={showSuggestions && searchLower.length > 0}
               aria-activedescendant={
                 activeIndex >= 0 && suggestions[activeIndex]
@@ -490,6 +491,7 @@ export default function FilterPanel({
 
             {showSuggestions && searchLower.length > 0 && (
               <div
+                id="filter-search-listbox"
                 role="listbox"
                 className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
               >
@@ -656,4 +658,6 @@ export default function FilterPanel({
       )}
     </div>
   );
-}
+});
+
+export default FilterPanel;
