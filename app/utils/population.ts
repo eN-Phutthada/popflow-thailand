@@ -116,10 +116,6 @@ export interface DistrictPopulationStats {
   dailyExit: number;
 }
 
-/**
- * แปลงเปอร์เซ็นต์เป็นจำนวนเต็มด้วย Largest Remainder Method
- * เพื่อให้ผลรวมของทุกกลุ่มเท่ากับ total พอดี
- */
 export function allocateCountsByPercent(total: number, percents: number[]): number[] {
   const exact = percents.map((p) => (total * p) / 100);
   const floors = exact.map((v) => Math.floor(v));

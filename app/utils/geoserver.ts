@@ -14,7 +14,7 @@ export interface HotspotProps {
   raw_density?: number;
 }
 
-const SESSION_CACHE_PREFIX = 'geonext:wfs:v1:';
+const SESSION_CACHE_PREFIX = 'geonext:wfs:v2:';
 
 export function readSessionCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -40,24 +40,19 @@ export function writeSessionCache<T>(key: string, value: T): void {
 
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
-export const GEOSERVER_BASE_URL =
-  process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
-export const SATELLITE_TILE_URL =
-  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
+export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
+export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
 export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ?? '';
 
 export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en`;
 
 export const GEOSERVER_BASEMAP_WMS_URL = `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:basemap&bbox={bbox-epsg-3857}&width=256&height=256&srs=EPSG:3857&format=image/png&transparent=true`;
 
-export const FIXED_POPULATION_STOPS = [
-  0, 30000, 60000, 90000, 120000, 150000, 180000,
-];
+export const FIXED_POPULATION_STOPS = [0, 30000, 60000, 90000, 120000, 150000, 180000,];
 export const FIXED_HOTSPOT_STOPS = [1000, 5000, 12000, 22000, 35000, 65000];
-export const FIXED_ENTRY_EXIT_STOPS = [
-  -15000, -8000, -3000, 0, 3000, 8000, 15000,
-];
+export const FIXED_ENTRY_EXIT_STOPS = [-15000, -8000, -3000, 0, 3000, 8000, 15000,];
 export const FIXED_TRAVEL_STOPS = [0, 20000, 50000, 90000, 120000];
 
 export function buildHotspotsWmsUrl(proCode: string, envScale = 1): string {
@@ -163,16 +158,54 @@ export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
   </div>`;
 }
 
+export function buildTravelCorridorsMvtUrl(proCode?: string): string {
+  const params = new URLSearchParams({
+    service: 'WMS',
+    version: '1.1.1',
+    request: 'GetMap',
+    layers: 'geonext:travel_corridors',
+    srs: 'EPSG:3857',
+    width: '512',
+    height: '512',
+    format: 'application/vnd.mapbox-vector-tile',
+    buffer: '32',
+  });
+  if (proCode && proCode !== 'ALL') {
+    params.set('cql_filter', `pro_code='${proCode}'`);
+  }
+  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
+const DISTRICT_WFS_PROPS =
+  'csv_id,amp_code,amp_th,amp_en,pro_code,pro_th,area_sqkm,has_data,population,male_percent,female_percent,male_count,female_count,age_0_14_percent,age_15_24_percent,age_25_59_percent,age_60_plus_percent,age_0_14_count,age_15_24_count,age_25_59_count,age_60_plus_count,daily_entry,daily_exit,sub_districts,center_lng,center_lat';
+
+export function buildDistrictsMvtUrl(proCode: string): string {
+  if (proCode === 'ALL') {
+    return `${GEOSERVER_BASE_URL}/gwc/service/wmts?REQUEST=GetTile&SERVICE=WMTS&VERSION=1.0.0&LAYER=geonext:districts_mvt&STYLE=&TILEMATRIX={z}&TILEMATRIXSET=WebMercatorQuad&FORMAT=application/vnd.mapbox-vector-tile&TILECOL={x}&TILEROW={y}`;
+  }
+
+  const params = new URLSearchParams({
+    service: 'WMS',
+    version: '1.1.1',
+    request: 'GetMap',
+    layers: 'geonext:districts_mvt',
+    srs: 'EPSG:3857',
+    width: '512',
+    height: '512',
+    format: 'application/vnd.mapbox-vector-tile',
+    buffer: '16',
+    cql_filter: `pro_code='${proCode}'`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
 export function buildDistrictsWfsUrl(proCode: string): string {
-  const typeName =
-    proCode === 'ALL'
-      ? 'geonext:districts_population_web'
-      : 'geonext:districts_population_web';
+  const typeName = 'geonext:districts_population_web';
   const filter =
     proCode === 'ALL'
       ? 'has_data%3Dtrue'
       : encodeURIComponent(`pro_code='${proCode}'`);
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&cql_filter=${filter}`;
+  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}`;
 }
 
 export function computeCollectionBbox(
@@ -193,19 +226,33 @@ export function computeCollectionBbox(
   };
 
   for (const f of fc.features) {
-    if (f.geometry.type === 'Polygon') {
+    if (f.geometry?.type === 'Polygon') {
       visitRing(f.geometry.coordinates[0] ?? []);
-    } else if (f.geometry.type === 'MultiPolygon') {
+    } else if (f.geometry?.type === 'MultiPolygon') {
       for (const poly of f.geometry.coordinates) {
         visitRing(poly[0] ?? []);
+      }
+    } else if (
+      f.properties.center_lng !== undefined &&
+      f.properties.center_lat !== undefined
+    ) {
+      const lng = Number(f.properties.center_lng);
+      const lat = Number(f.properties.center_lat);
+      if (Number.isFinite(lng) && Number.isFinite(lat)) {
+        if (lng < minLng) minLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lng > maxLng) maxLng = lng;
+        if (lat > maxLat) maxLat = lat;
       }
     }
   }
 
   if (!Number.isFinite(minLng)) return null;
+  const padLng = maxLng - minLng < 0.25 ? 0.14 : 0.08;
+  const padLat = maxLat - minLat < 0.25 ? 0.14 : 0.08;
   return [
-    [minLng, minLat],
-    [maxLng, maxLat],
+    [minLng - padLng, minLat - padLat],
+    [maxLng + padLng, maxLat + padLat],
   ];
 }
 
@@ -233,13 +280,20 @@ export function normalizeDistrictsCollection(
   return {
     ...fc,
     features: fc.features.map((f) => {
-      const center = computePolygonCenter(f.geometry);
+      const hasCenter =
+        f.properties.center_lng !== undefined &&
+        f.properties.center_lat !== undefined;
+      const center = hasCenter
+        ? null
+        : f.geometry
+          ? computePolygonCenter(f.geometry)
+          : null;
       return {
         ...f,
         properties: {
           ...f.properties,
-          center_lng: center?.[0],
-          center_lat: center?.[1],
+          center_lng: hasCenter ? Number(f.properties.center_lng) : center?.[0],
+          center_lat: hasCenter ? Number(f.properties.center_lat) : center?.[1],
         },
       };
     }),
