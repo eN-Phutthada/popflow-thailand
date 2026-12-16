@@ -1,6 +1,10 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Geometry } from 'geojson';
-import type { GeoServerDistrictProps } from '../types/geo';
+import type {
+  DemographicFilter,
+  GeoServerDistrictProps,
+  MenuTab,
+} from '../types/geo';
 
 export interface HotspotProps {
   hotspot_id?: string;
@@ -42,9 +46,10 @@ export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
 export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  'http://localhost:8081/tiles/satellite/{z}/{y}/{x}';
 
-export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ?? '';
+export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
+  `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:labels&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
 
 export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en`;
 
@@ -67,7 +72,7 @@ export function buildHotspotsWmsUrl(proCode: string, envScale = 1): string {
     height: '512',
     format: 'image/png',
     transparent: 'true',
-    buffer: '512',
+    buffer: '256',
     format_options: 'antialiasing:on',
   });
   if (proCode !== 'ALL') {
@@ -79,10 +84,13 @@ export function buildHotspotsWmsUrl(proCode: string, envScale = 1): string {
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
-export function buildHotspotsFeatureInfoUrl(
+function buildWmsFeatureInfoUrl(
   map: MapLibreMap,
   point: { x: number; y: number },
+  layers: string,
+  styles: string,
   proCode: string,
+  extra?: Record<string, string>,
 ): string {
   const bounds = map.getBounds();
   const canvas = map.getCanvas();
@@ -96,9 +104,9 @@ export function buildHotspotsFeatureInfoUrl(
     service: 'WMS',
     version: '1.1.1',
     request: 'GetFeatureInfo',
-    layers: 'geonext:population_hotspots',
-    query_layers: 'geonext:population_hotspots',
-    styles: 'geonext:population_hotspots_style',
+    layers,
+    query_layers: layers,
+    styles,
     srs: 'EPSG:4326',
     bbox,
     width: String(width),
@@ -107,11 +115,26 @@ export function buildHotspotsFeatureInfoUrl(
     y: String(y),
     info_format: 'application/json',
     feature_count: '1',
+    ...extra,
   });
   if (proCode !== 'ALL') {
     params.set('cql_filter', `pro_code='${proCode}'`);
   }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}`;
+}
+
+export function buildHotspotsFeatureInfoUrl(
+  map: MapLibreMap,
+  point: { x: number; y: number },
+  proCode: string,
+): string {
+  return buildWmsFeatureInfoUrl(
+    map,
+    point,
+    'geonext:population_hotspots',
+    'geonext:population_hotspots_style',
+    proCode,
+  );
 }
 
 export function parseHotspotFeatureInfo(
@@ -158,45 +181,130 @@ export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
   </div>`;
 }
 
-export function buildTravelCorridorsMvtUrl(proCode?: string): string {
+export function buildTravelCorridorsWmsUrl(
+  proCode: string,
+  envScale = 1,
+): string {
   const params = new URLSearchParams({
     service: 'WMS',
     version: '1.1.1',
     request: 'GetMap',
     layers: 'geonext:travel_corridors',
+    styles: 'geonext:travel_corridors_style',
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'application/vnd.mapbox-vector-tile',
+    format: 'image/png',
+    transparent: 'true',
     buffer: '32',
+    format_options: 'antialiasing:on',
   });
   if (proCode && proCode !== 'ALL') {
     params.set('cql_filter', `pro_code='${proCode}'`);
   }
+  if (Math.abs(envScale - 1) > 0.005) {
+    params.set('env', `scale:${envScale.toFixed(2)}`);
+  }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
+export function buildTravelCorridorsFeatureInfoUrl(
+  map: MapLibreMap,
+  point: { x: number; y: number },
+  proCode: string,
+): string {
+  return buildWmsFeatureInfoUrl(
+    map,
+    point,
+    'geonext:travel_corridors',
+    'geonext:travel_corridors_style',
+    proCode,
+    { buffer: '24', feature_count: '8' },
+  );
+}
+
+export function buildTravelCorridorsWfsUrl(proCode: string): string {
+  const filter =
+    proCode && proCode !== 'ALL'
+      ? `&cql_filter=${encodeURIComponent(`pro_code='${proCode}'`)}`
+      : '';
+  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:travel_corridors&outputFormat=application/json${filter}`;
 }
 
 const DISTRICT_WFS_PROPS =
   'csv_id,amp_code,amp_th,amp_en,pro_code,pro_th,area_sqkm,has_data,population,male_percent,female_percent,male_count,female_count,age_0_14_percent,age_15_24_percent,age_25_59_percent,age_60_plus_percent,age_0_14_count,age_15_24_count,age_25_59_count,age_60_plus_count,daily_entry,daily_exit,sub_districts,center_lng,center_lat';
 
-export function buildDistrictsMvtUrl(proCode: string): string {
-  if (proCode === 'ALL') {
-    return `${GEOSERVER_BASE_URL}/gwc/service/wmts?REQUEST=GetTile&SERVICE=WMTS&VERSION=1.0.0&LAYER=geonext:districts_mvt&STYLE=&TILEMATRIX={z}&TILEMATRIXSET=WebMercatorQuad&FORMAT=application/vnd.mapbox-vector-tile&TILECOL={x}&TILEROW={y}`;
-  }
+export function buildDistrictsWmsUrl(
+  proCode: string,
+  activeTab: MenuTab,
+  densityViewMode: 'polygon' | 'circles',
+  filter: DemographicFilter,
+): string {
+  const isOutlineOnly =
+    activeTab === 'travel' ||
+    (activeTab === 'density' && densityViewMode === 'circles');
+
+  const style = isOutlineOnly
+    ? 'geonext:districts_outline_style'
+    : activeTab === 'entry-exit'
+      ? 'geonext:districts_entry_exit_style'
+      : 'geonext:districts_density_style';
+
+  const envParts = isOutlineOnly
+    ? [`op:${activeTab === 'travel' ? '0.55' : '0.95'}`]
+    : [
+        `m:${filter.male ? 1 : 0}`,
+        `f:${filter.female ? 1 : 0}`,
+        `a0:${filter.age0To14 ? 1 : 0}`,
+        `a15:${filter.age15To24 ? 1 : 0}`,
+        `a25:${filter.age25To59 ? 1 : 0}`,
+        `a60:${filter.age60Plus ? 1 : 0}`,
+      ];
 
   const params = new URLSearchParams({
     service: 'WMS',
     version: '1.1.1',
     request: 'GetMap',
-    layers: 'geonext:districts_mvt',
+    layers: 'geonext:districts_population_web',
+    styles: style,
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'application/vnd.mapbox-vector-tile',
-    buffer: '16',
-    cql_filter: `pro_code='${proCode}'`,
+    format: 'image/png',
+    transparent: 'true',
+    format_options: 'antialiasing:on',
+    cql_filter: proCode === 'ALL' ? 'has_data=true' : `pro_code='${proCode}'`,
+    env: envParts.join(';'),
   });
+
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
+export function buildDistrictsFeatureInfoUrl(
+  map: MapLibreMap,
+  point: { x: number; y: number },
+  proCode: string,
+): string {
+  return buildWmsFeatureInfoUrl(
+    map,
+    point,
+    'geonext:districts_population_web',
+    'geonext:districts_density_style',
+    proCode,
+  );
+}
+
+export function buildProvinceFeatureInfoUrl(
+  map: MapLibreMap,
+  point: { x: number; y: number },
+): string {
+  return buildWmsFeatureInfoUrl(
+    map,
+    point,
+    'geonext:thailand_provinces',
+    'geonext:thailand_provinces_style',
+    'ALL',
+  );
 }
 
 export function buildDistrictsWfsUrl(proCode: string): string {
