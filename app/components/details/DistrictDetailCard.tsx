@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import type { GeoServerDistrictProps, MenuTab } from '../../types/geo';
 import type { computeEntryExitByGender } from '../../utils/population';
 import CloseIcon from './CloseIcon';
@@ -26,6 +27,15 @@ export default function DistrictDetailCard({
   onClose,
   onStartCompare,
 }: DistrictDetailCardProps) {
+  const {
+    sheetRef,
+    snap,
+    snapHeightClass,
+    cycleSnap,
+    sheetTouchHandlers,
+    handlePointerHandlers,
+  } = useBottomSheetDrag({ onClose });
+
   const subDistrictList = useMemo(
     () =>
       district.sub_districts
@@ -84,8 +94,28 @@ export default function DistrictDetailCard({
   }, [district, entryExit, districts]);
 
   return (
-    <div className="pointer-events-auto thin-scrollbar max-h-[62dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-xl md:bg-white md:p-3.5 md:shadow-lg lg:w-96 lg:p-5">
-      <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
+    <div
+      ref={sheetRef}
+      {...sheetTouchHandlers}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-5 ${snapHeightClass}`}
+    >
+      <div
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+        {...handlePointerHandlers}
+      >
+        <button
+          type="button"
+          onClick={cycleSnap}
+          aria-label={
+            snap === 'expanded'
+              ? 'ย่อหน้าต่าง'
+              : snap === 'peek'
+                ? 'เปิดขนาดกลาง'
+                : 'ขยายหน้าต่าง'
+          }
+          className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
+        />
+      </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900 md:text-lg">
@@ -111,7 +141,7 @@ export default function DistrictDetailCard({
           type="button"
           onClick={onClose}
           aria-label="ปิดรายละเอียดเขต"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
         >
           <CloseIcon />
         </button>

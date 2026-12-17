@@ -16,7 +16,7 @@ export default function DataDictionaryModal({
       onClick={onClose}
     >
       <div
-        className="thin-scrollbar max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 text-sm text-zinc-800 shadow-2xl"
+        className="animate-panel-in thin-scrollbar max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200/85 bg-white p-5 text-sm text-zinc-800 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-3">

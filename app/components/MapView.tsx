@@ -58,6 +58,12 @@ import {
   writeSessionCache,
 } from '../utils/geoserver';
 import {
+  buildDistrictsCsv,
+  buildRoutesCsv,
+  captureMapPng,
+  downloadTextFile,
+} from '../utils/exportData';
+import {
   buildTravelLineColorExpr,
   buildTravelLineWidthExpr,
   isSoftwareWebGL,
@@ -65,6 +71,7 @@ import {
 import { useMapKeyboard } from '../hooks/useMapKeyboard';
 import CompareDistrictsCard from './CompareDistrictsCard';
 import DetailCards from './DetailCards';
+import ExportConfirmModal from './ExportConfirmModal';
 import FilterPanel from './FilterPanel';
 import MapLegend from './MapLegend';
 import MapBanners from './MapBanners';
@@ -114,6 +121,12 @@ export default function MapView() {
   const [routeMinCommuters, setRouteMinCommuters] = useState<number>(0);
   const [routePeakFilter, setRoutePeakFilter] = useState<PeakHourBucket>('all');
   const [showRanking, setShowRanking] = useState<boolean>(false);
+  const [pendingExport, setPendingExport] = useState<{
+    format: 'csv' | 'png';
+    filename: string;
+    scopeLabel: string;
+    detailLabel: string;
+  } | null>(null);
   const [comparePrimary, setComparePrimary] =
     useState<GeoServerDistrictProps | null>(null);
   const [compareSecondary, setCompareSecondary] =
@@ -2171,6 +2184,57 @@ export default function MapView() {
     }
   }, [handleSelectProvince]);
 
+  const handleExportCsv = useCallback(() => {
+    const scope =
+      selectedProvinceCode === 'ALL' ? 'thailand' : `pro-${selectedProvinceCode}`;
+    const filename =
+      activeTab === 'travel'
+        ? `popflow-routes-${scope}.csv`
+        : `popflow-${activeTab}-${scope}.csv`;
+    const detailLabel =
+      activeTab === 'travel'
+        ? `${filteredTravelRoutes.length.toLocaleString()} เส้นทาง (ตามตัวกรอง)`
+        : `${districts.length.toLocaleString()} เขต/อำเภอ (ตามตัวกรอง)`;
+    setPendingExport({
+      format: 'csv',
+      filename,
+      scopeLabel: selectedProvinceLabel,
+      detailLabel,
+    });
+  }, [
+    activeTab,
+    districts.length,
+    filteredTravelRoutes.length,
+    selectedProvinceCode,
+    selectedProvinceLabel,
+  ]);
+
+  const handleExportPng = useCallback(() => {
+    if (!mapRef.current) return;
+    const scope =
+      selectedProvinceCode === 'ALL' ? 'thailand' : `pro-${selectedProvinceCode}`;
+    setPendingExport({
+      format: 'png',
+      filename: `popflow-${activeTab}-${scope}.png`,
+      scopeLabel: selectedProvinceLabel,
+      detailLabel: 'ภาพแผนที่มุมมองปัจจุบัน',
+    });
+  }, [activeTab, selectedProvinceCode, selectedProvinceLabel]);
+
+  const handleConfirmExport = useCallback(() => {
+    if (!pendingExport) return;
+    if (pendingExport.format === 'csv') {
+      const content =
+        activeTab === 'travel'
+          ? buildRoutesCsv(filteredTravelRoutes)
+          : buildDistrictsCsv(districts, filter);
+      downloadTextFile(pendingExport.filename, content);
+    } else if (mapRef.current) {
+      void captureMapPng(mapRef.current, pendingExport.filename);
+    }
+    setPendingExport(null);
+  }, [pendingExport, activeTab, filteredTravelRoutes, districts, filter]);
+
   const isDemographicFiltered =
     !filter.male ||
     !filter.female ||
@@ -2225,11 +2289,13 @@ export default function MapView() {
                 return next;
               });
             }}
+            onExportCsv={handleExportCsv}
+            onExportPng={handleExportPng}
           />
         </div>
 
         <div
-          className={`thin-scrollbar pointer-events-auto w-full max-w-sm max-h-[52dvh] overflow-y-auto rounded-xl shadow-lg md:max-w-none md:max-h-[calc(100dvh-19rem)] md:overflow-y-auto md:shadow-none ${mobileFilterOpen ? 'block' : 'hidden md:block'
+          className={`no-scrollbar pointer-events-auto w-full max-w-sm max-h-[52dvh] overflow-y-auto rounded-2xl shadow-lg md:max-w-none md:max-h-[calc(100dvh-19.25rem)] md:overflow-y-auto md:shadow-none ${mobileFilterOpen ? 'block' : 'hidden md:block'
             }`}
         >
           <FilterPanel
@@ -2319,6 +2385,17 @@ export default function MapView() {
           onCloseHotspot={handleCloseHotspot}
           onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
           onStartCompare={handleStartCompare}
+        />
+      )}
+
+      {pendingExport && (
+        <ExportConfirmModal
+          format={pendingExport.format}
+          filename={pendingExport.filename}
+          scopeLabel={pendingExport.scopeLabel}
+          detailLabel={pendingExport.detailLabel}
+          onConfirm={handleConfirmExport}
+          onCancel={() => setPendingExport(null)}
         />
       )}
     </div>

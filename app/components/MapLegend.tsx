@@ -24,7 +24,7 @@ const MapLegend = memo(function MapLegend({
     <>
       {/* Legend */}
       {legendStops.length > 0 && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 z-10 rounded-xl bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-lg md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2">
+        <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2">
           <div className="mb-1 flex items-baseline justify-between gap-2">
             <span className="text-[10px] font-semibold text-zinc-700 md:text-[11px]">
               {activeTab === 'travel'
@@ -81,7 +81,7 @@ const MapLegend = memo(function MapLegend({
       {/* Bottom-Right Controls: Density View Mode + Basemap Switcher */}
       <div className="absolute right-2.5 bottom-16 z-10 flex flex-col items-end gap-1.5 md:right-3 md:bottom-20 xl:bottom-3">
         {activeTab === 'density' && (
-          <div className="flex gap-1 rounded-lg bg-white/95 p-1 text-[11px] shadow-lg md:text-xs">
+          <div className="flex gap-1 rounded-xl border border-zinc-200/85 bg-white/95 p-1 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:text-xs">
             <button
               type="button"
               onClick={() => onDensityViewModeChange('polygon')}
@@ -105,7 +105,7 @@ const MapLegend = memo(function MapLegend({
           </div>
         )}
 
-        <div className="flex gap-1 rounded-lg bg-white/95 p-1 text-[11px] shadow-lg md:text-xs">
+        <div className="flex gap-1 rounded-xl border border-zinc-200/85 bg-white/95 p-1 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:text-xs">
           <button
             type="button"
             onClick={() => onBasemapModeChange('flat')}

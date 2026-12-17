@@ -56,11 +56,21 @@ input[type="range"]:focus-visible {
   border-radius: 9999px;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .maplibregl-ctrl-group {
-  border-radius: 8px !important;
+  border-radius: 12px !important;
   border: 1px solid rgba(228, 228, 231, 0.9) !important;
   background: rgba(255, 255, 255, 0.95) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(8px);
   overflow: hidden;
 }
 
@@ -74,10 +84,10 @@ input[type="range"]:focus-visible {
 }
 
 .maplibregl-popup-content {
-  border-radius: 8px !important;
-  border: 1px solid #e4e4e7 !important;
-  padding: 8px 10px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(228, 228, 231, 0.9) !important;
+  padding: 8px 11px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1) !important;
   font-family: var(--font-sans) !important;
 }
 
@@ -88,12 +98,12 @@ input[type="range"]:focus-visible {
 @keyframes slideUpSheet {
   from {
     opacity: 0;
-    transform: translate3d(0, 20px, 0);
+    transform: scale(0.985);
   }
 
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: scale(1);
   }
 }
 
@@ -110,11 +120,45 @@ input[type="range"]:focus-visible {
 }
 
 .animate-sheet-in {
-  animation: slideUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slideUpSheet 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-panel-in {
-  animation: fadeInPanel 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: fadeInPanel 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modern-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #e4e4e7;
+  outline: none;
+}
+
+.modern-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #e11d48;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.modern-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.modern-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #e11d48;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
 }

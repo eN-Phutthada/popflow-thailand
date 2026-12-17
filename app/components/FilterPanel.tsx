@@ -53,6 +53,8 @@ const FilterPanel = memo(function FilterPanel({
   onResetAll,
 }: FilterPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [demoExpandedInTravel, setDemoExpandedInTravel] = useState(false);
+  const showDemographics = activeTab !== 'travel' || demoExpandedInTravel;
 
   const toggle = (key: keyof Omit<DemographicFilter, 'search'>) => {
     onFilterChange({ ...filter, [key]: !filter[key] });
@@ -105,8 +107,8 @@ const FilterPanel = memo(function FilterPanel({
     selectedProvinceCode !== '10';
 
   return (
-    <div className="w-full rounded-xl bg-white/95 p-3 text-sm text-zinc-800 shadow-lg">
-      <div className="flex items-center justify-between gap-1">
+    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
+      <div className="sticky top-0 z-10 -mx-2.5 -mt-2.5 mb-1.5 flex items-center justify-between gap-1 rounded-t-2xl border-b border-zinc-100 bg-white px-2.5 py-1.5">
         <span className="truncate font-semibold text-zinc-900">
           ค้นหาและตัวกรอง
         </span>
@@ -180,7 +182,7 @@ const FilterPanel = memo(function FilterPanel({
       </div>
 
       {!collapsed && (
-        <div className="mt-2 flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <ProvinceSelector
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}
@@ -234,60 +236,117 @@ const FilterPanel = memo(function FilterPanel({
             </div>
           )}
 
-          <div>
-            <div className="mb-1 text-xs font-medium text-zinc-600">เพศ</div>
-            <div className="flex items-center gap-4">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={filter.male}
-                  onChange={() => toggle('male')}
-                  className="h-4 w-4 rounded border-zinc-300 accent-blue-600"
+          {activeTab === 'travel' && (
+            <button
+              type="button"
+              onClick={() => setDemoExpandedInTravel((prev) => !prev)}
+              className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
+            >
+              <span className="flex items-center gap-1.5">
+                <span>เพศ · ช่วงอายุ</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                    isDemographicFiltered
+                      ? 'bg-blue-100 text-blue-800'
+                      : 'bg-white text-zinc-500 ring-1 ring-zinc-200'
+                  }`}
+                >
+                  {isDemographicFiltered ? 'กำลังกรอง' : 'ทั้งหมด'}
+                </span>
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${
+                  demoExpandedInTravel ? 'rotate-180' : ''
+                }`}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="m6 9 6 6 6-6"
                 />
-                <span>ชาย</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={filter.female}
-                  onChange={() => toggle('female')}
-                  className="h-4 w-4 rounded border-zinc-300 accent-pink-600"
-                />
-                <span>หญิง</span>
-              </label>
-            </div>
-          </div>
+              </svg>
+            </button>
+          )}
 
-          <div>
-            <div className="mb-1 text-xs font-medium text-zinc-600">
-              ช่วงอายุ
-            </div>
-            <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-              {(
-                [
-                  ['age0To14', '0–14 ปี'],
-                  ['age15To24', '15–24 ปี'],
-                  ['age25To59', '25–59 ปี'],
-                  ['age60Plus', '60+ ปี'],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={filter[key]}
-                    onChange={() => toggle(key)}
-                    className="h-4 w-4 rounded border-zinc-300 accent-indigo-600"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+          {showDemographics && (
+            <>
+              <div>
+                <div className="mb-1 text-xs font-medium text-zinc-600">เพศ</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      ['male', 'ชาย', 'bg-sky-600'],
+                      ['female', 'หญิง', 'bg-rose-400'],
+                    ] as const
+                  ).map(([key, label, dotCls]) => (
+                    <label
+                      key={key}
+                      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold transition-all ${
+                        filter[key]
+                          ? 'border-blue-500/35 bg-blue-50/90 text-blue-950'
+                          : 'border-zinc-200 bg-white text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={filter[key]}
+                        onChange={() => toggle(key)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`h-2 w-2 rounded-full transition-opacity ${dotCls} ${
+                          filter[key] ? 'opacity-100' : 'opacity-35'
+                        }`}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1 text-xs font-medium text-zinc-600">
+                  ช่วงอายุ
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      ['age0To14', '0–14 ปี'],
+                      ['age15To24', '15–24 ปี'],
+                      ['age25To59', '25–59 ปี'],
+                      ['age60Plus', '60+ ปี'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className={`flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-all ${
+                        filter[key]
+                          ? 'border-blue-500/35 bg-blue-50/90 text-blue-950'
+                          : 'border-zinc-200 bg-white text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={filter[key]}
+                        onChange={() => toggle(key)}
+                        className="sr-only"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
 
           {activeTab === 'travel' && (
             <div className="space-y-2 border-t border-zinc-200 pt-2 pb-1">
               <div>
-                <div className="mb-1.5 text-xs font-semibold text-zinc-700">
+                <div className="mb-1 text-xs font-semibold text-zinc-700">
                   ช่วงเวลาเร่งด่วน
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -332,7 +391,7 @@ const FilterPanel = memo(function FilterPanel({
                   onChange={(e) =>
                     onRouteMinCommutersChange(Number(e.target.value))
                   }
-                  className="h-1.5 w-full cursor-pointer accent-rose-600"
+                  className="modern-range w-full cursor-pointer"
                 />
               </div>
             </div>

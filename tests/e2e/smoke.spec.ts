@@ -49,11 +49,11 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
 
     const filterBox = await page
       .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const legendBox = await page
       .getByText('ความหนาแน่นการเดินทาง (คน/วัน)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
 
     expect(filterBox).not.toBeNull();
@@ -72,7 +72,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.getByRole('button', { name: /ตัวกรอง/ }).click();
     const filterBox = await page
       .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
 
     expect(filterBox).not.toBeNull();
@@ -111,7 +111,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
 
     const legendBox = await page
       .getByText('จำนวนประชากร (คน)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
 
@@ -124,7 +124,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.getByRole('button', { name: /ตัวกรอง/ }).click();
     const filterBox = await page
       .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     expect(filterBox).not.toBeNull();
     if (filterBox) {
@@ -155,11 +155,11 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
 
     const filterBox = await page
       .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const legendBox = await page
       .getByText('ความหนาแน่นการเดินทาง (คน/วัน)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
 
@@ -174,7 +174,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
     const rankingBox = await page
       .getByText('Top 10 เส้นทางหนาแน่นสุด')
-      .locator('xpath=ancestor::div[contains(@class,"md:rounded-xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]')
       .boundingBox();
     expect(rankingBox).not.toBeNull();
     if (rankingBox && filterBox) {
