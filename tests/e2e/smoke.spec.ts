@@ -102,4 +102,84 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     const searchInput = page.getByPlaceholder('ค้นหาจังหวัด / เขต / อำเภอ...');
     await expect(searchInput).toBeFocused();
   });
+
+  test('checks Mobile (390x844) layout for FilterPanel, RankingPanel, Legend & ScaleControl', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const legendBox = await page
+      .getByText('จำนวนประชากร (คน)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .boundingBox();
+    const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
+
+    expect(legendBox).not.toBeNull();
+    expect(scaleBox).not.toBeNull();
+    if (legendBox && scaleBox) {
+      expect(scaleBox.y + scaleBox.height).toBeLessThanOrEqual(legendBox.y + 1);
+    }
+
+    await page.getByRole('button', { name: /ตัวกรอง/ }).click();
+    const filterBox = await page
+      .getByText('ค้นหาและตัวกรอง')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .boundingBox();
+    expect(filterBox).not.toBeNull();
+    if (filterBox) {
+      expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(390);
+      expect(filterBox.height).toBeLessThanOrEqual(465);
+    }
+
+    await page.getByRole('button', { name: 'ปิดตัวกรอง' }).click();
+    await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
+    const rankingBox = await page
+      .getByText('Top 10 ประชากรสูงสุด')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-t-2xl")][1]')
+      .boundingBox();
+    expect(rankingBox).not.toBeNull();
+    if (rankingBox) {
+      expect(rankingBox.x).toBeGreaterThanOrEqual(0);
+      expect(rankingBox.x + rankingBox.width).toBeLessThanOrEqual(390);
+      expect(rankingBox.y + rankingBox.height).toBeLessThanOrEqual(844);
+    }
+  });
+
+  test('checks Laptop (1024x768) layout for FilterPanel, ScaleControl, Legend & RankingPanel', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/');
+    await page.getByRole('button', { name: /2\. การเดินทาง/ }).click();
+
+    const filterBox = await page
+      .getByText('ค้นหาและตัวกรอง')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .boundingBox();
+    const legendBox = await page
+      .getByText('ความหนาแน่นการเดินทาง (คน/วัน)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      .boundingBox();
+    const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
+
+    expect(filterBox).not.toBeNull();
+    expect(legendBox).not.toBeNull();
+    expect(scaleBox).not.toBeNull();
+    if (filterBox && legendBox && scaleBox) {
+      expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(legendBox.x + 1);
+      expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(scaleBox.y + 1);
+    }
+
+    await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
+    const rankingBox = await page
+      .getByText('Top 10 เส้นทางหนาแน่นสุด')
+      .locator('xpath=ancestor::div[contains(@class,"md:rounded-xl")][1]')
+      .boundingBox();
+    expect(rankingBox).not.toBeNull();
+    if (rankingBox && filterBox) {
+      expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(rankingBox.x + 1);
+      expect(rankingBox.x + rankingBox.width).toBeLessThanOrEqual(1024);
+    }
+  });
 });

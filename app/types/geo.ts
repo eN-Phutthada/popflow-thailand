@@ -48,18 +48,6 @@ export interface GeoServerDistrictProps {
   center_lat?: number;
 }
 
-export interface TravelCorridor {
-  id: string;
-  proCode: string;
-  city: string;
-  fromName: string;
-  toName: string;
-  fromCoords: [number, number];
-  toCoords: [number, number];
-  commuters: number;
-  peakHour: string;
-}
-
 export interface TravelRouteStats {
   id: string;
   proCode: string;

@@ -55,7 +55,7 @@ const MapLegend = memo(function MapLegend({
                     ? 'linear-gradient(90deg, rgba(194,65,12,0.95) 0%, rgba(249,115,22,0.92) 17%, rgba(251,191,36,0.9) 34%, rgba(248,250,252,0.88) 50%, rgba(110,231,183,0.9) 67%, rgba(16,185,129,0.92) 84%, rgba(4,120,87,0.95) 100%)'
                     : densityViewMode === 'circles'
                       ? 'linear-gradient(90deg, rgba(224,242,254,0.95) 0%, rgba(147,197,253,0.95) 16%, rgba(96,165,250,0.95) 32%, rgba(59,130,246,0.95) 48%, rgba(99,102,241,0.95) 64%, rgba(109,40,217,0.95) 80%, rgba(76,29,149,0.96) 100%)'
-                      : 'linear-gradient(90deg, rgba(236,254,255,0.92) 0%, rgba(103,232,249,0.95) 14%, rgba(56,189,248,0.95) 29%, rgba(37,99,235,0.95) 43%, rgba(79,70,229,0.95) 57%, rgba(124,58,237,0.95) 71%, rgba(162,28,175,0.95) 86%, rgba(136,19,55,0.96) 100%)',
+                      : 'linear-gradient(90deg, rgba(240,249,255,0.92) 0%, rgba(186,230,253,0.95) 14%, rgba(125,211,252,0.95) 29%, rgba(56,189,248,0.95) 43%, rgba(37,99,235,0.95) 57%, rgba(79,70,229,0.95) 71%, rgba(109,40,217,0.95) 86%, rgba(76,29,149,0.96) 100%)',
             }}
           />
           <div className="mt-0.5 flex items-center justify-between text-[10px] font-medium text-zinc-700 tabular-nums md:text-[11px]">

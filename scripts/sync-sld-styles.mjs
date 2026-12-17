@@ -49,16 +49,16 @@ console.log('  FIXED_ENTRY_EXIT_STOPS:', ENTRY_EXIT_STOPS);
 console.log('  FIXED_TRAVEL_STOPS:    ', TRAVEL_STOPS);
 
 const POP_COLORS = [
-  '#ecfeff',
-  '#67e8f9',
+  '#f0f9ff',
+  '#bae6fd',
+  '#7dd3fc',
   '#38bdf8',
   '#2563eb',
   '#4f46e5',
-  '#7c3aed',
-  '#a21caf',
-  '#881337',
+  '#6d28d9',
+  '#4c1d95',
 ];
-const POP_OPACITIES = [0.26, 0.36, 0.42, 0.48, 0.54, 0.60, 0.65, 0.72];
+const POP_OPACITIES = [0.24, 0.34, 0.42, 0.48, 0.54, 0.60, 0.65, 0.72];
 
 const HOTSPOT_COLORS = [
   '#e0f2fe',

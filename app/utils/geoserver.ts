@@ -256,33 +256,6 @@ export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
   </div>`;
 }
 
-export function buildTravelCorridorsWmsUrl(
-  proCode: string,
-  envScale = 1,
-): string {
-  const params = new URLSearchParams({
-    service: 'WMS',
-    version: '1.1.1',
-    request: 'GetMap',
-    layers: 'geonext:travel_corridors',
-    styles: 'geonext:travel_corridors_style',
-    srs: 'EPSG:3857',
-    width: '512',
-    height: '512',
-    format: 'image/png',
-    transparent: 'true',
-    buffer: '32',
-    format_options: 'antialiasing:on',
-  });
-  if (proCode && proCode !== 'ALL') {
-    params.set('cql_filter', `pro_code='${proCode}'`);
-  }
-  if (Math.abs(envScale - 1) > 0.005) {
-    params.set('env', `scale:${envScale.toFixed(2)}`);
-  }
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
-}
-
 export function buildTravelCorridorsFeatureInfoUrl(
   map: MapLibreMap,
   point: { x: number; y: number },

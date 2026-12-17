@@ -49,7 +49,7 @@ export default function SidebarPanel({
         <div className="flex min-w-0 items-center gap-2.5">
           <PopFlowLogo className="h-8 w-8 shrink-0 shadow-sm md:h-9 md:w-9" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">
                 PopFlow Thailand
               </span>
@@ -117,8 +117,8 @@ export default function SidebarPanel({
               <span
                 aria-label="กำลังโหลดเส้นทาง"
                 className={`ml-1.5 h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 ${activeTab === item.id
-                    ? 'border-white/30 border-t-white'
-                    : 'border-zinc-300 border-t-zinc-700'
+                  ? 'border-white/30 border-t-white'
+                  : 'border-zinc-300 border-t-zinc-700'
                   }`}
               />
             )}
@@ -131,11 +131,10 @@ export default function SidebarPanel({
           <button
             type="button"
             onClick={onToggleRanking}
-            className={`w-full rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-              showRanking
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-            }`}
+            className={`w-full rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${showRanking
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+              }`}
           >
             Top 10 อันดับ
           </button>

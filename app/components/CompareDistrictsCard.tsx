@@ -145,7 +145,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
     : [];
 
   return (
-    <div className="pointer-events-auto thin-scrollbar max-h-[65dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-[27rem] md:rounded-xl md:p-5 md:shadow-lg">
+    <div className="pointer-events-auto thin-scrollbar max-h-[65dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-xl md:p-3.5 md:shadow-lg lg:w-[27rem] lg:p-5">
       <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
@@ -193,12 +193,12 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200">
           <div className="grid grid-cols-3 bg-zinc-100 px-2.5 py-2 text-[11px] font-bold text-zinc-700">
             <div>ตัวชี้วัด</div>
-            <div className="flex items-center justify-end gap-1 text-blue-700">
-              <span className="h-2 w-2 rounded-full bg-blue-600" />
+            <div className="flex items-center justify-end gap-1 text-amber-700">
+              <span className="h-2 w-2 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
               <span>{primary.amp_th}</span>
             </div>
-            <div className="flex items-center justify-end gap-1 text-orange-700">
-              <span className="h-2 w-2 rounded-full bg-orange-500" />
+            <div className="flex items-center justify-end gap-1 text-cyan-700">
+              <span className="h-2 w-2 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
               <span>{secondary.amp_th}</span>
             </div>
           </div>
@@ -218,7 +218,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
                             ? 'font-semibold text-emerald-700'
                             : 'font-semibold text-amber-700'
                           : r.winA
-                            ? 'font-bold text-blue-700'
+                            ? 'font-bold text-amber-700'
                             : 'text-zinc-800'
                       }`}
                     >
@@ -231,7 +231,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
                             ? 'font-semibold text-emerald-700'
                             : 'font-semibold text-amber-700'
                           : r.winB
-                            ? 'font-bold text-orange-700'
+                            ? 'font-bold text-cyan-700'
                             : 'text-zinc-800'
                       }`}
                     >
@@ -241,11 +241,11 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
                   {showBar && total > 0 && (
                     <div className="mt-1.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100">
                       <div
-                        className="h-full bg-blue-600 transition-all duration-300"
+                        className="h-full bg-amber-400 transition-all duration-300"
                         style={{ width: `${pctA}%` }}
                       />
                       <div
-                        className="h-full bg-orange-500 transition-all duration-300"
+                        className="h-full bg-cyan-500 transition-all duration-300"
                         style={{ width: `${100 - pctA}%` }}
                       />
                     </div>

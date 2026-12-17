@@ -13,7 +13,7 @@ export default function RouteDetailCard({
   onClose,
 }: RouteDetailCardProps) {
   return (
-    <div className="pointer-events-auto w-full shrink-0 rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:w-96 md:rounded-xl md:p-5 md:shadow-lg">
+    <div className="pointer-events-auto w-full shrink-0 rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:w-72 md:rounded-xl md:p-3.5 md:shadow-lg lg:w-96 lg:p-5">
       <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>

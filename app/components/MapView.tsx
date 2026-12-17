@@ -580,13 +580,24 @@ export default function MapView() {
         });
 
         map.addLayer({
+          id: 'districts-selected-casing',
+          type: 'line',
+          source: 'selected-district-highlight',
+          paint: {
+            'line-color': '#09090b',
+            'line-opacity': 0.75,
+            'line-width': 6.5,
+          },
+        });
+
+        map.addLayer({
           id: 'districts-selected-outline',
           type: 'line',
           source: 'selected-district-highlight',
           paint: {
             'line-color': '#facc15',
             'line-opacity': 1,
-            'line-width': 4,
+            'line-width': 3.5,
           },
         });
 
@@ -596,14 +607,25 @@ export default function MapView() {
         });
 
         map.addLayer({
+          id: 'districts-compare-casing',
+          type: 'line',
+          source: 'compare-district-highlight',
+          paint: {
+            'line-color': '#09090b',
+            'line-opacity': 0.75,
+            'line-width': 6.5,
+          },
+        });
+
+        map.addLayer({
           id: 'districts-compare-outline',
           type: 'line',
           source: 'compare-district-highlight',
           paint: {
-            'line-color': '#38bdf8',
+            'line-color': '#22d3ee',
             'line-opacity': 1,
-            'line-width': 3,
-            'line-dasharray': [2.5, 1.5],
+            'line-width': 3.5,
+            'line-dasharray': [3, 1.5],
           },
         });
 
@@ -1399,6 +1421,8 @@ export default function MapView() {
     setActiveTab(tab);
     setMobileFilterOpen(false);
     setSelectedHotspot(null);
+    setComparePrimary(null);
+    setCompareSecondary(null);
     popupRef.current?.remove();
     if (tab === 'travel') {
       setSelectedDistrict(null);
@@ -2250,7 +2274,7 @@ export default function MapView() {
       />
 
       {showRanking ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-14 md:z-10">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
           <RankingPanel
             activeTab={activeTab}
             districts={districts}
@@ -2266,7 +2290,7 @@ export default function MapView() {
           />
         </div>
       ) : comparePrimary ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-14 md:z-10">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
           <CompareDistrictsCard
             primary={comparePrimary}
             secondary={compareSecondary}

@@ -95,27 +95,6 @@ export function computeEntryExitByGender(
   };
 }
 
-export interface DistrictPopulationStats {
-  id: string;
-  district: string;
-  subDistricts: string[];
-  population: number;
-  malePercent: number;
-  femalePercent: number;
-  maleCount: number;
-  femaleCount: number;
-  age0To14Percent: number;
-  age15To24Percent: number;
-  age25To59Percent: number;
-  age60PlusPercent: number;
-  age0To14Count: number;
-  age15To24Count: number;
-  age25To59Count: number;
-  age60PlusCount: number;
-  dailyEntry: number;
-  dailyExit: number;
-}
-
 export function allocateCountsByPercent(total: number, percents: number[]): number[] {
   const exact = percents.map((p) => (total * p) / 100);
   const floors = exact.map((v) => Math.floor(v));
@@ -131,85 +110,4 @@ export function allocateCountsByPercent(total: number, percents: number[]): numb
   }
 
   return floors;
-}
-
-function parseCsvLine(line: string): string[] {
-  const values: string[] = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if (ch === ',' && !inQuotes) {
-      values.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  values.push(current.trim());
-  return values;
-}
-
-export function parseDistrictsPopulationCsv(csvText: string): DistrictPopulationStats[] {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (lines.length < 2) return [];
-
-  const headers = parseCsvLine(lines[0]);
-  const colIndex = (name: string) => headers.indexOf(name);
-
-  return lines.slice(1).map((line) => {
-    const cols = parseCsvLine(line);
-    const get = (name: string) => cols[colIndex(name)] ?? '';
-
-    const population = Number(get('population')) || 0;
-    const malePercent = Number(get('male_percent')) || 0;
-    const femalePercent = Number(get('female_percent')) || 0;
-    const age0To14Percent = Number(get('age_0_14_percent')) || 0;
-    const age15To24Percent = Number(get('age_15_24_percent')) || 0;
-    const age25To59Percent = Number(get('age_25_59_percent')) || 0;
-    const age60PlusPercent = Number(get('age_60_plus_percent')) || 0;
-
-    const [maleCount, femaleCount] = allocateCountsByPercent(population, [
-      malePercent,
-      femalePercent,
-    ]);
-    const [age0To14Count, age15To24Count, age25To59Count, age60PlusCount] =
-      allocateCountsByPercent(population, [
-        age0To14Percent,
-        age15To24Percent,
-        age25To59Percent,
-        age60PlusPercent,
-      ]);
-
-    return {
-      id: get('id'),
-      district: get('district'),
-      subDistricts: get('sub_districts')
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      population,
-      malePercent,
-      femalePercent,
-      maleCount,
-      femaleCount,
-      age0To14Percent,
-      age15To24Percent,
-      age25To59Percent,
-      age60PlusPercent,
-      age0To14Count,
-      age15To24Count,
-      age25To59Count,
-      age60PlusCount,
-      dailyEntry: Number(get('daily_entry')) || 0,
-      dailyExit: Number(get('daily_exit')) || 0,
-    };
-  });
 }
