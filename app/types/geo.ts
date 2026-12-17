@@ -1,6 +1,8 @@
 export type MenuTab = 'density' | 'travel' | 'entry-exit';
 export type PeakHourBucket = 'all' | 'morning' | 'midday' | 'evening';
 
+export type { DataTimeFilter, DayTypeFilter } from '../utils/dataSources';
+
 export interface ProvinceOption {
   pro_code: string;
   pro_th: string;

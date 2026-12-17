@@ -1,11 +1,13 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type {
+  DataTimeFilter,
   DemographicFilter,
   GeoServerDistrictProps,
   MenuTab,
   PeakHourBucket,
 } from '../types/geo';
+import { buildGeoServerViewParams } from './dataSources';
 
 export interface HotspotProps {
   hotspot_id?: string;
@@ -130,6 +132,7 @@ export function buildHotspotsWmsUrl(
   proCode: string,
   envScale = 1,
   minDensity = 0,
+  timeFilter?: DataTimeFilter,
 ): string {
   const params = new URLSearchParams({
     service: 'WMS',
@@ -151,6 +154,10 @@ export function buildHotspotsWmsUrl(
   }
   if (Math.abs(envScale - 1) > 0.005) {
     params.set('env', `scale:${envScale.toFixed(2)}`);
+  }
+  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
+  if (viewParams) {
+    params.set('viewparams', viewParams);
   }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
@@ -271,12 +278,19 @@ export function buildTravelCorridorsFeatureInfoUrl(
   );
 }
 
-export function buildTravelCorridorsWfsUrl(proCode: string): string {
+export function buildTravelCorridorsWfsUrl(
+  proCode: string,
+  timeFilter?: DataTimeFilter,
+): string {
   const filter =
     proCode && proCode !== 'ALL'
       ? `&cql_filter=${encodeURIComponent(`pro_code='${proCode}'`)}`
       : '';
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:travel_corridors&outputFormat=application/json${filter}`;
+  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
+  const vpParam = viewParams
+    ? `&viewparams=${encodeURIComponent(viewParams)}`
+    : '';
+  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:travel_corridors&outputFormat=application/json${filter}${vpParam}`;
 }
 
 const DISTRICT_WFS_PROPS =
@@ -287,6 +301,7 @@ export function buildDistrictsWmsUrl(
   activeTab: MenuTab,
   densityViewMode: 'polygon' | 'circles',
   filter: DemographicFilter,
+  timeFilter?: DataTimeFilter,
 ): string {
   const isOutlineOnly =
     activeTab === 'travel' ||
@@ -325,6 +340,11 @@ export function buildDistrictsWmsUrl(
     env: envParts.join(';'),
   });
 
+  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
+  if (viewParams) {
+    params.set('viewparams', viewParams);
+  }
+
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
@@ -355,13 +375,20 @@ export function buildProvinceFeatureInfoUrl(
   );
 }
 
-export function buildDistrictsWfsUrl(proCode: string): string {
+export function buildDistrictsWfsUrl(
+  proCode: string,
+  timeFilter?: DataTimeFilter,
+): string {
   const typeName = 'geonext:districts_population_web';
   const filter =
     proCode === 'ALL'
       ? 'has_data%3Dtrue'
       : encodeURIComponent(`pro_code='${proCode}'`);
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}`;
+  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
+  const vpParam = viewParams
+    ? `&viewparams=${encodeURIComponent(viewParams)}`
+    : '';
+  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}${vpParam}`;
 }
 
 export function computeCollectionBbox(

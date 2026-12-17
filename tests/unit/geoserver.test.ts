@@ -5,6 +5,7 @@ import {
   buildDistrictsWfsUrl,
   buildDistrictsWmsUrl,
   buildHotspotsWmsUrl,
+  buildTravelCorridorsWfsUrl,
   classifyPeakHour,
   computeCollectionBbox,
   FIXED_ENTRY_EXIT_STOPS,
@@ -12,6 +13,10 @@ import {
   FIXED_POPULATION_STOPS,
   FIXED_TRAVEL_STOPS,
 } from '../../app/utils/geoserver';
+import {
+  buildGeoServerViewParams,
+  DEFAULT_DATA_TIME_FILTER,
+} from '../../app/utils/dataSources';
 import { DEFAULT_DEMOGRAPHIC_FILTER } from '../../app/utils/population';
 
 describe('geoserver utilities', () => {
@@ -113,5 +118,38 @@ describe('geoserver utilities', () => {
       expect(bbox[1][0]).toBeGreaterThan(100.8);
       expect(bbox[1][1]).toBeGreaterThan(13.9);
     }
+  });
+
+  it('builds and sanitizes GeoServer AIS viewparams cleanly', () => {
+    expect(buildGeoServerViewParams(DEFAULT_DATA_TIME_FILTER)).toBeNull();
+    expect(buildGeoServerViewParams(DEFAULT_DATA_TIME_FILTER, true)).toBe(
+      'day_type:all;time_slot:all',
+    );
+    expect(
+      buildGeoServerViewParams({ dayType: 'weekday', timeSlot: '08' }),
+    ).toBe('day_type:weekday;time_slot:08');
+
+    // Rejects invalid/injection strings and falls back safely
+    expect(
+      buildGeoServerViewParams({
+        dayType: 'weekday; DROP TABLE' as unknown as 'weekday',
+        timeSlot: '99; --',
+      }),
+    ).toBeNull();
+
+    const wmsWithVp = buildDistrictsWmsUrl(
+      '10',
+      'density',
+      'polygon',
+      DEFAULT_DEMOGRAPHIC_FILTER,
+      { dayType: 'weekend', timeSlot: 'evening' },
+    );
+    expect(wmsWithVp).toContain('viewparams=day_type%3Aweekend%3Btime_slot%3Aevening');
+
+    const wfsWithVp = buildTravelCorridorsWfsUrl('10', {
+      dayType: 'weekday',
+      timeSlot: '08',
+    });
+    expect(wfsWithVp).toContain('viewparams=day_type%3Aweekday%3Btime_slot%3A08');
   });
 });
