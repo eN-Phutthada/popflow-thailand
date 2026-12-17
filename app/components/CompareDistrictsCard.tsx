@@ -1,0 +1,267 @@
+'use client';
+
+import { memo, useMemo } from 'react';
+import type { DemographicFilter, GeoServerDistrictProps } from '../types/geo';
+import {
+  computeEntryExitByGender,
+  computeFilteredPopulation,
+} from '../utils/population';
+
+interface CompareDistrictsCardProps {
+  primary: GeoServerDistrictProps;
+  secondary: GeoServerDistrictProps | null;
+  districts: GeoServerDistrictProps[];
+  filter: DemographicFilter;
+  onSelectSecondary: (district: GeoServerDistrictProps) => void;
+  onClose: () => void;
+}
+
+const CompareDistrictsCard = memo(function CompareDistrictsCard({
+  primary,
+  secondary,
+  districts,
+  filter,
+  onSelectSecondary,
+  onClose,
+}: CompareDistrictsCardProps) {
+  const metricFilter = useMemo<DemographicFilter>(
+    () => ({
+      search: '',
+      male: filter.male,
+      female: filter.female,
+      age0To14: filter.age0To14,
+      age15To24: filter.age15To24,
+      age25To59: filter.age25To59,
+      age60Plus: filter.age60Plus,
+    }),
+    [
+      filter.male,
+      filter.female,
+      filter.age0To14,
+      filter.age15To24,
+      filter.age25To59,
+      filter.age60Plus,
+    ],
+  );
+
+  const options = useMemo(() => {
+    const list = districts
+      .filter((d) => d.amp_code !== primary.amp_code)
+      .sort((a, b) => a.amp_th.localeCompare(b.amp_th, 'th'));
+    if (
+      secondary &&
+      secondary.amp_code !== primary.amp_code &&
+      !list.some((d) => d.amp_code === secondary.amp_code)
+    ) {
+      return [secondary, ...list];
+    }
+    return list;
+  }, [districts, primary.amp_code, secondary]);
+
+  const buildStats = (d: GeoServerDistrictProps) => {
+    const pop = computeFilteredPopulation(d, metricFilter);
+    const ee = computeEntryExitByGender(d, metricFilter);
+    const densityPerSqKm =
+      d.area_sqkm > 0 ? Math.round(pop / d.area_sqkm) : 0;
+    const totalAge =
+      d.age_0_14_count +
+      d.age_15_24_count +
+      d.age_25_59_count +
+      d.age_60_plus_count;
+    const elderlyPct =
+      totalAge > 0 ? ((d.age_60_plus_count / totalAge) * 100).toFixed(1) : '0.0';
+    return {
+      pop,
+      densityPerSqKm,
+      elderlyPct: `${elderlyPct}%`,
+      elderlyNum: Number(elderlyPct),
+      entry: ee.entryTotal,
+      exit: ee.exitTotal,
+      netFlow: ee.netFlow,
+    };
+  };
+
+  const a = buildStats(primary);
+  const b = secondary ? buildStats(secondary) : null;
+
+  const rows = b
+    ? [
+        {
+          label: 'ประชากร (ตามตัวกรอง)',
+          av: a.pop.toLocaleString(),
+          bv: b.pop.toLocaleString(),
+          na: a.pop,
+          nb: b.pop,
+          winA: a.pop > b.pop,
+          winB: b.pop > a.pop,
+        },
+        {
+          label: 'ความหนาแน่น (คน/ตร.กม.)',
+          av: a.densityPerSqKm.toLocaleString(),
+          bv: b.densityPerSqKm.toLocaleString(),
+          na: a.densityPerSqKm,
+          nb: b.densityPerSqKm,
+          winA: a.densityPerSqKm > b.densityPerSqKm,
+          winB: b.densityPerSqKm > a.densityPerSqKm,
+        },
+        {
+          label: 'สัดส่วนผู้สูงอายุ (60+)',
+          av: a.elderlyPct,
+          bv: b.elderlyPct,
+          na: a.elderlyNum,
+          nb: b.elderlyNum,
+          winA: a.elderlyNum > b.elderlyNum,
+          winB: b.elderlyNum > a.elderlyNum,
+        },
+        {
+          label: 'เข้าเขต/วัน',
+          av: `+${a.entry.toLocaleString()}`,
+          bv: `+${b.entry.toLocaleString()}`,
+          na: a.entry,
+          nb: b.entry,
+          winA: a.entry > b.entry,
+          winB: b.entry > a.entry,
+        },
+        {
+          label: 'ออกเขต/วัน',
+          av: `-${a.exit.toLocaleString()}`,
+          bv: `-${b.exit.toLocaleString()}`,
+          na: a.exit,
+          nb: b.exit,
+          winA: a.exit > b.exit,
+          winB: b.exit > a.exit,
+        },
+        {
+          label: 'เข้า–ออกสุทธิ/วัน',
+          av: `${a.netFlow >= 0 ? '+' : ''}${a.netFlow.toLocaleString()}`,
+          bv: `${b.netFlow >= 0 ? '+' : ''}${b.netFlow.toLocaleString()}`,
+          na: a.netFlow,
+          nb: b.netFlow,
+          showBar: false,
+          winA: a.netFlow > b.netFlow,
+          winB: b.netFlow > a.netFlow,
+        },
+      ]
+    : [];
+
+  return (
+    <div className="pointer-events-auto thin-scrollbar max-h-[65dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-[27rem] md:rounded-xl md:p-5 md:shadow-lg">
+      <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
+      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
+        <div>
+          <h2 className="text-base font-bold text-zinc-900">
+            เปรียบเทียบ 2 เขต / อำเภอ
+          </h2>
+          <p className="text-xs text-zinc-500">
+            {secondary
+              ? `${primary.amp_th} เทียบกับ ${secondary.amp_th}`
+              : 'คลิกเขตที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="ปิดโหมดเปรียบเทียบ"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="mt-3">
+        <label className="mb-1 block text-xs font-medium text-zinc-600">
+          เลือกเขตที่ 2 เพื่อเปรียบเทียบกับ {primary.amp_th}
+        </label>
+        <select
+          value={secondary?.amp_code ?? ''}
+          onChange={(e) => {
+            const found = options.find((d) => d.amp_code === e.target.value);
+            if (found) onSelectSecondary(found);
+          }}
+          className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">-- คลิกบนแผนที่ หรือเลือกเขต/อำเภอ --</option>
+          {options.map((d) => (
+            <option key={d.amp_code} value={d.amp_code}>
+              {d.amp_th} ({d.pro_th})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {secondary && b ? (
+        <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200">
+          <div className="grid grid-cols-3 bg-zinc-100 px-2.5 py-2 text-[11px] font-bold text-zinc-700">
+            <div>ตัวชี้วัด</div>
+            <div className="flex items-center justify-end gap-1 text-blue-700">
+              <span className="h-2 w-2 rounded-full bg-blue-600" />
+              <span>{primary.amp_th}</span>
+            </div>
+            <div className="flex items-center justify-end gap-1 text-orange-700">
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
+              <span>{secondary.amp_th}</span>
+            </div>
+          </div>
+          <div className="divide-y divide-zinc-100 bg-white text-xs">
+            {rows.map((r) => {
+              const showBar = !('showBar' in r) || r.showBar !== false;
+              const total = r.na + r.nb;
+              const pctA = total > 0 ? (r.na / total) * 100 : 50;
+              return (
+                <div key={r.label} className="px-2.5 py-2">
+                  <div className="grid grid-cols-3 items-center">
+                    <div className="text-[11px] text-zinc-600">{r.label}</div>
+                    <div
+                      className={`text-right tabular-nums ${
+                        !showBar
+                          ? r.na >= 0
+                            ? 'font-semibold text-emerald-700'
+                            : 'font-semibold text-amber-700'
+                          : r.winA
+                            ? 'font-bold text-blue-700'
+                            : 'text-zinc-800'
+                      }`}
+                    >
+                      {r.av}
+                    </div>
+                    <div
+                      className={`text-right tabular-nums ${
+                        !showBar
+                          ? r.nb >= 0
+                            ? 'font-semibold text-emerald-700'
+                            : 'font-semibold text-amber-700'
+                          : r.winB
+                            ? 'font-bold text-orange-700'
+                            : 'text-zinc-800'
+                      }`}
+                    >
+                      {r.bv}
+                    </div>
+                  </div>
+                  {showBar && total > 0 && (
+                    <div className="mt-1.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100">
+                      <div
+                        className="h-full bg-blue-600 transition-all duration-300"
+                        style={{ width: `${pctA}%` }}
+                      />
+                      <div
+                        className="h-full bg-orange-500 transition-all duration-300"
+                        style={{ width: `${100 - pctA}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+          กำลังรอเลือกเขตที่ 2 — คลิกบนแผนที่ได้เลยครับ
+        </div>
+      )}
+    </div>
+  );
+});
+
+export default CompareDistrictsCard;

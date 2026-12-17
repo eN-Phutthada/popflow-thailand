@@ -4,6 +4,7 @@ import type {
   DemographicFilter,
   GeoServerDistrictProps,
   MenuTab,
+  PeakHourBucket,
 } from '../types/geo';
 
 export interface HotspotProps {
@@ -44,9 +45,46 @@ export function writeSessionCache<T>(key: string, value: T): void {
 
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
+export async function fetchWithRetry(
+  url: string,
+  options: RequestInit & { retries?: number; retryDelayMs?: number } = {},
+): Promise<Response> {
+  const { retries = 2, retryDelayMs = 800, ...fetchOptions } = options;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, fetchOptions);
+      if (res.ok || (res.status >= 400 && res.status < 500) || attempt === retries) {
+        return res;
+      }
+      lastError = new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      if (fetchOptions.signal?.aborted) throw err;
+      lastError = err;
+      if (attempt === retries) throw err;
+    }
+
+    const delay = retryDelayMs * Math.pow(2, attempt);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, delay);
+      fetchOptions.signal?.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer);
+          reject(new DOMException('Aborted', 'AbortError'));
+        },
+        { once: true },
+      );
+    });
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Network error');
+}
+
 export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
 export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
-  'http://localhost:8081/tiles/satellite/{z}/{y}/{x}';
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
 export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
   `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:labels&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
@@ -55,12 +93,44 @@ export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?se
 
 export const GEOSERVER_BASEMAP_WMS_URL = `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:basemap&bbox={bbox-epsg-3857}&width=256&height=256&srs=EPSG:3857&format=image/png&transparent=true`;
 
-export const FIXED_POPULATION_STOPS = [0, 30000, 60000, 90000, 120000, 150000, 180000,];
-export const FIXED_HOTSPOT_STOPS = [1000, 5000, 12000, 22000, 35000, 65000];
+export const FIXED_POPULATION_STOPS = [0, 30000, 60000, 100000, 200000, 400000, 700000, 1390000,];
+export const FIXED_HOTSPOT_STOPS = [500, 3000, 10000, 25000, 65000, 140000, 180000];
 export const FIXED_ENTRY_EXIT_STOPS = [-15000, -8000, -3000, 0, 3000, 8000, 15000,];
 export const FIXED_TRAVEL_STOPS = [0, 20000, 50000, 90000, 120000];
 
-export function buildHotspotsWmsUrl(proCode: string, envScale = 1): string {
+function buildHotspotsCqlFilter(
+  proCode: string,
+  envScale = 1,
+  minDensity = 0,
+): string | null {
+  const parts: string[] = [];
+  if (proCode !== 'ALL') {
+    parts.push(`pro_code='${proCode}'`);
+  }
+  if (minDensity > 0) {
+    const rawThreshold = Math.round(minDensity / Math.max(0.01, envScale));
+    parts.push(`density>=${rawThreshold}`);
+  }
+  return parts.length > 0 ? parts.join(' AND ') : null;
+}
+
+export function classifyPeakHour(
+  peakHour: string,
+  routeId = '',
+): Exclude<PeakHourBucket, 'all'> {
+  if (routeId.startsWith('tour-')) return 'midday';
+  const match = peakHour.match(/^(\d{1,2}):/);
+  const startHour = match ? Number(match[1]) : 8;
+  if (startHour < 10) return 'morning';
+  if (startHour < 16) return 'midday';
+  return 'evening';
+}
+
+export function buildHotspotsWmsUrl(
+  proCode: string,
+  envScale = 1,
+  minDensity = 0,
+): string {
   const params = new URLSearchParams({
     service: 'WMS',
     version: '1.1.1',
@@ -75,8 +145,9 @@ export function buildHotspotsWmsUrl(proCode: string, envScale = 1): string {
     buffer: '256',
     format_options: 'antialiasing:on',
   });
-  if (proCode !== 'ALL') {
-    params.set('cql_filter', `pro_code='${proCode}'`);
+  const cql = buildHotspotsCqlFilter(proCode, envScale, minDensity);
+  if (cql) {
+    params.set('cql_filter', cql);
   }
   if (Math.abs(envScale - 1) > 0.005) {
     params.set('env', `scale:${envScale.toFixed(2)}`);
@@ -117,7 +188,7 @@ function buildWmsFeatureInfoUrl(
     feature_count: '1',
     ...extra,
   });
-  if (proCode !== 'ALL') {
+  if (proCode !== 'ALL' && !extra?.cql_filter) {
     params.set('cql_filter', `pro_code='${proCode}'`);
   }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}`;
@@ -127,13 +198,17 @@ export function buildHotspotsFeatureInfoUrl(
   map: MapLibreMap,
   point: { x: number; y: number },
   proCode: string,
+  envScale = 1,
+  minDensity = 0,
 ): string {
+  const cql = buildHotspotsCqlFilter(proCode, envScale, minDensity);
   return buildWmsFeatureInfoUrl(
     map,
     point,
     'geonext:population_hotspots',
     'geonext:population_hotspots_style',
     proCode,
+    cql ? { cql_filter: cql } : undefined,
   );
 }
 
@@ -253,13 +328,13 @@ export function buildDistrictsWmsUrl(
   const envParts = isOutlineOnly
     ? [`op:${activeTab === 'travel' ? '0.55' : '0.95'}`]
     : [
-        `m:${filter.male ? 1 : 0}`,
-        `f:${filter.female ? 1 : 0}`,
-        `a0:${filter.age0To14 ? 1 : 0}`,
-        `a15:${filter.age15To24 ? 1 : 0}`,
-        `a25:${filter.age25To59 ? 1 : 0}`,
-        `a60:${filter.age60Plus ? 1 : 0}`,
-      ];
+      `m:${filter.male ? 1 : 0}`,
+      `f:${filter.female ? 1 : 0}`,
+      `a0:${filter.age0To14 ? 1 : 0}`,
+      `a15:${filter.age15To24 ? 1 : 0}`,
+      `a25:${filter.age25To59 ? 1 : 0}`,
+      `a60:${filter.age60Plus ? 1 : 0}`,
+    ];
 
   const params = new URLSearchParams({
     service: 'WMS',

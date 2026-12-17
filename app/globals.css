@@ -13,18 +13,12 @@
 }
 
 @media (max-width: 767px) {
-  .maplibregl-ctrl-bottom-left {
-    bottom: 4.25rem !important;
-  }
-}
-
-@media (max-width: 767px) {
   .maplibregl-ctrl-top-right {
-    top: 6.75rem !important;
+    top: 9.25rem !important;
   }
 
   .maplibregl-ctrl-bottom-left {
-    bottom: 4.25rem !important;
+    bottom: 4.5rem !important;
   }
 }
 
@@ -32,6 +26,15 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .thin-scrollbar {

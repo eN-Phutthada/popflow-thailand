@@ -1,0 +1,237 @@
+'use client';
+
+import { memo, useMemo, useState } from 'react';
+import type {
+  DemographicFilter,
+  GeoServerDistrictProps,
+  MenuTab,
+  TravelRouteStats,
+} from '../types/geo';
+import {
+  computeEntryExitByGender,
+  computeFilteredPopulation,
+} from '../utils/population';
+
+interface RankingPanelProps {
+  activeTab: MenuTab;
+  districts: GeoServerDistrictProps[];
+  filter: DemographicFilter;
+  travelRoutes: TravelRouteStats[];
+  selectedProvinceLabel: string;
+  onSelectDistrict: (district: GeoServerDistrictProps) => void;
+  onSelectRoute: (route: TravelRouteStats) => void;
+  onClose: () => void;
+}
+
+const RankingPanel = memo(function RankingPanel({
+  activeTab,
+  districts,
+  filter,
+  travelRoutes,
+  selectedProvinceLabel,
+  onSelectDistrict,
+  onSelectRoute,
+  onClose,
+}: RankingPanelProps) {
+  const [flowMode, setFlowMode] = useState<'inflow' | 'outflow'>('inflow');
+
+  const topDistricts = useMemo(() => {
+    if (activeTab === 'travel') return [];
+    const metricFilter: DemographicFilter = {
+      search: '',
+      male: filter.male,
+      female: filter.female,
+      age0To14: filter.age0To14,
+      age15To24: filter.age15To24,
+      age25To59: filter.age25To59,
+      age60Plus: filter.age60Plus,
+    };
+
+    if (activeTab === 'density') {
+      return districts
+        .map((d) => ({
+          district: d,
+          value: computeFilteredPopulation(d, metricFilter),
+        }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 10);
+    }
+
+    return districts
+      .map((d) => ({
+        district: d,
+        value: computeEntryExitByGender(d, metricFilter).netFlow,
+      }))
+      .filter((item) =>
+        flowMode === 'inflow' ? item.value >= 0 : item.value < 0,
+      )
+      .sort((a, b) =>
+        flowMode === 'inflow' ? b.value - a.value : a.value - b.value,
+      )
+      .slice(0, 10);
+  }, [activeTab, districts, filter, flowMode]);
+
+  const topRoutes = useMemo(() => {
+    if (activeTab !== 'travel') return [];
+    return [...travelRoutes]
+      .sort((a, b) => b.filteredCommuters - a.filteredCommuters)
+      .slice(0, 10);
+  }, [activeTab, travelRoutes]);
+
+  const maxRouteCommuters = Math.max(
+    1,
+    topRoutes[0]?.filteredCommuters ?? 1,
+  );
+  const maxDistrictAbsValue = Math.max(
+    1,
+    ...topDistricts.map((item) => Math.abs(item.value)),
+  );
+
+  return (
+    <div className="pointer-events-auto thin-scrollbar max-h-[60dvh] w-full shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 text-sm text-zinc-800 shadow-2xl md:max-h-[calc(100vh-3.5rem)] md:w-96 md:rounded-xl md:p-4 md:shadow-lg">
+      <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-zinc-300 md:hidden" />
+      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
+        <div>
+          <h2 className="text-sm font-bold text-zinc-900 md:text-base">
+            {activeTab === 'travel'
+              ? 'Top 10 เส้นทางหนาแน่นสุด'
+              : activeTab === 'entry-exit'
+                ? 'Top 10 เข้า–ออกเขตสุทธิ'
+                : 'Top 10 ประชากรสูงสุด'}
+          </h2>
+          <p className="text-xs text-zinc-500">{selectedProvinceLabel}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="ปิดอันดับ Top 10"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
+        >
+          ✕
+        </button>
+      </div>
+
+      {activeTab === 'entry-exit' && (
+        <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setFlowMode('inflow')}
+            className={`rounded-md py-1.5 transition-colors ${
+              flowMode === 'inflow'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            เข้าสุทธิ (+)
+          </button>
+          <button
+            type="button"
+            onClick={() => setFlowMode('outflow')}
+            className={`rounded-md py-1.5 transition-colors ${
+              flowMode === 'outflow'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            ออกสุทธิ (–)
+          </button>
+        </div>
+      )}
+
+      <div className="mt-2.5 space-y-1">
+        {activeTab === 'travel' ? (
+          topRoutes.length > 0 ? (
+            topRoutes.map((route, idx) => (
+              <button
+                key={route.id}
+                type="button"
+                onClick={() => onSelectRoute(route)}
+                className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
+              >
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-rose-500/10 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, (route.filteredCommuters / maxRouteCommuters) * 100)}%`,
+                  }}
+                />
+                <div className="relative flex min-w-0 items-center gap-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900">
+                      {route.fromName} → {route.toName}
+                    </div>
+                    <div className="truncate text-[10px] text-zinc-500">
+                      {route.peakHour}
+                    </div>
+                  </div>
+                </div>
+                <span className="relative shrink-0 font-bold text-rose-600 tabular-nums">
+                  {route.filteredCommuters.toLocaleString()}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p className="py-4 text-center text-xs text-zinc-500">
+              ไม่พบเส้นทางที่ตรงกับตัวกรอง
+            </p>
+          )
+        ) : topDistricts.length > 0 ? (
+          topDistricts.map(({ district, value }, idx) => (
+            <button
+              key={district.amp_code}
+              type="button"
+              onClick={() => onSelectDistrict(district)}
+              className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
+            >
+              <div
+                className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-300 ${
+                  activeTab === 'entry-exit'
+                    ? value >= 0
+                      ? 'bg-emerald-500/12'
+                      : 'bg-amber-500/12'
+                    : 'bg-blue-500/10'
+                }`}
+                style={{
+                  width: `${Math.min(100, (Math.abs(value) / maxDistrictAbsValue) * 100)}%`,
+                }}
+              />
+              <div className="relative flex min-w-0 items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-zinc-900">
+                    {district.amp_th}
+                  </div>
+                  <div className="truncate text-[10px] text-zinc-500">
+                    {district.pro_th}
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`relative shrink-0 font-bold tabular-nums ${
+                  activeTab === 'entry-exit'
+                    ? value >= 0
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                    : 'text-blue-700'
+                }`}
+              >
+                {activeTab === 'entry-exit' && value > 0 ? '+' : ''}
+                {value.toLocaleString()}
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="py-4 text-center text-xs text-zinc-500">
+            ไม่พบข้อมูลเขตในเงื่อนไขนี้
+          </p>
+        )}
+      </div>
+    </div>
+  );
+});
+
+export default RankingPanel;
