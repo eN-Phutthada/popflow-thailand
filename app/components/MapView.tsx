@@ -40,13 +40,13 @@ import {
   classifyPeakHour,
   computeCollectionBbox,
   easeOutCubic,
+  fetchDistrictsCollection,
   fetchWithRetry,
   FIXED_ENTRY_EXIT_STOPS,
   FIXED_HOTSPOT_STOPS,
   FIXED_POPULATION_STOPS,
   FIXED_TRAVEL_STOPS,
   GEOSERVER_BASE_URL,
-  GEOSERVER_BASEMAP_WMS_URL,
   GEOSERVER_PROVINCES_WFS_URL,
   getResponsiveMapPadding,
   type HotspotProps,
@@ -75,6 +75,7 @@ import ExportConfirmModal from './ExportConfirmModal';
 import FilterPanel from './FilterPanel';
 import MapLegend from './MapLegend';
 import MapBanners from './MapBanners';
+import MapContextMenu, { type MapContextMenuState } from './MapContextMenu';
 import RankingPanel from './RankingPanel';
 import SidebarPanel from './SidebarPanel';
 
@@ -108,12 +109,18 @@ export default function MapView() {
     Map<string, FeatureCollection<Geometry>['features'][number]>
   >(new Map());
   const handleSelectProvinceRef = useRef<(proCode: string) => void>(() => { });
+  const highlightDistrictByCodeRef = useRef<
+    (ampCode: string, sourceId?: string) => Promise<void>
+  >(async () => { });
   const lastWmsUrlsRef = useRef({
     districts: '',
     hotspots: '',
   });
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<MapContextMenuState | null>(
+    null,
+  );
   const [softwareRendererNotice, setSoftwareRendererNotice] = useState(false);
   const [geoserverError, setGeoserverError] = useState<string | null>(null);
   const [retryingGeoserver, setRetryingGeoserver] = useState(false);
@@ -142,9 +149,6 @@ export default function MapView() {
   const [provinces, setProvinces] = useState<ProvinceOption[]>([]);
   const [selectedProvinceCode, setSelectedProvinceCode] = useState<string>('10');
   const [loadingProvince, setLoadingProvince] = useState<boolean>(false);
-  const [basemapMode, setBasemapMode] = useState<'satellite' | 'flat'>(
-    'satellite',
-  );
   const [filter, setFilter] = useState<DemographicFilter>(
     DEFAULT_DEMOGRAPHIC_FILTER,
   );
@@ -296,6 +300,7 @@ export default function MapView() {
     const map = new MapLibreMap({
       container: mapContainerRef.current,
       attributionControl: false,
+      dragRotate: false,
       dragPan: {
         linearity: 0.25,
         deceleration: 2200,
@@ -314,20 +319,11 @@ export default function MapView() {
       style: {
         version: 8,
         sources: {
-          geoserverBasemap: {
-            type: 'raster',
-            tiles: [GEOSERVER_BASEMAP_WMS_URL],
-            tileSize: 256,
-          },
           satellite: {
             type: 'raster',
             tiles: [SATELLITE_TILE_URL],
             tileSize: 256,
             maxzoom: 19,
-          },
-          openfreemap: {
-            type: 'vector',
-            url: 'https://tiles.openfreemap.org/planet',
           },
           ...(LABELS_TILE_URL
             ? {
@@ -355,137 +351,6 @@ export default function MapView() {
             },
             layout: {
               visibility: 'visible',
-            },
-          },
-          {
-            id: 'geoserver-basemap-layer',
-            type: 'raster',
-            source: 'geoserverBasemap',
-            layout: {
-              visibility: 'none',
-            },
-          },
-          {
-            id: 'flat-park',
-            type: 'fill',
-            source: 'openfreemap',
-            'source-layer': 'park',
-            layout: {
-              visibility: 'none',
-            },
-            paint: {
-              'fill-color': '#dcfce7',
-              'fill-opacity': 0.75,
-            },
-          },
-          {
-            id: 'flat-water',
-            type: 'fill',
-            source: 'openfreemap',
-            'source-layer': 'water',
-            layout: {
-              visibility: 'none',
-            },
-            paint: {
-              'fill-color': '#bae6fd',
-            },
-          },
-          {
-            id: 'flat-waterway',
-            type: 'line',
-            source: 'openfreemap',
-            'source-layer': 'waterway',
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-              visibility: 'none',
-            },
-            paint: {
-              'line-color': '#7dd3fc',
-              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.8, 14, 2.5],
-            },
-          },
-          {
-            id: 'flat-buildings',
-            type: 'fill',
-            source: 'openfreemap',
-            'source-layer': 'building',
-            minzoom: 13,
-            layout: {
-              visibility: 'none',
-            },
-            paint: {
-              'fill-color': '#e2e8f0',
-              'fill-outline-color': '#cbd5e1',
-              'fill-opacity': 0.85,
-            },
-          },
-          {
-            id: 'flat-roads-casing',
-            type: 'line',
-            source: 'openfreemap',
-            'source-layer': 'transportation',
-            filter: [
-              'in',
-              ['get', 'class'],
-              ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']],
-            ],
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-              visibility: 'none',
-            },
-            paint: {
-              'line-color': '#cbd5e1',
-              'line-width': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                6,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 1.8, 0.8],
-                12,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 5, 'primary', 4, 2.8],
-                16,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 10, 'primary', 8, 5.5],
-              ],
-            },
-          },
-          {
-            id: 'flat-roads',
-            type: 'line',
-            source: 'openfreemap',
-            'source-layer': 'transportation',
-            filter: [
-              'in',
-              ['get', 'class'],
-              ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'rail']],
-            ],
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-              visibility: 'none',
-            },
-            paint: {
-              'line-color': [
-                'match',
-                ['get', 'class'],
-                ['motorway', 'trunk'],
-                '#fde68a',
-                'rail',
-                '#94a3b8',
-                '#ffffff',
-              ],
-              'line-width': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                6,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 1, 0.4],
-                12,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 3.2, 'primary', 2.4, ['secondary', 'tertiary'], 1.5, 0.7],
-                16,
-                ['match', ['get', 'class'], ['motorway', 'trunk'], 7.5, 'primary', 5.5, ['secondary', 'tertiary'], 3.6, 1.8],
-              ],
             },
           },
           {
@@ -528,8 +393,7 @@ export default function MapView() {
       if (
         srcId === 'districts-wms' ||
         srcId === 'hotspots-wms' ||
-        srcId === 'satelliteLabels' ||
-        srcId === 'geoserverBasemap'
+        srcId === 'satelliteLabels'
       ) {
         setGeoserverError(
           'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
@@ -590,6 +454,7 @@ export default function MapView() {
         map.addSource('selected-district-highlight', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
+          tolerance: 0,
         });
 
         map.addLayer({
@@ -617,6 +482,7 @@ export default function MapView() {
         map.addSource('compare-district-highlight', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
+          tolerance: 0,
         });
 
         map.addLayer({
@@ -1351,6 +1217,9 @@ export default function MapView() {
                   type: 'FeatureCollection',
                   features: [feature],
                 });
+                void highlightDistrictByCodeRef.current(
+                  props.amp_code || ampCode,
+                );
                 popup.remove();
                 setSelectedHotspot(null);
                 setSelectedDistrict(props);
@@ -1413,6 +1282,54 @@ export default function MapView() {
         setGeoserverError(
           'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
         );
+      }
+    });
+
+    map.on('movestart', () => {
+      setContextMenu(null);
+    });
+
+    map.on('contextmenu', async (e) => {
+      e.preventDefault();
+      const baseMenu: MapContextMenuState = {
+        x: e.originalEvent.clientX,
+        y: e.originalEvent.clientY,
+        lng: e.lngLat.lng,
+        lat: e.lngLat.lat,
+        district: null,
+      };
+      setContextMenu(baseMenu);
+
+      if (activeTabRef.current === 'travel') return;
+      try {
+        const distUrl = buildDistrictsFeatureInfoUrl(
+          map,
+          e.point,
+          selectedProvinceCodeRef.current,
+        );
+        const res = await fetch(distUrl);
+        if (!res.ok) return;
+        const info = (await res.json()) as FeatureCollection<
+          Geometry,
+          GeoServerDistrictProps
+        >;
+        const feature = info.features?.[0];
+        const ampCode = String(
+          feature?.properties?.amp_code ?? feature?.id ?? '',
+        );
+        const props =
+          districtsByCodeRef.current.get(ampCode) ?? feature?.properties;
+        if (props?.amp_th) {
+          setContextMenu((prev) =>
+            prev &&
+            prev.lng === baseMenu.lng &&
+            prev.lat === baseMenu.lat
+              ? { ...prev, district: props }
+              : prev,
+          );
+        }
+      } catch {
+        // Ignore right-click feature lookup errors
       }
     });
 
@@ -1779,13 +1696,7 @@ export default function MapView() {
     }
 
     try {
-      const res = await fetchWithRetry(buildDistrictsWfsUrl(proCode));
-      if (!res.ok) throw new Error(`GeoServer WFS error (${res.status})`);
-      const data = (await res.json()) as FeatureCollection<
-        Geometry,
-        GeoServerDistrictProps
-      >;
-      const withCenters = normalizeDistrictsCollection(data);
+      const withCenters = await fetchDistrictsCollection(proCode);
 
       provinceCacheRef.current.set(proCode, withCenters);
       writeSessionCache(`districts:${proCode}`, withCenters);
@@ -1818,22 +1729,6 @@ export default function MapView() {
   useEffect(() => {
     handleSelectProvinceRef.current = handleSelectProvince;
   }, [handleSelectProvince]);
-
-  const setFlatDetailVisibility = (map: MapLibreMap, visible: boolean) => {
-    const v = visible ? 'visible' : 'none';
-    for (const id of [
-      'flat-park',
-      'flat-water',
-      'flat-waterway',
-      'flat-buildings',
-      'flat-roads-casing',
-      'flat-roads',
-    ]) {
-      if (map.getLayer(id)) {
-        map.setLayoutProperty(id, 'visibility', v);
-      }
-    }
-  };
 
   const retryGeoserverConnection = useCallback(async () => {
     setRetryingGeoserver(true);
@@ -1921,32 +1816,6 @@ export default function MapView() {
     return () => clearInterval(timer);
   }, [geoserverError, retryGeoserverConnection]);
 
-  const toggleBasemap = (mode: 'satellite' | 'flat') => {
-    setBasemapMode(mode);
-    const map = mapRef.current;
-    if (!map) return;
-
-    map.setLayoutProperty(
-      'satellite-layer',
-      'visibility',
-      mode === 'satellite' ? 'visible' : 'none',
-    );
-    if (map.getLayer('satellite-labels-layer')) {
-      map.setLayoutProperty('satellite-labels-layer', 'visibility', 'visible');
-    }
-    map.setPaintProperty(
-      'background-layer',
-      'background-color',
-      mode === 'flat' ? '#f1f5f9' : '#1e293b',
-    );
-    map.setLayoutProperty(
-      'geoserver-basemap-layer',
-      'visibility',
-      mode === 'flat' ? 'visible' : 'none',
-    );
-    setFlatDetailVisibility(map, mode === 'flat');
-  };
-
   const highlightDistrictByCode = useCallback(
     async (ampCode: string, sourceId = 'selected-district-highlight') => {
       try {
@@ -1966,6 +1835,10 @@ export default function MapView() {
     },
     [],
   );
+
+  useEffect(() => {
+    highlightDistrictByCodeRef.current = highlightDistrictByCode;
+  }, [highlightDistrictByCode]);
 
   useEffect(() => {
     if (comparePrimary) {
@@ -2333,10 +2206,8 @@ export default function MapView() {
       <MapLegend
         activeTab={activeTab}
         densityViewMode={densityViewMode}
-        basemapMode={basemapMode}
         legendStops={legendStops}
         onDensityViewModeChange={handleDensityViewModeChange}
-        onBasemapModeChange={toggleBasemap}
       />
 
       {showRanking ? (
@@ -2396,6 +2267,42 @@ export default function MapView() {
           detailLabel={pendingExport.detailLabel}
           onConfirm={handleConfirmExport}
           onCancel={() => setPendingExport(null)}
+        />
+      )}
+
+      {contextMenu && (
+        <MapContextMenu
+          menu={contextMenu}
+          comparePrimary={comparePrimary}
+          onClose={() => setContextMenu(null)}
+          onCompareDistrict={(district) => {
+            if (!comparePrimary) {
+              setSelectedDistrict(district);
+              setComparePrimary(district);
+              setCompareSecondary(null);
+              setShowRanking(false);
+            } else if (comparePrimary.amp_code !== district.amp_code) {
+              setCompareSecondary(district);
+            }
+          }}
+          onZoomHere={(lng, lat) => {
+            mapRef.current?.flyTo({
+              center: [lng, lat],
+              zoom: Math.max((mapRef.current?.getZoom() ?? 9) + 2, 13),
+              duration: 750,
+              easing: easeOutCubic,
+            });
+          }}
+          onResetView={() => {
+            setSelectedDistrict(null);
+            setSelectedHotspot(null);
+            setSelectedRouteId(null);
+            setSelectedRouteBase(null);
+            setComparePrimary(null);
+            setCompareSecondary(null);
+            popupRef.current?.remove();
+            mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 });
+          }}
         />
       )}
     </div>

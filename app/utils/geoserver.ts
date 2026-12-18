@@ -93,8 +93,6 @@ export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
 
 export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en`;
 
-export const GEOSERVER_BASEMAP_WMS_URL = `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:basemap&bbox={bbox-epsg-3857}&width=256&height=256&srs=EPSG:3857&format=image/png&transparent=true`;
-
 export const FIXED_POPULATION_STOPS = [0, 30000, 60000, 100000, 200000, 400000, 700000, 1390000,];
 export const FIXED_HOTSPOT_STOPS = [500, 3000, 10000, 25000, 65000, 140000, 180000];
 export const FIXED_ENTRY_EXIT_STOPS = [-15000, -8000, -3000, 0, 3000, 8000, 15000,];
@@ -384,11 +382,124 @@ export function buildDistrictsWfsUrl(
     proCode === 'ALL'
       ? 'has_data%3Dtrue'
       : encodeURIComponent(`pro_code='${proCode}'`);
+  const outputFormat = proCode === 'ALL' ? 'csv' : 'application/json';
   const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
   const vpParam = viewParams
     ? `&viewparams=${encodeURIComponent(viewParams)}`
     : '';
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=application/json&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}${vpParam}`;
+  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=${outputFormat}&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}${vpParam}`;
+}
+
+function parseCsvRow(line: string): string[] {
+  const values: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      values.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  values.push(current);
+  return values;
+}
+
+export function parseDistrictsWfsCsv(
+  csvText: string,
+): FeatureCollection<Geometry, GeoServerDistrictProps> {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trimEnd())
+    .filter(Boolean);
+  if (lines.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  const headers = parseCsvRow(lines[0]);
+  const features: FeatureCollection<Geometry, GeoServerDistrictProps>['features'] =
+    [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvRow(lines[i]);
+    if (cols.length !== headers.length) continue;
+
+    const row: Record<string, string> = {};
+    for (let j = 0; j < headers.length; j++) {
+      row[headers[j]] = cols[j] ?? '';
+    }
+
+    const centerLng = Number(row.center_lng ?? 0);
+    const centerLat = Number(row.center_lat ?? 0);
+    const props: GeoServerDistrictProps = {
+      fid: Number(row.fid) || i,
+      csv_id: row.csv_id ?? '',
+      amp_code: row.amp_code ?? '',
+      amp_th: row.amp_th ?? '',
+      amp_en: row.amp_en ?? '',
+      pro_code: row.pro_code ?? '',
+      pro_th: row.pro_th ?? '',
+      pro_en: row.pro_en ?? '',
+      area_sqkm: Number(row.area_sqkm ?? 0),
+      has_data: row.has_data === 'true',
+      population: Number(row.population ?? 0),
+      male_percent: Number(row.male_percent ?? 0),
+      female_percent: Number(row.female_percent ?? 0),
+      male_count: Number(row.male_count ?? 0),
+      female_count: Number(row.female_count ?? 0),
+      age_0_14_percent: Number(row.age_0_14_percent ?? 0),
+      age_15_24_percent: Number(row.age_15_24_percent ?? 0),
+      age_25_59_percent: Number(row.age_25_59_percent ?? 0),
+      age_60_plus_percent: Number(row.age_60_plus_percent ?? 0),
+      age_0_14_count: Number(row.age_0_14_count ?? 0),
+      age_15_24_count: Number(row.age_15_24_count ?? 0),
+      age_25_59_count: Number(row.age_25_59_count ?? 0),
+      age_60_plus_count: Number(row.age_60_plus_count ?? 0),
+      daily_entry: Number(row.daily_entry ?? 0),
+      daily_exit: Number(row.daily_exit ?? 0),
+      sub_districts: row.sub_districts ?? '',
+      center_lng: centerLng,
+      center_lat: centerLat,
+    };
+
+    features.push({
+      type: 'Feature',
+      id: row.FID || props.amp_code,
+      geometry: {
+        type: 'Point',
+        coordinates: [centerLng, centerLat],
+      },
+      properties: props,
+    });
+  }
+
+  return { type: 'FeatureCollection', features };
+}
+
+export async function fetchDistrictsCollection(
+  proCode: string,
+  timeFilter?: DataTimeFilter,
+): Promise<FeatureCollection<Geometry, GeoServerDistrictProps>> {
+  const res = await fetchWithRetry(buildDistrictsWfsUrl(proCode, timeFilter));
+  if (!res.ok) throw new Error(`GeoServer WFS error (${res.status})`);
+  if (proCode === 'ALL') {
+    const csvText = await res.text();
+    return parseDistrictsWfsCsv(csvText);
+  }
+  const data = (await res.json()) as FeatureCollection<
+    Geometry,
+    GeoServerDistrictProps
+  >;
+  return normalizeDistrictsCollection(data);
 }
 
 export function computeCollectionBbox(

@@ -6,19 +6,15 @@ import type { MenuTab } from '../types/geo';
 interface MapLegendProps {
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
-  basemapMode: 'satellite' | 'flat';
   legendStops: number[];
   onDensityViewModeChange: (mode: 'polygon' | 'circles') => void;
-  onBasemapModeChange: (mode: 'satellite' | 'flat') => void;
 }
 
 const MapLegend = memo(function MapLegend({
   activeTab,
   densityViewMode,
-  basemapMode,
   legendStops,
   onDensityViewModeChange,
-  onBasemapModeChange,
 }: MapLegendProps) {
   return (
     <>
@@ -78,9 +74,9 @@ const MapLegend = memo(function MapLegend({
         </div>
       )}
 
-      {/* Bottom-Right Controls: Density View Mode + Basemap Switcher */}
-      <div className="absolute right-2.5 bottom-16 z-10 flex flex-col items-end gap-1.5 md:right-3 md:bottom-20 xl:bottom-3">
-        {activeTab === 'density' && (
+      {/* Bottom-Right Controls: Density View Mode */}
+      {activeTab === 'density' && (
+        <div className="absolute right-2.5 bottom-16 z-10 flex flex-col items-end gap-1.5 md:right-3 md:bottom-20 xl:bottom-3">
           <div className="flex gap-1 rounded-xl border border-zinc-200/85 bg-white/95 p-1 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:text-xs">
             <button
               type="button"
@@ -103,31 +99,8 @@ const MapLegend = memo(function MapLegend({
               วงกลม Lat/Lng
             </button>
           </div>
-        )}
-
-        <div className="flex gap-1 rounded-xl border border-zinc-200/85 bg-white/95 p-1 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:text-xs">
-          <button
-            type="button"
-            onClick={() => onBasemapModeChange('flat')}
-            className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${basemapMode === 'flat'
-              ? 'bg-zinc-900 text-white shadow-sm'
-              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-              }`}
-          >
-            แผนที่เรียบ
-          </button>
-          <button
-            type="button"
-            onClick={() => onBasemapModeChange('satellite')}
-            className={`rounded-md px-2 py-1 font-medium transition-colors md:px-2.5 md:py-1.5 ${basemapMode === 'satellite'
-              ? 'bg-zinc-900 text-white shadow-sm'
-              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-              }`}
-          >
-            ดาวเทียม
-          </button>
         </div>
-      </div>
+      )}
     </>
   );
 });

@@ -141,7 +141,6 @@ export default function ProvinceSelector({
           {[
             ['ALL', 'ทุกจังหวัด'],
             ['10', 'กทม.'],
-            ['50', 'เชียงใหม่'],
           ].map(([code, label]) => (
             <button
               key={code}
@@ -150,11 +149,10 @@ export default function ProvinceSelector({
                 setShowProvinceMenu(false);
                 onSelectProvince(code);
               }}
-              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                selectedProvinceCode === code
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${selectedProvinceCode === code
                   ? 'bg-zinc-900 text-white'
                   : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-              }`}
+                }`}
             >
               {label}
             </button>
@@ -169,8 +167,8 @@ export default function ProvinceSelector({
           aria-expanded={showProvinceMenu}
           aria-activedescendant={
             showProvinceMenu &&
-            provinceActiveIndex >= 0 &&
-            provinceMenuOptions[provinceActiveIndex]
+              provinceActiveIndex >= 0 &&
+              provinceMenuOptions[provinceActiveIndex]
               ? `prov-opt-${provinceMenuOptions[provinceActiveIndex].code}`
               : undefined
           }
@@ -196,9 +194,8 @@ export default function ProvinceSelector({
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${
-              showProvinceMenu ? 'rotate-180' : ''
-            }`}
+            className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${showProvinceMenu ? 'rotate-180' : ''
+              }`}
           >
             <path
               strokeLinecap="round"
@@ -232,15 +229,13 @@ export default function ProvinceSelector({
                     setProvinceActiveIndex(-1);
                     onSelectProvince(opt.code);
                   }}
-                  className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${
-                    opt.code === 'ALL' ? 'border-t border-zinc-100' : ''
-                  } ${
-                    isSelected
+                  className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${opt.code === 'ALL' ? 'border-t border-zinc-100' : ''
+                    } ${isSelected
                       ? 'bg-zinc-900 font-semibold text-white'
                       : isHighlighted
                         ? 'bg-zinc-100 text-zinc-900'
                         : 'text-zinc-800 hover:bg-zinc-100'
-                  }`}
+                    }`}
                 >
                   <span className="truncate">{opt.label}</span>
                 </button>

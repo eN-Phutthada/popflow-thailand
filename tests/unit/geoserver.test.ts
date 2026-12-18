@@ -12,6 +12,7 @@ import {
   FIXED_HOTSPOT_STOPS,
   FIXED_POPULATION_STOPS,
   FIXED_TRAVEL_STOPS,
+  parseDistrictsWfsCsv,
 } from '../../app/utils/geoserver';
 import {
   buildGeoServerViewParams,
@@ -80,11 +81,33 @@ describe('geoserver utilities', () => {
     expect(entryExitUrl).toContain('styles=geonext%3Adistricts_entry_exit_style');
   });
 
-  it('builds districts WFS URLs for single province and ALL', () => {
-    expect(buildDistrictsWfsUrl('10')).toContain(
+  it('builds districts WFS URLs for single province (JSON) and ALL (CSV)', () => {
+    const singleUrl = buildDistrictsWfsUrl('10');
+    expect(singleUrl).toContain('outputFormat=application/json');
+    expect(singleUrl).toContain(
       `cql_filter=${encodeURIComponent("pro_code='10'")}`,
     );
-    expect(buildDistrictsWfsUrl('ALL')).toContain('cql_filter=has_data%3Dtrue');
+
+    const allUrl = buildDistrictsWfsUrl('ALL');
+    expect(allUrl).toContain('outputFormat=csv');
+    expect(allUrl).toContain('cql_filter=has_data%3Dtrue');
+  });
+
+  it('parses GeoServer WFS CSV rows with quoted fields and numeric coercion', () => {
+    const csv = [
+      'FID,csv_id,amp_code,amp_th,amp_en,pro_code,pro_th,area_sqkm,has_data,population,male_percent,female_percent,male_count,female_count,age_0_14_percent,age_15_24_percent,age_25_59_percent,age_60_plus_percent,age_0_14_count,age_15_24_count,age_25_59_count,age_60_plus_count,daily_entry,daily_exit,sub_districts,center_lng,center_lat',
+      'districts_population_web.fid-1,TH-1018,1018,คลองสาน,Khlong San,10,กรุงเทพมหานคร,6.05,true,58112,48,52,27894,30218,12,13,55,20,6973,7555,31962,11622,42000,35000,"สมเด็จเจ้าพระยา, คลองสาน",100.504,13.73',
+    ].join('\r\n');
+
+    const fc = parseDistrictsWfsCsv(csv);
+    expect(fc.features).toHaveLength(1);
+    const props = fc.features[0].properties;
+    expect(props.amp_code).toBe('1018');
+    expect(props.has_data).toBe(true);
+    expect(props.population).toBe(58112);
+    expect(props.sub_districts).toBe('สมเด็จเจ้าพระยา, คลองสาน');
+    expect(props.center_lng).toBe(100.504);
+    expect(props.center_lat).toBe(13.73);
   });
 
   it('computes collection bounding box across polygons', () => {
