@@ -82,27 +82,6 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     }
   });
 
-  test('supports keyboard shortcuts (1/2/3, /, Escape)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
-    await page.getByRole('button', { name: /1\. จำนวนประชากร/ }).click();
-
-    await page.keyboard.press('2');
-    await expect(page.getByText('ความหนาแน่นการเดินทาง (คน/วัน)')).toBeVisible();
-
-    await page.keyboard.press('3');
-    await expect(
-      page.getByText('สุทธิเข้า (+) / ออก (–) เขต (คน/วัน)'),
-    ).toBeVisible();
-
-    await page.keyboard.press('1');
-    await expect(page.getByText('จำนวนประชากร (คน)')).toBeVisible();
-
-    await page.keyboard.press('/');
-    const searchInput = page.getByPlaceholder('ค้นหาจังหวัด / เขต / อำเภอ...');
-    await expect(searchInput).toBeFocused();
-  });
-
   test('checks Mobile (390x844) layout for FilterPanel, RankingPanel, Legend & ScaleControl', async ({
     page,
   }) => {

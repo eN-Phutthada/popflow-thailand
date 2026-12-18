@@ -68,7 +68,6 @@ import {
   buildTravelLineWidthExpr,
   isSoftwareWebGL,
 } from '../utils/mapLayers';
-import { useMapKeyboard } from '../hooks/useMapKeyboard';
 import CompareDistrictsCard from './CompareDistrictsCard';
 import DetailCards from './DetailCards';
 import ExportConfirmModal from './ExportConfirmModal';
@@ -116,6 +115,7 @@ export default function MapView() {
     districts: '',
     hotspots: '',
   });
+  const failedWmsSourcesRef = useRef<Set<string>>(new Set());
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<MapContextMenuState | null>(
@@ -310,7 +310,7 @@ export default function MapView() {
         around: 'center',
       },
       fadeDuration: softwareWebGL ? 0 : 150,
-      maxTileCacheSize: softwareWebGL ? 150 : 300,
+      maxTileCacheSize: softwareWebGL ? 80 : 150,
       pixelRatio: softwareWebGL
         ? 1
         : typeof window !== 'undefined'
@@ -374,9 +374,8 @@ export default function MapView() {
       minZoom: 4,
       maxZoom: 16,
       maxBounds: [
-        [95.0, 4.0],
-        [106.5, 23.0],
-
+        [97.0, 5.5],
+        [110.5, 23.0],
       ],
     });
 
@@ -395,6 +394,7 @@ export default function MapView() {
         srcId === 'hotspots-wms' ||
         srcId === 'satelliteLabels'
       ) {
+        failedWmsSourcesRef.current.add(srcId);
         setGeoserverError(
           'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
         );
@@ -671,15 +671,20 @@ export default function MapView() {
           }
         }
 
+        let lastAppliedRouteOffset: number | null = null;
         const syncSelectedRouteOffset = (m: MapLibreMap) => {
           const z = m.getZoom();
           const zTile = Math.floor(z);
           const baseOffset = zTile >= 13 ? 6 : zTile >= 12 ? 3 : 0;
-          const stretch = Math.pow(2, z - zTile);
+          const stretch = baseOffset > 0 ? Math.pow(2, z - zTile) : 0;
+          const nextOffset = Math.round(baseOffset * stretch * 4) / 4;
+          if (nextOffset === lastAppliedRouteOffset) return;
+          lastAppliedRouteOffset = nextOffset;
+
           const offsetExpr = [
             '*',
             ['coalesce', ['get', 'lane_index'], 0],
-            baseOffset * stretch,
+            nextOffset,
           ] as unknown as ExpressionSpecification;
           for (const layerId of [
             'travel-routes-casing',
@@ -702,8 +707,13 @@ export default function MapView() {
         });
         let hoverTimer: ReturnType<typeof setTimeout> | null = null;
         let hoverAbort: AbortController | null = null;
+        let hoverRafId: number | null = null;
         let latestHoverLngLat: { lng: number; lat: number } | null = null;
         const clearHoverPopup = () => {
+          if (hoverRafId !== null) {
+            cancelAnimationFrame(hoverRafId);
+            hoverRafId = null;
+          }
           if (hoverTimer) {
             clearTimeout(hoverTimer);
             hoverTimer = null;
@@ -739,59 +749,66 @@ export default function MapView() {
           if (isDraggingMap) return;
 
           if (activeTabRef.current === 'travel' && map.getLayer('travel-routes-hit')) {
-            const hits = map.queryRenderedFeatures(e.point, {
-              layers: ['travel-routes-hit'],
-            });
-            const top = hits[0];
-            const hitId = top
-              ? String((top.properties as { id?: string })?.id ?? top.id ?? '')
-              : null;
-            if (hitId !== hoveredRouteIdRef.current) {
-              hoveredRouteIdRef.current = hitId;
-              const hoverSource = map.getSource('hovered-route-highlight') as
-                | GeoJSONSource
-                | undefined;
-              const full = hitId
-                ? (travelRoutesByIdRef.current.get(hitId) ?? top)
+            if (hoverRafId !== null) return;
+            const hoverPoint = e.point;
+            const hoverLngLat = e.lngLat;
+            hoverRafId = requestAnimationFrame(() => {
+              hoverRafId = null;
+              if (isDraggingMap || activeTabRef.current !== 'travel') return;
+              const hits = map.queryRenderedFeatures(hoverPoint, {
+                layers: ['travel-routes-hit'],
+              });
+              const top = hits[0];
+              const hitId = top
+                ? String((top.properties as { id?: string })?.id ?? top.id ?? '')
                 : null;
-              hoverSource?.setData(
-                full
-                  ? { type: 'FeatureCollection', features: [full] }
-                  : { type: 'FeatureCollection', features: [] },
-              );
-            }
-            if (top && !popup.isOpen()) {
-              const p = top.properties as {
-                from_name?: string;
-                to_name?: string;
-                commuters?: number;
-                distance_km?: number;
-              };
-              const filteredCommuters = Math.round(
-                Number(p.commuters ?? 0) * routeFilterMultiplierRef.current,
-              );
-              const uniqueHitCount = new Set(
-                hits
-                  .map((h) =>
-                    String((h.properties as { id?: string })?.id ?? h.id ?? ''),
-                  )
-                  .filter(Boolean),
-              ).size;
-              hoverPopup
-                .setLngLat(e.lngLat)
-                .setHTML(
-                  `<div style="color:#111827;font-size:12px;">
+              if (hitId !== hoveredRouteIdRef.current) {
+                hoveredRouteIdRef.current = hitId;
+                const hoverSource = map.getSource('hovered-route-highlight') as
+                  | GeoJSONSource
+                  | undefined;
+                const full = hitId
+                  ? (travelRoutesByIdRef.current.get(hitId) ?? top)
+                  : null;
+                hoverSource?.setData(
+                  full
+                    ? { type: 'FeatureCollection', features: [full] }
+                    : { type: 'FeatureCollection', features: [] },
+                );
+              }
+              if (top && !popup.isOpen()) {
+                const p = top.properties as {
+                  from_name?: string;
+                  to_name?: string;
+                  commuters?: number;
+                  distance_km?: number;
+                };
+                const filteredCommuters = Math.round(
+                  Number(p.commuters ?? 0) * routeFilterMultiplierRef.current,
+                );
+                const uniqueHitCount = new Set(
+                  hits
+                    .map((h) =>
+                      String((h.properties as { id?: string })?.id ?? h.id ?? ''),
+                    )
+                    .filter(Boolean),
+                ).size;
+                hoverPopup
+                  .setLngLat(hoverLngLat)
+                  .setHTML(
+                    `<div style="color:#111827;font-size:12px;">
                     <strong>${p.from_name ?? ''} → ${p.to_name ?? ''}</strong><br/>
                     ความหนาแน่น: <strong>${filteredCommuters.toLocaleString()}</strong> คน/วัน
                     ${uniqueHitCount > 1 ? `<div style="color:#2563eb;font-size:11px;margin-top:2px;">พบ ${uniqueHitCount} เส้นทางซ้อนกัน • คลิกเพื่อเลือก</div>` : ''}
                   </div>`,
-                )
-                .addTo(map);
-            } else {
-              hoverPopup.remove();
-            }
-            lastHoverCursor = hitId ? 'pointer' : 'grab';
-            setMapCursor(lastHoverCursor);
+                  )
+                  .addTo(map);
+              } else {
+                hoverPopup.remove();
+              }
+              lastHoverCursor = hitId ? 'pointer' : 'grab';
+              setMapCursor(lastHoverCursor);
+            });
             return;
           }
 
@@ -1322,8 +1339,8 @@ export default function MapView() {
         if (props?.amp_th) {
           setContextMenu((prev) =>
             prev &&
-            prev.lng === baseMenu.lng &&
-            prev.lat === baseMenu.lat
+              prev.lng === baseMenu.lng &&
+              prev.lat === baseMenu.lat
               ? { ...prev, district: props }
               : prev,
           );
@@ -1361,27 +1378,6 @@ export default function MapView() {
       setSelectedRouteBase(null);
     }
   }, []);
-
-  useMapKeyboard({
-    mobileFilterOpen,
-    showRanking,
-    hasCompare: Boolean(comparePrimary),
-    hasSelection: Boolean(selectedDistrict || selectedHotspot || selectedRouteId),
-    onCloseMobileFilter: () => setMobileFilterOpen(false),
-    onCloseRanking: () => setShowRanking(false),
-    onClearCompare: () => {
-      setComparePrimary(null);
-      setCompareSecondary(null);
-    },
-    onClearSelection: () => {
-      setSelectedDistrict(null);
-      setSelectedHotspot(null);
-      setSelectedRouteId(null);
-      setSelectedRouteBase(null);
-      popupRef.current?.remove();
-    },
-    onTabChange: handleTabChange,
-  });
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1667,7 +1663,7 @@ export default function MapView() {
       if (bbox) {
         map.fitBounds(bbox, {
           padding: getResponsiveMapPadding(),
-          maxZoom: 10.5,
+          maxZoom: 12,
           duration: 900,
           easing: easeOutCubic,
         });
@@ -1755,27 +1751,33 @@ export default function MapView() {
       const map = mapRef.current;
       if (map) {
         const stamp = Date.now();
-        const distSrc = map.getSource('districts-wms') as
-          | RasterTileSource
-          | undefined;
-        if (distSrc) {
-          const distUrl = buildDistrictsWmsUrl(
-            selectedProvinceCode,
-            activeTab,
-            densityViewMode,
-            {
-              search: '',
-              male: filter.male,
-              female: filter.female,
-              age0To14: filter.age0To14,
-              age15To24: filter.age15To24,
-              age25To59: filter.age25To59,
-              age60Plus: filter.age60Plus,
-            },
-          );
-          distSrc.setTiles([`${distUrl}&_r=${stamp}`]);
+        if (failedWmsSourcesRef.current.has('districts-wms')) {
+          const distSrc = map.getSource('districts-wms') as
+            | RasterTileSource
+            | undefined;
+          if (distSrc) {
+            const distUrl = buildDistrictsWmsUrl(
+              selectedProvinceCode,
+              activeTab,
+              densityViewMode,
+              {
+                search: '',
+                male: filter.male,
+                female: filter.female,
+                age0To14: filter.age0To14,
+                age15To24: filter.age15To24,
+                age25To59: filter.age25To59,
+                age60Plus: filter.age60Plus,
+              },
+            );
+            distSrc.setTiles([`${distUrl}&_r=${stamp}`]);
+          }
         }
-        if (activeTab === 'density' && densityViewMode === 'circles') {
+        if (
+          failedWmsSourcesRef.current.has('hotspots-wms') &&
+          activeTab === 'density' &&
+          densityViewMode === 'circles'
+        ) {
           const hsSrc = map.getSource('hotspots-wms') as
             | RasterTileSource
             | undefined;
@@ -1787,6 +1789,7 @@ export default function MapView() {
         }
       }
 
+      failedWmsSourcesRef.current.clear();
       setGeoserverError(null);
     } catch {
       // Keep error banner active until GeoServer recovers
@@ -1898,7 +1901,7 @@ export default function MapView() {
         mapRef.current?.flyTo({
           center: [district.center_lng, district.center_lat],
           padding: getResponsiveMapPadding(),
-          zoom: 9.8,
+          zoom: Math.max(mapRef.current.getZoom(), 11.5),
           curve: 1.15,
           speed: 1.1,
           duration: 1000,
@@ -1920,6 +1923,8 @@ export default function MapView() {
         setSelectedHotspot(null);
       } else {
         setSelectedDistrict(null);
+        setComparePrimary(null);
+        setCompareSecondary(null);
       }
     },
     [],
@@ -2272,18 +2277,31 @@ export default function MapView() {
 
       {contextMenu && (
         <MapContextMenu
+          key={`${contextMenu.lng}-${contextMenu.lat}`}
           menu={contextMenu}
-          comparePrimary={comparePrimary}
+          activeCompareDistrict={comparePrimary ?? selectedDistrict}
+          isComparing={Boolean(comparePrimary)}
           onClose={() => setContextMenu(null)}
           onCompareDistrict={(district) => {
-            if (!comparePrimary) {
-              setSelectedDistrict(district);
-              setComparePrimary(district);
-              setCompareSecondary(null);
-              setShowRanking(false);
-            } else if (comparePrimary.amp_code !== district.amp_code) {
-              setCompareSecondary(district);
+            if (comparePrimary) {
+              if (comparePrimary.amp_code !== district.amp_code) {
+                setCompareSecondary(district);
+              }
+              return;
             }
+            if (
+              selectedDistrict &&
+              selectedDistrict.amp_code !== district.amp_code
+            ) {
+              setComparePrimary(selectedDistrict);
+              setCompareSecondary(district);
+              setShowRanking(false);
+              return;
+            }
+            setSelectedDistrict(district);
+            setComparePrimary(district);
+            setCompareSecondary(null);
+            setShowRanking(false);
           }}
           onZoomHere={(lng, lat) => {
             mapRef.current?.flyTo({

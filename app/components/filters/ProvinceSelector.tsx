@@ -19,9 +19,7 @@ export default function ProvinceSelector({
   onOpenMenu,
 }: ProvinceSelectorProps) {
   const [showProvinceMenu, setShowProvinceMenu] = useState(false);
-  const [provinceActiveIndex, setProvinceActiveIndex] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -51,81 +49,6 @@ export default function ProvinceSelector({
     ],
     [provinces],
   );
-
-  useEffect(() => {
-    if (
-      showProvinceMenu &&
-      provinceActiveIndex >= 0 &&
-      optionRefs.current[provinceActiveIndex]
-    ) {
-      optionRefs.current[provinceActiveIndex]?.scrollIntoView({
-        block: 'nearest',
-      });
-    }
-  }, [showProvinceMenu, provinceActiveIndex]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const count = provinceMenuOptions.length;
-    if (count === 0) return;
-
-    if (e.key === 'Escape') {
-      setShowProvinceMenu(false);
-      setProvinceActiveIndex(-1);
-      return;
-    }
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (!showProvinceMenu) {
-        const currentIdx = provinceMenuOptions.findIndex(
-          (o) => o.code === selectedProvinceCode,
-        );
-        setShowProvinceMenu(true);
-        onOpenMenu?.();
-        setProvinceActiveIndex(currentIdx >= 0 ? currentIdx : 0);
-        return;
-      }
-      setProvinceActiveIndex((prev) => (prev + 1) % count);
-      return;
-    }
-
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!showProvinceMenu) {
-        const currentIdx = provinceMenuOptions.findIndex(
-          (o) => o.code === selectedProvinceCode,
-        );
-        setShowProvinceMenu(true);
-        onOpenMenu?.();
-        setProvinceActiveIndex(currentIdx >= 0 ? currentIdx : count - 1);
-        return;
-      }
-      setProvinceActiveIndex((prev) => (prev <= 0 ? count - 1 : prev - 1));
-      return;
-    }
-
-    if (e.key === 'Home' && showProvinceMenu) {
-      e.preventDefault();
-      setProvinceActiveIndex(0);
-      return;
-    }
-
-    if (e.key === 'End' && showProvinceMenu) {
-      e.preventDefault();
-      setProvinceActiveIndex(count - 1);
-      return;
-    }
-
-    if ((e.key === 'Enter' || e.key === ' ') && showProvinceMenu) {
-      if (provinceActiveIndex >= 0 && provinceActiveIndex < count) {
-        e.preventDefault();
-        const target = provinceMenuOptions[provinceActiveIndex];
-        setShowProvinceMenu(false);
-        setProvinceActiveIndex(-1);
-        onSelectProvince(target.code);
-      }
-    }
-  };
 
   return (
     <div>
@@ -165,27 +88,13 @@ export default function ProvinceSelector({
           type="button"
           aria-haspopup="listbox"
           aria-expanded={showProvinceMenu}
-          aria-activedescendant={
-            showProvinceMenu &&
-              provinceActiveIndex >= 0 &&
-              provinceMenuOptions[provinceActiveIndex]
-              ? `prov-opt-${provinceMenuOptions[provinceActiveIndex].code}`
-              : undefined
-          }
           onClick={() => {
             setShowProvinceMenu((prev) => {
               const next = !prev;
-              if (next) {
-                const currentIdx = provinceMenuOptions.findIndex(
-                  (o) => o.code === selectedProvinceCode,
-                );
-                setProvinceActiveIndex(currentIdx >= 0 ? currentIdx : 0);
-                onOpenMenu?.();
-              }
+              if (next) onOpenMenu?.();
               return next;
             });
           }}
-          onKeyDown={handleKeyDown}
           className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none"
         >
           <span className="truncate">{selectedProvinceLabel}</span>
@@ -210,31 +119,22 @@ export default function ProvinceSelector({
             role="listbox"
             className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
           >
-            {provinceMenuOptions.map((opt, idx) => {
+            {provinceMenuOptions.map((opt) => {
               const isSelected = opt.code === selectedProvinceCode;
-              const isHighlighted = idx === provinceActiveIndex;
               return (
                 <button
                   key={opt.code}
-                  id={`prov-opt-${opt.code}`}
-                  ref={(el) => {
-                    optionRefs.current[idx] = el;
-                  }}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
-                  onMouseEnter={() => setProvinceActiveIndex(idx)}
                   onClick={() => {
                     setShowProvinceMenu(false);
-                    setProvinceActiveIndex(-1);
                     onSelectProvince(opt.code);
                   }}
                   className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${opt.code === 'ALL' ? 'border-t border-zinc-100' : ''
                     } ${isSelected
                       ? 'bg-zinc-900 font-semibold text-white'
-                      : isHighlighted
-                        ? 'bg-zinc-100 text-zinc-900'
-                        : 'text-zinc-800 hover:bg-zinc-100'
+                      : 'text-zinc-800 hover:bg-zinc-100'
                     }`}
                 >
                   <span className="truncate">{opt.label}</span>

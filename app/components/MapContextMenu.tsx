@@ -13,7 +13,8 @@ export interface MapContextMenuState {
 
 interface MapContextMenuProps {
   menu: MapContextMenuState;
-  comparePrimary: GeoServerDistrictProps | null;
+  activeCompareDistrict: GeoServerDistrictProps | null;
+  isComparing: boolean;
   onClose: () => void;
   onCompareDistrict: (district: GeoServerDistrictProps) => void;
   onZoomHere: (lng: number, lat: number) => void;
@@ -22,7 +23,8 @@ interface MapContextMenuProps {
 
 export default function MapContextMenu({
   menu,
-  comparePrimary,
+  activeCompareDistrict,
+  isComparing,
   onClose,
   onCompareDistrict,
   onZoomHere,
@@ -83,8 +85,8 @@ export default function MapContextMenu({
       </div>
 
       {menu.district &&
-        (!comparePrimary ||
-          comparePrimary.amp_code !== menu.district.amp_code) && (
+        (!isComparing ||
+          activeCompareDistrict?.amp_code !== menu.district.amp_code) && (
           <button
             type="button"
             role="menuitem"
@@ -95,8 +97,9 @@ export default function MapContextMenu({
             className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-blue-700 transition-colors hover:bg-blue-50"
           >
             <span>
-              {comparePrimary
-                ? `เทียบกับ ${comparePrimary.amp_th}`
+              {activeCompareDistrict &&
+              activeCompareDistrict.amp_code !== menu.district.amp_code
+                ? `เทียบกับ ${activeCompareDistrict.amp_th}`
                 : 'เปรียบเทียบเขตนี้'}
             </span>
           </button>

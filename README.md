@@ -1,32 +1,36 @@
 # PopFlow Thailand
 
-ระบบแผนที่วิเคราะห์ความหนาแน่นประชากร เส้นทางการเดินทาง (OSRM) และสถิติเข้า-ออกรายเขต/อำเภอของประเทศไทย แบบอินเทอร์แอคทีฟ พัฒนาด้วย **Next.js**, **MapLibre GL JS**, **GeoServer**, **PostGIS** และ **OSRM**
+ระบบแผนที่วิเคราะห์ความหนาแน่นประชากร เส้นทางการเดินทาง และสถิติเข้า–ออกรายเขต/อำเภอของประเทศไทย แบบอินเทอร์แอคทีฟ พัฒนาด้วย **Next.js**, **MapLibre GL JS**, **GeoServer** และ **PostGIS**
 
 ---
 
 ## ฟีเจอร์หลัก
 
 1. **จำนวนประชากร (Population Density)**
-   * **โหมดรายเขต (Choropleth Polygon):** แสดงระดับความหนาแน่นประชากรรายเขต/อำเภอ ครอบคลุมทั้ง 77 จังหวัด
-   * **โหมดวงกลม Lat/Lng (Hotspots):** แสดงจุดความหนาแน่นประชากรระดับพิกัด ปรับรัศมีและสีอัตโนมัติตามจำนวนประชากรและตัวกรอง พร้อมคลิกดูรายละเอียดรายจุด
-2. **การเดินทาง (Commuter Routes — OSRM)**
-   * แสดงเส้นทางสัญจรหลักระหว่างอำเภอ/เขตใน 77 จังหวัด คำนวณระยะทาง เวลาเดินทาง และปริมาณผู้เดินทางต่อวัน
-3. **เข้า-ออกเขต (Daily Entry–Exit Flow)**
-   * วิเคราะห์ปริมาณการเดินทางเข้าเขต ออกเขต และยอดสุทธิ (Net Flow) รายวัน แยกตามเพศและช่วงอายุ
-4. **ตัวกรองประชากรและการค้นหาอัจฉริยะ**
-   * กรองข้อมูลแบบเรียลไทม์ตาม **เพศ** (ชาย / หญิง) และ **ช่วงอายุ** (0–14, 15–24, 25–59, 60+ ปี)
-   * ค้นหาจังหวัด เขต หรืออำเภอได้ทั้งการคลิกและปุ่มคีย์บอร์ด (`↑` / `↓` / `Enter` / `Esc`)
-   * รองรับการสลับแผนที่ฐานระหว่าง **ภาพถ่ายดาวเทียม (Satellite)** และ **แผนที่เรียบ (Flat Basemap)** พร้อมหน้าจอแบบ Responsive สำหรับมือถือ
+   - **โหมดรายเขต (Choropleth WMS):** แสดงความหนาแน่นประชากรรายเขต/อำเภอ ครอบคลุม 77 จังหวัด (ข้อมูล HDX Thailand 2023)
+   - **โหมดวงกลม Lat/Lng (Hotspots WMS):** แสดงจุดความหนาแน่นระดับพิกัด (Meta / CIESIN HRSL 2020 ปรับเทียบประชากรปี 2023) พร้อมรายละเอียดรายจุด
+2. **การเดินทาง (Travel Corridors)**
+   - แสดงเส้นทางสัญจรหลักระหว่างอำเภอ/เขตแบบ Vector GeoJSON (OSRM / OSM) พร้อมกรองตามช่วงเวลาเร่งด่วน (`เช้า`, `กลางวัน/เที่ยว`, `เย็น/ค่ำ`) และจำนวนผู้เดินทางขั้นต่ำ
+3. **เข้า–ออกเขต (Daily Entry–Exit Flow)**
+   - วิเคราะห์ปริมาณเข้าเขต ออกเขต และยอดสุทธิ (Net Flow) รายวัน แยกตามเพศและช่วงอายุ พร้อมแถบสัดส่วนเข้า–ออก
+4. **เครื่องมือวิเคราะห์และเปรียบเทียบ**
+   - **Top 10 Ranking:** จัดอันดับเขตประชากรสูงสุด, เข้า–ออกสุทธิสูงสุด และเส้นทางหนาแน่นสุด พร้อมคลิกบินกล้องไปที่เป้าหมาย
+   - **Compare 2 Districts:** เปรียบเทียบ 2 เขต/อำเภอแบบ Side-by-side พร้อมแถบเปรียบเทียบสัดส่วนและเส้น Highlight คู่บนแผนที่
+   - **Context Menu (คลิกขวา):** เปรียบเทียบเขตด่วน, ซูมเข้าจุดที่คลิก, คัดลอกพิกัด, เปิดใน Google Maps และล้างการเลือก
+   - **Export CSV / PNG & Data Dictionary:** ส่งออกข้อมูลหรือภาพแผนที่ และดูคำอธิบายแหล่งที่มาของข้อมูล
+5. **ตัวกรองแบบเรียลไทม์ & เสถียรภาพ**
+   - กรองตามจังหวัด (หรือทุกจังหวัด `ALL` ผ่าน WFS CSV), เพศ และ 4 ช่วงอายุ
+   - มี Error Banner + Auto-Retry เมื่อ GeoServer ขัดข้อง, การแจ้งเตือน Software WebGL, และซิงก์ SLD Style จาก Single Source
 
 ---
 
 ## เทคโนโลยีที่ใช้
 
-* **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS v4
-* **Mapping Engine:** MapLibre GL JS (Web Worker + Feature-State Rendering)
-* **GIS & Spatial Database:** GeoServer (WFS / WMS), PostgreSQL / PostGIS
-* **Routing Engine:** OSRM (Open Source Routing Machine)
-* **Fonts:** Plus Jakarta Sans, IBM Plex Sans Thai, JetBrains Mono
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
+- **Mapping Engine:** MapLibre GL JS (Web Worker + GeoServer WMS/WFS)
+- **GIS & Spatial Database:** GeoServer (WMS / WFS / SLD), PostgreSQL / PostGIS
+- **Testing:** Vitest (Unit Tests), Playwright (E2E Smoke & Responsive Layout Tests)
+- **Fonts:** Plus Jakarta Sans, IBM Plex Sans Thai, JetBrains Mono
 
 ---
 
@@ -35,17 +39,41 @@
 ```text
 app/
 ├── components/
-│   ├── FilterPanel.tsx     # แผงเลือกจังหวัด ค้นหา และตัวกรองเพศ/ช่วงอายุ
-│   ├── MapView.tsx         # แผนที่หลัก MapLibre, เลเยอร์ WFS/WMS, OSRM และการ์ดรายละเอียด
-│   └── SidebarPanel.tsx    # แถบสลับโหมด 3 แท็บ และปุ่มเปิดตัวกรองบนมือถือ
+│   ├── details/               # DistrictDetailCard, RouteDetailCard, HotspotDetailCard, CloseIcon
+│   ├── filters/               # ProvinceSelector, LocationSearchInput
+│   ├── CompareDistrictsCard.tsx
+│   ├── DataDictionaryModal.tsx
+│   ├── DetailCards.tsx
+│   ├── ExportConfirmModal.tsx
+│   ├── FilterPanel.tsx
+│   ├── MapBanners.tsx
+│   ├── MapContextMenu.tsx
+│   ├── MapLegend.tsx
+│   ├── MapView.tsx
+│   ├── PopFlowLogo.tsx
+│   ├── RankingPanel.tsx
+│   └── SidebarPanel.tsx
 ├── types/
-│   └── geo.ts              # TypeScript interfaces สำหรับข้อมูลเชิงพื้นที่และตัวกรอง
-├── utils/
-│   ├── osrm.ts             # ข้อมูลเส้นทาง 77 จังหวัดและการดึงเส้นทางจาก OSRM API
-│   └── population.ts       # ฟังก์ชันคำนวณสัดส่วนประชากรและสถิติเข้า-ออก
-├── globals.css
-├── layout.tsx
-└── page.tsx
+│   └── geo.ts
+└── utils/
+    ├── dataSources.ts         # Metadata แหล่งข้อมูล & GeoServer viewparams (รองรับ AIS)
+    ├── exportData.ts          # ตัวช่วยส่งออก CSV / PNG
+    ├── geoserver.ts           # ตัวสร้าง URL WMS/WFS, CSV parser และ BBox helpers
+    ├── mapLayers.ts           # MapLibre expressions และตัวตรวจ Software WebGL
+    └── population.ts          # คำนวณสัดส่วนประชากรและสถิติเข้า–ออก
+
+scripts/
+├── sync-sld-styles.mjs        # ซิงก์ Style SLD ขึ้น GeoServer จาก FIXED_*_STOPS
+├── import-dopa.mjs
+├── import-worldpop.mjs
+└── calibrate-entry-exit.mjs
+
+sql/
+└── mobility_schema.sql        # โครงสร้าง PostGIS & viewparams สำหรับข้อมูล Mobility/OD ในอนาคต
+
+tests/
+├── unit/                      # Vitest unit tests
+└── e2e/                       # Playwright smoke & responsive layout tests
 ```
 
 ---
@@ -55,33 +83,39 @@ app/
 ### 1. ติดตั้ง Dependencies
 
 ```bash
-npm install
+yarn install
 ```
 
 ### 2. ตั้งค่า Environment Variables
 
-สร้างไฟล์ `.env.local` ที่ Root ของโปรเจกต์ และกำหนดค่า URL ของบริการแผนที่:
+สร้างไฟล์ `.env.local` ที่ Root ของโปรเจกต์:
 
 ```env
 NEXT_PUBLIC_GEOSERVER_URL=http://localhost:8080/geoserver
-NEXT_PUBLIC_OSRM_URL=http://localhost:5000
-NEXT_PUBLIC_SATELLITE_TILE_URL=[https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/){z}/{y}/{x}
+NEXT_PUBLIC_SATELLITE_TILE_URL=https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
 NEXT_PUBLIC_LABELS_TILE_URL=
 ```
 
-### 3. เตรียมข้อมูลเลเยอร์ใน GeoServer (Workspace: `geonext`)
+### 3. เลเยอร์ใน GeoServer (Workspace: `geonext`)
 
-ระบบเรียกใช้งานเลเยอร์จาก GeoServer ดังนี้:
-* `geonext:thailand_provinces` (WFS) — รายชื่อและรหัสจังหวัดทั้ง 77 จังหวัด
-* `geonext:districts_population_web` (WFS) — ขอบเขตและสถิติประชากรรายเขต/อำเภอ (ระดับจังหวัด)
-* `geonext:districts_population_lite` (WFS) — ขอบเขตแบบลดความละเอียดสำหรับแสดงผลทั่วประเทศ (`ALL`)
-* `geonext:population_hotspots` (WFS) — จุดพิกัดความหนาแน่นประชากร (`lat`, `lng`, `density`)
-* `geonext:basemap` (WMS) — แผนที่พื้นหลังแบบเรียบ
+- `geonext:thailand_provinces` (WFS) — รายชื่อและรหัสจังหวัดทั้ง 77 จังหวัด
+- `geonext:districts_population_web` (WMS / WFS JSON & CSV) — ขอบเขตและสถิติประชากรรายเขต/อำเภอ
+- `geonext:population_hotspots` (WMS) — จุดพิกัดความหนาแน่นประชากร (`lat`, `lng`, `density`)
+- `geonext:travel_corridors` (WFS GeoJSON) — เส้นทางสัญจรหลักระหว่างเขต/อำเภอ
+- `geonext:labels` (LayerGroup WMS) — ป้ายชื่อและเส้นขอบเขต/จังหวัด/ประเทศ
 
-### 4. รันเซิร์ฟเวอร์พัฒนา (Development Server)
+ซิงก์ SLD Style จากโค้ดขึ้น GeoServer:
 
 ```bash
-npm run dev
+yarn sync:sld
 ```
 
-เปิดเบราว์เซอร์ไปที่ [http://localhost:3000](http://localhost:3000) เพื่อเริ่มใช้งาน
+### 4. รันเซิร์ฟเวอร์พัฒนาและทดสอบ
+
+```bash
+yarn dev          # รันเซิร์ฟเวอร์พัฒนาที่ http://localhost:3000
+yarn test:unit    # รัน Unit Tests (Vitest)
+yarn test:e2e     # รัน E2E Tests (Playwright)
+yarn lint         # ตรวจสอบ ESLint
+yarn build        # สร้าง Production Build
+```
