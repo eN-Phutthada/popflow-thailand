@@ -1,25 +1,47 @@
 'use client';
 
-import type { MobilityRawBreakdown } from '../../utils/population';
+import type { DemographicFilter } from '../../types/geo';
+import {
+  getFilterRatio,
+  isFullDemographicFilter,
+  type MobilityRawBreakdown,
+} from '../../utils/population';
 
 interface DemographicBreakdownSectionProps {
   data: MobilityRawBreakdown;
+  filter?: DemographicFilter;
 }
 
 export default function DemographicBreakdownSection({
   data,
+  filter,
 }: DemographicBreakdownSectionProps) {
-  const maleCount = Number(data.male_count ?? data.gender_male ?? 0);
-  const femaleCount = Number(data.female_count ?? data.gender_female ?? 0);
+  const isFiltered = Boolean(filter && !isFullDemographicFilter(filter));
+  const { genderRatio, ageRatio, affordabilityRatio } = filter
+    ? getFilterRatio(data, filter)
+    : { genderRatio: 1, ageRatio: 1, affordabilityRatio: 1 };
+
+  const rawMaleCount = Number(data.male_count ?? data.gender_male ?? 0);
+  const rawFemaleCount = Number(data.female_count ?? data.gender_female ?? 0);
+  const maleCount = isFiltered
+    ? filter!.male
+      ? Math.round(rawMaleCount * ageRatio * affordabilityRatio)
+      : 0
+    : rawMaleCount;
+  const femaleCount = isFiltered
+    ? filter!.female
+      ? Math.round(rawFemaleCount * ageRatio * affordabilityRatio)
+      : 0
+    : rawFemaleCount;
   const genderSum = maleCount + femaleCount;
   const malePct =
-    data.male_percent !== undefined
+    !isFiltered && data.male_percent !== undefined
       ? Number(data.male_percent)
       : genderSum > 0
         ? (maleCount * 100) / genderSum
         : 0;
   const femalePct =
-    data.female_percent !== undefined
+    !isFiltered && data.female_percent !== undefined
       ? Number(data.female_percent)
       : genderSum > 0
         ? (femaleCount * 100) / genderSum
@@ -28,78 +50,104 @@ export default function DemographicBreakdownSection({
   const ageRaw = [
     {
       label: '< 18 ปี',
+      enabled: filter ? filter.ageLessthan18 : true,
       pctProp: data.age_lessthan_18_percent,
       count: Number(data.age_lessthan_18 ?? 0),
     },
     {
       label: '18–25 ปี',
+      enabled: filter ? filter.age18To25 : true,
       pctProp: data.age_18to25_percent,
       count: Number(data.age_18to25 ?? 0),
     },
     {
       label: '26–35 ปี',
+      enabled: filter ? filter.age26To35 : true,
       pctProp: data.age_26to35_percent,
       count: Number(data.age_26to35 ?? 0),
     },
     {
       label: '36–45 ปี',
+      enabled: filter ? filter.age36To45 : true,
       pctProp: data.age_36to45_percent,
       count: Number(data.age_36to45 ?? 0),
     },
     {
       label: '46–60 ปี',
+      enabled: filter ? filter.age46To60 : true,
       pctProp: data.age_46to60_percent,
       count: Number(data.age_46to60 ?? 0),
     },
     {
       label: '60+ ปี',
+      enabled: filter ? filter.ageMorethan60 : true,
       pctProp: data.age_morethan_60_percent,
       count: Number(data.age_morethan_60 ?? 0),
     },
   ];
-  const ageSum = ageRaw.reduce((sum, item) => sum + item.count, 0);
-  const ageItems = ageRaw.map((item) => ({
+  const ageScaled = ageRaw.map((item) => ({
+    ...item,
+    scaledCount: isFiltered
+      ? item.enabled
+        ? Math.round(item.count * genderRatio * affordabilityRatio)
+        : 0
+      : item.count,
+  }));
+  const ageSum = ageScaled.reduce((sum, item) => sum + item.scaledCount, 0);
+  const ageItems = ageScaled.map((item) => ({
     label: item.label,
-    count: item.count,
+    count: item.scaledCount,
     pct:
-      item.pctProp !== undefined
+      !isFiltered && item.pctProp !== undefined
         ? Number(item.pctProp)
         : ageSum > 0
-          ? (item.count * 100) / ageSum
+          ? (item.scaledCount * 100) / ageSum
           : 0,
   }));
 
   const affRaw = [
     {
       label: 'สูงมาก',
+      enabled: filter ? filter.affVeryHigh : true,
       pctProp: data.affordability_veryhigh_percent,
       count: Number(data.affordability_veryhigh ?? 0),
     },
     {
       label: 'สูง',
+      enabled: filter ? filter.affHigh : true,
       pctProp: data.affordability_high_percent,
       count: Number(data.affordability_high ?? 0),
     },
     {
       label: 'ปานกลาง',
+      enabled: filter ? filter.affMedium : true,
       pctProp: data.affordability_medium_percent,
       count: Number(data.affordability_medium ?? 0),
     },
     {
       label: 'ต่ำ',
+      enabled: filter ? filter.affLow : true,
       pctProp: data.affordability_low_percent,
       count: Number(data.affordability_low ?? 0),
     },
   ];
-  const affSum = affRaw.reduce((sum, item) => sum + item.count, 0);
-  const affItems = affRaw.map((item) => ({
+  const affScaled = affRaw.map((item) => ({
+    ...item,
+    scaledCount: isFiltered
+      ? item.enabled
+        ? Math.round(item.count * genderRatio * ageRatio)
+        : 0
+      : item.count,
+  }));
+  const affSum = affScaled.reduce((sum, item) => sum + item.scaledCount, 0);
+  const affItems = affScaled.map((item) => ({
     label: item.label,
-    count: item.count,
+    count: item.scaledCount,
     pct:
-      item.pctProp !== undefined
+      !isFiltered && item.pctProp !== undefined
         ? Number(item.pctProp)
         : affSum > 0
-          ? (item.count * 100) / affSum
+          ? (item.scaledCount * 100) / affSum
           : 0,
   }));
 

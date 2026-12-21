@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import type {
+  DemographicFilter,
   EntryExitViewMode,
   GeoServerDistrictProps,
   MenuTab,
@@ -23,6 +24,7 @@ interface DistrictDetailCardProps {
   district: GeoServerDistrictProps;
   districts: GeoServerDistrictProps[];
   isDemographicFiltered: boolean;
+  filter?: DemographicFilter;
   filteredPop: number;
   entryExit: ReturnType<typeof computeEntryExitByGender>;
   onClose: () => void;
@@ -35,6 +37,7 @@ export default function DistrictDetailCard({
   district,
   districts,
   isDemographicFiltered,
+  filter,
   filteredPop,
   entryExit,
   onClose,
@@ -202,7 +205,7 @@ export default function DistrictDetailCard({
                 </div>
               </div>
 
-              <DemographicBreakdownSection data={district} />
+              <DemographicBreakdownSection data={district} filter={filter} />
             </>
           )}
 

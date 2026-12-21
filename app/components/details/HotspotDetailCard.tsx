@@ -1,7 +1,7 @@
 'use client';
 
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
-import type { GeoServerDistrictProps } from '../../types/geo';
+import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import {
   formatMobilityMonthTh,
   formatMobilityProvinceTh,
@@ -14,6 +14,7 @@ interface HotspotDetailCardProps {
   hotspot: HotspotProps;
   matchedDistrict: GeoServerDistrictProps | null;
   isDemographicFiltered: boolean;
+  filter?: DemographicFilter;
   onClose: () => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
 }
@@ -22,6 +23,7 @@ export default function HotspotDetailCard({
   hotspot,
   matchedDistrict,
   isDemographicFiltered,
+  filter,
   onClose,
   onSelectDistrict,
 }: HotspotDetailCardProps) {
@@ -34,7 +36,12 @@ export default function HotspotDetailCard({
     handlePointerHandlers,
   } = useBottomSheetDrag({ onClose });
 
-  const title = hotspot.amp_th ?? `จุดพิกัด ${hotspot.hotspot_id ?? '-'}`;
+  const mergedCount = Number(hotspot.merged_count ?? 1);
+  const title =
+    hotspot.amp_th ??
+    (mergedCount > 1
+      ? `กลุ่มความหนาแน่น (รวม ${mergedCount.toLocaleString()} จุด)`
+      : `จุดพิกัด ${hotspot.hotspot_id ?? '-'}`);
   const provinceText = formatMobilityProvinceTh(
     hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN',
   );
@@ -70,6 +77,11 @@ export default function HotspotDetailCard({
           <p className="text-xs text-zinc-500">
             {provinceText} • ความหนาแน่นระดับ Grid รายชั่วโมง
           </p>
+          {mergedCount > 1 && (
+            <span className="mt-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200/80">
+              ยุบรวม {mergedCount.toLocaleString()} จุดพิกัดที่ทับซ้อน
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -89,13 +101,22 @@ export default function HotspotDetailCard({
               : 'จำนวนผู้ใช้งานระดับพิกัด'}
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
-            {Number(hotspot.density).toLocaleString()} คน/ชั่วโมง
-            {isDemographicFiltered && hotspot.raw_density !== undefined && (
-              <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
-                (ยอดเต็ม {Number(hotspot.raw_density).toLocaleString()})
-              </span>
-            )}
+            {Number(hotspot.raw_density ?? hotspot.density) === 0
+              ? '< 30 คน/ชั่วโมง'
+              : `${Number(hotspot.density).toLocaleString()} คน/ชั่วโมง`}
+            {isDemographicFiltered &&
+              hotspot.raw_density !== undefined &&
+              Number(hotspot.raw_density) > 0 && (
+                <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
+                  (ยอดเต็ม {Number(hotspot.raw_density).toLocaleString()})
+                </span>
+              )}
           </div>
+          {Number(hotspot.raw_density ?? hotspot.density) === 0 && (
+            <div className="mt-1 text-[11px] text-zinc-500">
+              ข้อมูลย่อยถูกปกปิดเพื่อความเป็นส่วนตัว (&lt; 30 คน)
+            </div>
+          )}
         </div>
 
         <div className="flex justify-between text-xs text-zinc-600">
@@ -105,7 +126,7 @@ export default function HotspotDetailCard({
           </span>
         </div>
 
-        <DemographicBreakdownSection data={hotspot} />
+        <DemographicBreakdownSection data={hotspot} filter={filter} />
 
         {matchedDistrict && (
           <button

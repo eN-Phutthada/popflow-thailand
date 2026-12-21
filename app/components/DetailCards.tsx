@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import type {
+  DemographicFilter,
   EntryExitViewMode,
   GeoServerDistrictProps,
   MenuTab,
@@ -22,6 +23,7 @@ interface DetailCardsProps {
   activeSelectedHotspot: HotspotProps | null;
   districts: GeoServerDistrictProps[];
   isDemographicFiltered: boolean;
+  filter?: DemographicFilter;
   selectedFilteredPop: number;
   selectedEntryExit: ReturnType<typeof computeEntryExitByGender> | null;
   onCloseDistrict: () => void;
@@ -40,6 +42,7 @@ const DetailCards = memo(function DetailCards({
   activeSelectedHotspot,
   districts,
   isDemographicFiltered,
+  filter,
   selectedFilteredPop,
   selectedEntryExit,
   onCloseDistrict,
@@ -77,6 +80,7 @@ const DetailCards = memo(function DetailCards({
           district={selectedDistrict}
           districts={districts}
           isDemographicFiltered={isDemographicFiltered}
+          filter={filter}
           filteredPop={selectedFilteredPop}
           entryExit={selectedEntryExit}
           onClose={onCloseDistrict}
@@ -96,6 +100,7 @@ const DetailCards = memo(function DetailCards({
             hotspot={activeSelectedHotspot}
             matchedDistrict={matchedHotspotDistrict}
             isDemographicFiltered={isDemographicFiltered}
+            filter={filter}
             onClose={onCloseHotspot}
             onSelectDistrict={onSelectDistrictFromHotspot}
           />

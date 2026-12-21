@@ -13,7 +13,9 @@ import {
   isFullDemographicFilter,
 } from '../utils/population';
 import type { MobilitySliceState } from '../utils/dataSources';
-import PrimaryFilters from './filters/PrimaryFilters';
+import LocationSearchInput from './filters/LocationSearchInput';
+import MobilityControls from './filters/MobilityControls';
+import ProvinceSelector from './filters/ProvinceSelector';
 import ThresholdSlider from './filters/ThresholdSlider';
 
 interface FilterPanelProps {
@@ -62,7 +64,7 @@ const FilterPanel = memo(function FilterPanel({
   onResetAll,
   mobilitySlice,
   onMobilitySliceChange,
-  secondaryOpen = true,
+  secondaryOpen = false,
   onToggleSecondary,
   travelRouteCount = 0,
   travelTotalTrips = 0,
@@ -115,9 +117,9 @@ const FilterPanel = memo(function FilterPanel({
     const filtered = !isDemographicFiltered
       ? total
       : activeDistricts.reduce(
-          (sum, d) => sum + computeFilteredPopulation(d, metricFilter),
-          0,
-        );
+        (sum, d) => sum + computeFilteredPopulation(d, metricFilter),
+        0,
+      );
     return { provinceTotalPop: total, provinceFilteredPop: filtered };
   }, [activeDistricts, isDemographicFiltered, filter]);
 
@@ -125,8 +127,7 @@ const FilterPanel = memo(function FilterPanel({
     filter.search.trim() !== '' ||
     isDemographicFiltered ||
     hotspotMinDensity > 0 ||
-    routeMinCommuters > 0 ||
-    selectedProvinceCode !== '50';
+    routeMinCommuters > 0;
 
   return (
     <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
@@ -152,13 +153,12 @@ const FilterPanel = memo(function FilterPanel({
                     ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
                     : 'ตัวกรองเพิ่มเติม'
               }
-              className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${
-                secondaryOpen
-                  ? 'border-zinc-900 bg-zinc-900 text-white'
-                  : activeSecondaryGroups > 0
-                    ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
-              }`}
+              className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${secondaryOpen
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : activeSecondaryGroups > 0
+                  ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                }`}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -190,16 +190,12 @@ const FilterPanel = memo(function FilterPanel({
               } else {
                 onFilterChange(DEFAULT_DEMOGRAPHIC_FILTER);
                 onRouteMinCommutersChange(0);
-                if (selectedProvinceCode !== '50') {
-                  onSelectProvince('50');
-                }
               }
             }}
-            className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${
-              hasAnyFilterActive
-                ? 'text-blue-600 hover:bg-blue-50'
-                : 'cursor-default text-zinc-400'
-            }`}
+            className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${hasAnyFilterActive
+              ? 'text-blue-600 hover:bg-blue-50'
+              : 'cursor-default text-zinc-400'
+              }`}
           >
             รีเซ็ต
           </button>
@@ -250,19 +246,31 @@ const FilterPanel = memo(function FilterPanel({
 
       {!collapsed && (
         <div className="flex flex-col gap-1.5">
-          <PrimaryFilters
+          <ProvinceSelector
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}
             loadingProvince={loadingProvince}
-            districts={districts}
-            search={filter.search}
             activeTab={activeTab}
             densityViewMode={densityViewMode}
+            onSelectProvince={onSelectProvince}
+          />
+
+          <MobilityControls
+            activeTab={activeTab}
+            densityViewMode={densityViewMode}
+            selectedProvinceCode={selectedProvinceCode}
             mobilitySlice={mobilitySlice}
             onSelectProvince={onSelectProvince}
-            onSelectDistrict={onSelectDistrict}
-            onSearchChange={(search) => onFilterChange({ ...filter, search })}
             onMobilitySliceChange={onMobilitySliceChange}
+          />
+
+          <LocationSearchInput
+            value={filter.search}
+            provinces={provinces}
+            districts={districts}
+            onChange={(search) => onFilterChange({ ...filter, search })}
+            onSelectProvince={onSelectProvince}
+            onSelectDistrict={onSelectDistrict}
             onCloseMobile={onCloseMobile}
           />
 
@@ -293,9 +301,8 @@ const FilterPanel = memo(function FilterPanel({
 
           {activeTab === 'travel' ? (
             <div
-              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-                loadingProvince ? 'animate-pulse opacity-60' : ''
-              }`}
+              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
+                }`}
             >
               <div className="min-w-0">
                 <div className="truncate text-[10px] text-zinc-500">
@@ -329,9 +336,8 @@ const FilterPanel = memo(function FilterPanel({
             )
           ) : activeDistricts.length > 0 ? (
             <div
-              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-                loadingProvince ? 'animate-pulse opacity-60' : ''
-              }`}
+              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
+                }`}
             >
               <div className="min-w-0">
                 <div className="truncate text-[10px] text-zinc-500">
