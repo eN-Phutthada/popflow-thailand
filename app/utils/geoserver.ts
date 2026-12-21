@@ -32,6 +32,7 @@ export interface HotspotProps extends MobilityRawBreakdown {
   lng: number;
   density: number;
   raw_density?: number;
+  merged_count?: number;
 }
 
 const SESSION_CACHE_PREFIX = 'geonext:wfs:v5:';
@@ -214,15 +215,58 @@ export function buildHotspotsClusterMvtUrl(
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
+function buildDemographicEnvParts(filter: DemographicFilter): string[] {
+  return [
+    `m:${filter.male ? 1 : 0}`,
+    `f:${filter.female ? 1 : 0}`,
+    `a1:${filter.ageLessthan18 ? 1 : 0}`,
+    `a2:${filter.age18To25 ? 1 : 0}`,
+    `a3:${filter.age26To35 ? 1 : 0}`,
+    `a4:${filter.age36To45 ? 1 : 0}`,
+    `a5:${filter.age46To60 ? 1 : 0}`,
+    `a6:${filter.ageMorethan60 ? 1 : 0}`,
+    `af1:${filter.affVeryHigh ? 1 : 0}`,
+    `af2:${filter.affHigh ? 1 : 0}`,
+    `af3:${filter.affMedium ? 1 : 0}`,
+    `af4:${filter.affLow ? 1 : 0}`,
+  ];
+}
+
 export function buildHotspotsWmsUrl(
   proCode: string,
   envScale = 1,
   minDensity = 0,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   isZoomedOut = false,
+  filter?: DemographicFilter,
+  mergeHotspots?: boolean,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const viewparamParts = [
+    `province:${province}`,
+    `month:${slice.densityMonth}`,
+    `hour:${safeHour}`,
+  ];
+  if (mergeHotspots !== undefined) {
+    viewparamParts.push(`merge:${mergeHotspots ? 1 : 0}`);
+  }
+  if (filter) {
+    viewparamParts.push(
+      `m:${filter.male ? 1 : 0}`,
+      `f:${filter.female ? 1 : 0}`,
+      `a1:${filter.ageLessthan18 ? 1 : 0}`,
+      `a2:${filter.age18To25 ? 1 : 0}`,
+      `a3:${filter.age26To35 ? 1 : 0}`,
+      `a4:${filter.age36To45 ? 1 : 0}`,
+      `a5:${filter.age46To60 ? 1 : 0}`,
+      `a6:${filter.ageMorethan60 ? 1 : 0}`,
+      `af1:${filter.affVeryHigh ? 1 : 0}`,
+      `af2:${filter.affHigh ? 1 : 0}`,
+      `af3:${filter.affMedium ? 1 : 0}`,
+      `af4:${filter.affLow ? 1 : 0}`,
+    );
+  }
   const params = new URLSearchParams({
     service: 'WMS',
     version: '1.1.1',
@@ -234,18 +278,51 @@ export function buildHotspotsWmsUrl(
     height: '512',
     format: 'image/png',
     transparent: 'true',
-    buffer: '32',
+    buffer: isZoomedOut ? '48' : '160',
     format_options: 'antialiasing:on',
-    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+    viewparams: viewparamParts.join(';'),
   });
-  const cql = buildHotspotsCqlFilter(envScale, minDensity, isZoomedOut);
+  const cql = buildHotspotsCqlFilter(filter ? 1 : envScale, minDensity, isZoomedOut);
   if (cql) {
     params.set('cql_filter', cql);
   }
-  if (Math.abs(envScale - 1) > 0.005) {
+  if (!filter && Math.abs(envScale - 1) > 0.005) {
     params.set('env', `scale:${envScale.toFixed(2)}`);
   }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
+export function buildTopHotspotsWfsUrl(
+  proCode: string,
+  minDensity = 0,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  filter?: DemographicFilter,
+  mergeHotspots = true,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const viewparamParts = [
+    `province:${province}`,
+    `month:${slice.densityMonth}`,
+    `hour:${safeHour}`,
+    `merge:${mergeHotspots ? 1 : 0}`,
+    ...(filter ? buildDemographicEnvParts(filter) : []),
+  ];
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_density_grid',
+    outputFormat: 'application/json',
+    maxFeatures: '10',
+    sortBy: 'density D',
+    viewparams: viewparamParts.join(';'),
+  });
+  const cql = buildHotspotsCqlFilter(1, minDensity, false);
+  if (cql) {
+    params.set('cql_filter', cql);
+  }
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
 
 export function buildHotspotsFeatureInfoUrl(
@@ -256,11 +333,20 @@ export function buildHotspotsFeatureInfoUrl(
   minDensity = 0,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   isZoomedOut = false,
+  mergeHotspots?: boolean,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const viewparamParts = [
+    `province:${province}`,
+    `month:${slice.densityMonth}`,
+    `hour:${safeHour}`,
+  ];
+  if (mergeHotspots !== undefined) {
+    viewparamParts.push(`merge:${mergeHotspots ? 1 : 0}`);
+  }
   const extra: Record<string, string> = {
-    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+    viewparams: viewparamParts.join(';'),
   };
   const cql = buildHotspotsCqlFilter(envScale, minDensity, isZoomedOut);
   if (cql) {
@@ -312,11 +398,18 @@ export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
   );
   const locationLabel = hotspotData.amp_th
     ? `<strong>${hotspotData.amp_th}</strong> <span style="color:#6b7280;">${provinceTh}</span>`
-    : `<strong>จุดพิกัด ${hotspotData.hotspot_id ?? ''}</strong> <span style="color:#6b7280;">${provinceTh}</span>`;
+    : Number(hotspotData.merged_count ?? 1) > 1
+      ? `<strong>กลุ่มความหนาแน่น (รวม ${Number(hotspotData.merged_count).toLocaleString()} จุด)</strong> <span style="color:#6b7280;">${provinceTh}</span>`
+      : `<strong>จุดพิกัด ${hotspotData.hotspot_id ?? ''}</strong> <span style="color:#6b7280;">${provinceTh}</span>`;
+
+  const densityText =
+    Number(hotspotData.raw_density ?? hotspotData.density) === 0
+      ? '&lt; 30'
+      : hotspotData.density.toLocaleString();
 
   return `<div style="color:#111827;font-size:12px;">
     ${locationLabel}<br/>
-    จำนวนผู้ใช้งาน: <strong>${hotspotData.density.toLocaleString()}</strong> คน/ชั่วโมง<br/>
+    จำนวนผู้ใช้งาน: <strong>${densityText}</strong> คน/ชั่วโมง<br/>
     <span style="color:#6b7280;">พิกัด: ${hotspotData.lat.toFixed(5)}, ${hotspotData.lng.toFixed(5)}</span>
   </div>`;
 }
@@ -384,20 +477,7 @@ export function buildDistrictsWmsUrl(
 
   const envParts = isOutlineOnly
     ? [`op:${activeTab === 'travel' ? '0.85' : '0.95'}`]
-    : [
-      `m:${filter.male ? 1 : 0}`,
-      `f:${filter.female ? 1 : 0}`,
-      `a1:${filter.ageLessthan18 ? 1 : 0}`,
-      `a2:${filter.age18To25 ? 1 : 0}`,
-      `a3:${filter.age26To35 ? 1 : 0}`,
-      `a4:${filter.age36To45 ? 1 : 0}`,
-      `a5:${filter.age46To60 ? 1 : 0}`,
-      `a6:${filter.ageMorethan60 ? 1 : 0}`,
-      `af1:${filter.affVeryHigh ? 1 : 0}`,
-      `af2:${filter.affHigh ? 1 : 0}`,
-      `af3:${filter.affMedium ? 1 : 0}`,
-      `af4:${filter.affLow ? 1 : 0}`,
-    ];
+    : buildDemographicEnvParts(filter);
 
   const province = proCodeToMobilityProvince(proCode);
   const migrationParam = resolveEffectiveMigrationParam(activeTab, slice);

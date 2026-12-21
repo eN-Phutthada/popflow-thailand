@@ -85,6 +85,7 @@ export default function MapContextMenu({
       </div>
 
       {menu.district &&
+        menu.district.has_data &&
         (!isComparing ||
           activeCompareDistrict?.tam_code !== menu.district.tam_code) && (
           <button

@@ -8,6 +8,7 @@ interface MapBannersProps {
   softwareRendererNotice: boolean;
   onDismissSoftwareNotice: () => void;
   loadingProvince: boolean;
+  loadingHotspots?: boolean;
   selectedProvinceCode: string;
 }
 
@@ -19,6 +20,7 @@ export default function MapBanners({
   softwareRendererNotice,
   onDismissSoftwareNotice,
   loadingProvince,
+  loadingHotspots = false,
   selectedProvinceCode,
 }: MapBannersProps) {
   return (
@@ -68,15 +70,17 @@ export default function MapBanners({
         </div>
       )}
 
-      {loadingProvince && !geoserverError && (
+      {(loadingProvince || loadingHotspots) && !geoserverError && (
         <div
           className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
         >
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" />
           <span>
-            {selectedProvinceCode === 'ALL'
-              ? 'กำลังโหลดข้อมูลทั้ง 3 จังหวัด...'
-              : 'กำลังโหลดข้อมูลจังหวัด...'}
+            {loadingProvince
+              ? selectedProvinceCode === 'ALL'
+                ? 'กำลังโหลดข้อมูลทั้ง 3 จังหวัด...'
+                : 'กำลังโหลดข้อมูลจังหวัด...'
+              : 'กำลังโหลดจุดพิกัด...'}
           </span>
         </div>
       )}

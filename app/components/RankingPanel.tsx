@@ -10,6 +10,7 @@ import type {
   TravelRouteStats,
 } from '../types/geo';
 import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
+import type { HotspotProps } from '../utils/geoserver';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
@@ -17,27 +18,36 @@ import {
 
 interface RankingPanelProps {
   activeTab: MenuTab;
+  densityViewMode?: 'polygon' | 'circles';
   entryExitMode?: EntryExitViewMode;
   districts: GeoServerDistrictProps[];
   filter: DemographicFilter;
   travelRoutes: TravelRouteStats[];
+  topHotspots?: HotspotProps[];
+  loadingHotspotsRanking?: boolean;
   selectedProvinceLabel: string;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
   onSelectRoute: (route: TravelRouteStats) => void;
+  onSelectHotspot?: (hotspot: HotspotProps) => void;
   onClose: () => void;
 }
 
 const RankingPanel = memo(function RankingPanel({
   activeTab,
+  densityViewMode = 'polygon',
   entryExitMode = 'net',
   districts,
   filter,
   travelRoutes,
+  topHotspots = [],
+  loadingHotspotsRanking = false,
   selectedProvinceLabel,
   onSelectDistrict,
   onSelectRoute,
+  onSelectHotspot,
   onClose,
 }: RankingPanelProps) {
+  const isCirclesMode = activeTab === 'density' && densityViewMode === 'circles';
   const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
   const [flowMode, setFlowMode] = useState<'inflow' | 'outflow'>('inflow');
   const {
@@ -96,6 +106,10 @@ const RankingPanel = memo(function RankingPanel({
     1,
     ...topDistricts.map((item) => Math.abs(item.value)),
   );
+  const maxHotspotDensity = Math.max(
+    1,
+    ...topHotspots.map((h) => Number(h.density ?? 0)),
+  );
 
   return (
     <div
@@ -129,7 +143,9 @@ const RankingPanel = memo(function RankingPanel({
                 ? isNetFlow
                   ? 'Top 10 ย้ายเข้า–ออกสุทธิรายตำบล'
                   : `Top 10 ${ENTRY_EXIT_MODE_LABELS[entryExitMode]}`
-                : 'Top 10 ตำบลยอดสูงสุด'}
+                : isCirclesMode
+                  ? 'Top 10 จุดพิกัดหนาแน่นสุด'
+                  : 'Top 10 ตำบลยอดสูงสุด'}
           </h2>
           <p className="text-xs text-zinc-500">{selectedProvinceLabel}</p>
         </div>
@@ -171,7 +187,59 @@ const RankingPanel = memo(function RankingPanel({
       )}
 
       <div className="mt-2.5 space-y-1">
-        {activeTab === 'travel' ? (
+        {isCirclesMode ? (
+          loadingHotspotsRanking ? (
+            <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+              กำลังโหลดอันดับจุดพิกัด...
+            </div>
+          ) : topHotspots.length > 0 ? (
+            topHotspots.map((h, idx) => {
+              const val = Number(h.density ?? 0);
+              const merged = Number(h.merged_count ?? 1);
+              const widthPct = Math.max(
+                4,
+                Math.round((val / maxHotspotDensity) * 100),
+              );
+              return (
+                <button
+                  key={`${h.hotspot_id ?? idx}-${h.lat}-${h.lng}`}
+                  type="button"
+                  onClick={() => onSelectHotspot?.(h)}
+                  className="group w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-zinc-900">
+                      <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-400">
+                        #{idx + 1}
+                      </span>
+                      {merged > 1
+                        ? `กลุ่ม (${merged} จุด) · ${h.hotspot_id ?? ''}`
+                        : (h.hotspot_id ?? `${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`)}
+                    </span>
+                    <span className="shrink-0 font-bold text-violet-700 tabular-nums">
+                      {val.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 pl-6">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                      <div
+                        className="h-full rounded-full bg-violet-600 transition-all"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                      {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          ) : (
+            <div className="rounded-lg bg-zinc-50 p-3 text-center text-xs text-zinc-500">
+              ไม่มีข้อมูลจุดพิกัดสำหรับจังหวัด/ตัวกรองนี้
+            </div>
+          )
+        ) : activeTab === 'travel' ? (
           topRoutes.length > 0 ? (
             topRoutes.map((route, idx) => (
               <button
