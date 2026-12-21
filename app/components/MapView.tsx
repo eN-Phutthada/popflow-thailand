@@ -7,7 +7,6 @@ import {
   Map as MapLibreMap,
   NavigationControl,
   Popup,
-  type RasterTileSource,
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
@@ -37,7 +36,7 @@ import {
   buildHotspotsWmsUrl,
   buildLabelsTileUrl,
   buildProvinceFeatureInfoUrl,
-  buildSingleSubdistrictHighlightWfsUrl,
+  buildTopHotspotsWfsUrl,
   buildTravelCorridorsFeatureInfoUrl,
   buildTravelCorridorsWfsUrl,
   computeCollectionBbox,
@@ -61,12 +60,8 @@ import {
   SCOPED_PROVINCE_CODES,
   writeSessionCache,
 } from '../utils/geoserver';
-import {
-  buildDistrictsCsv,
-  buildRoutesCsv,
-  captureMapPng,
-  downloadTextFile,
-} from '../utils/exportData';
+import { useDistrictHighlight } from '../hooks/useDistrictHighlight';
+import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import {
   buildTravelLineColorExpr,
   buildTravelLineWidthExpr,
@@ -80,7 +75,6 @@ import {
 } from '../utils/dataSources';
 import CompareDistrictsCard from './CompareDistrictsCard';
 import DetailCards from './DetailCards';
-import ExportConfirmModal from './ExportConfirmModal';
 import FilterPanel from './FilterPanel';
 import MapLegend from './MapLegend';
 import MapBanners from './MapBanners';
@@ -112,6 +106,7 @@ export default function MapView() {
   const selectedRouteIdRef = useRef<string | null>(null);
   const hotspotMinDensityRef = useRef<number>(0);
   const isHotspotZoomedOutRef = useRef<boolean>(true);
+  const mergeHotspotsRef = useRef<boolean>(true);
   const comparePrimaryRef = useRef<GeoServerDistrictProps | null>(null);
   const hoveredRouteIdRef = useRef<string | null>(null);
   const travelRoutesCacheRef = useRef<Map<string, FeatureCollection<Geometry>>>(
@@ -129,14 +124,10 @@ export default function MapView() {
     hotspots: '',
     labels: '',
   });
-  const prevWmsContextRef = useRef({
-    districts: '50:density:polygon',
-    hotspots: '50:density:polygon',
-  });
   const failedWmsSourcesRef = useRef<Set<string>>(new Set());
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const [secondaryFilterOpen, setSecondaryFilterOpen] = useState(true);
+  const [secondaryFilterOpen, setSecondaryFilterOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<MapContextMenuState | null>(
     null,
   );
@@ -144,22 +135,20 @@ export default function MapView() {
   const [geoserverError, setGeoserverError] = useState<string | null>(null);
   const [retryingGeoserver, setRetryingGeoserver] = useState(false);
   const [hotspotMinDensity, setHotspotMinDensity] = useState<number>(0);
+  const [loadingHotspots, setLoadingHotspots] = useState<boolean>(false);
   const [isHotspotZoomedOut, setIsHotspotZoomedOut] = useState<boolean>(true);
+  const [mergeHotspots, setMergeHotspots] = useState<boolean>(true);
   const [mobilitySlice, setMobilitySlice] = useState<MobilitySliceState>(
     DEFAULT_MOBILITY_SLICE,
   );
   const [routeMinCommuters, setRouteMinCommuters] = useState<number>(0);
   const [showRanking, setShowRanking] = useState<boolean>(false);
-  const [pendingExport, setPendingExport] = useState<{
-    format: 'csv' | 'png';
-    filename: string;
-    scopeLabel: string;
-    detailLabel: string;
-  } | null>(null);
   const [comparePrimary, setComparePrimary] =
     useState<GeoServerDistrictProps | null>(null);
   const [compareSecondary, setCompareSecondary] =
     useState<GeoServerDistrictProps | null>(null);
+  const [topHotspots, setTopHotspots] = useState<HotspotProps[]>([]);
+  const [loadingHotspotsRanking, setLoadingHotspotsRanking] = useState(false);
   const [travelFeatures, setTravelFeatures] = useState<
     FeatureCollection<Geometry>['features']
   >([]);
@@ -231,6 +220,14 @@ export default function MapView() {
     const sum = ratios.reduce((acc, val) => acc + val, 0);
     return sum / ratios.length;
   }, [districts, districtRatioMap]);
+
+  const activeSelectedDistrict = useMemo(() => {
+    if (!selectedDistrict) return null;
+    return (
+      districts.find((d) => d.tam_code === selectedDistrict.tam_code) ??
+      selectedDistrict
+    );
+  }, [selectedDistrict, districts]);
 
   const activeSelectedHotspot = useMemo(() => {
     if (!selectedHotspot) return null;
@@ -386,6 +383,29 @@ export default function MapView() {
     const popup = new Popup({ closeButton: false, closeOnClick: true });
     popupRef.current = popup;
 
+    map.on('sourcedataloading', (ev) => {
+      const srcId = (ev as { sourceId?: string }).sourceId;
+      if (
+        srcId === 'hotspots-wms' &&
+        activeTabRef.current === 'density' &&
+        densityViewModeRef.current === 'circles'
+      ) {
+        setLoadingHotspots(true);
+      }
+    });
+
+    map.on('sourcedata', (ev) => {
+      const srcId = (ev as { sourceId?: string; isSourceLoaded?: boolean })
+        .sourceId;
+      if (srcId === 'hotspots-wms' && (ev as { isSourceLoaded?: boolean }).isSourceLoaded) {
+        setLoadingHotspots(false);
+      }
+    });
+
+    map.on('idle', () => {
+      setLoadingHotspots(false);
+    });
+
     map.on('error', (ev) => {
       const srcId = (ev as { sourceId?: string }).sourceId;
       if (
@@ -448,7 +468,7 @@ export default function MapView() {
           source: 'districts-wms',
           paint: {
             'raster-opacity': 1,
-            'raster-fade-duration': 0,
+            'raster-fade-duration': 150,
           },
         });
 
@@ -515,6 +535,8 @@ export default function MapView() {
           0,
           DEFAULT_MOBILITY_SLICE,
           true,
+          DEFAULT_DEMOGRAPHIC_FILTER,
+          true,
         );
         lastWmsUrlsRef.current.hotspots = initialHotspotsWmsUrl;
 
@@ -534,7 +556,7 @@ export default function MapView() {
           },
           paint: {
             'raster-opacity': 1,
-            'raster-fade-duration': 0,
+            'raster-fade-duration': 150,
           },
         });
 
@@ -862,6 +884,7 @@ export default function MapView() {
                   hotspotMinDensityRef.current,
                   mobilitySliceRef.current,
                   isHotspotZoomedOutRef.current,
+                  mergeHotspotsRef.current,
                 );
                 const hRes = await fetch(hUrl, { signal: abort.signal });
                 if (hRes.ok) {
@@ -881,8 +904,17 @@ export default function MapView() {
                       .setLngLat(latestHoverLngLat ?? e.lngLat)
                       .setHTML(
                         `<div style="color:#111827;font-size:12px;">
-                          <strong>${hotspotData.amp_th ?? `จุดพิกัด ${hotspotData.hotspot_id ?? ''}`}</strong> <span style="color:#6b7280;">${formatMobilityProvinceTh(hotspotData.pro_th ?? hotspotData.province ?? 'LAMPHUN')}</span><br/>
-                          ความหนาแน่นจุด: <strong>${hotspotData.density.toLocaleString()}</strong> คน/ชม.
+                          <strong>${
+                            hotspotData.amp_th ??
+                            (Number(hotspotData.merged_count ?? 1) > 1
+                              ? `กลุ่มความหนาแน่น (รวม ${Number(hotspotData.merged_count).toLocaleString()} จุด)`
+                              : `จุดพิกัด ${hotspotData.hotspot_id ?? ''}`)
+                          }</strong> <span style="color:#6b7280;">${formatMobilityProvinceTh(hotspotData.pro_th ?? hotspotData.province ?? 'LAMPHUN')}</span><br/>
+                          ความหนาแน่นจุด: <strong>${
+                            Number(hotspotData.raw_density ?? hotspotData.density) === 0
+                              ? '&lt; 30'
+                              : hotspotData.density.toLocaleString()
+                          }</strong> คน/ชม.
                         </div>`,
                       )
                       .addTo(map);
@@ -1233,6 +1265,7 @@ export default function MapView() {
                 hotspotMinDensityRef.current,
                 mobilitySliceRef.current,
                 isHotspotZoomedOutRef.current,
+                mergeHotspotsRef.current,
               );
               const res = await fetch(url, { signal: controller.signal });
               if (res.ok) {
@@ -1468,114 +1501,6 @@ export default function MapView() {
   }, []);
 
   useEffect(() => {
-    const map = mapRef.current;
-    const labelSource = map?.getSource('satelliteLabels') as
-      | RasterTileSource
-      | undefined;
-    if (labelSource) {
-      const nextLabelUrl = buildLabelsTileUrl(selectedProvinceCode);
-      if (nextLabelUrl && nextLabelUrl !== lastWmsUrlsRef.current.labels) {
-        lastWmsUrlsRef.current.labels = nextLabelUrl;
-        labelSource.setTiles([nextLabelUrl]);
-      }
-    }
-  }, [selectedProvinceCode]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    const source = map?.getSource('districts-wms') as
-      | RasterTileSource
-      | undefined;
-    if (!source) return;
-
-    const nextUrl = buildDistrictsWmsUrl(
-      selectedProvinceCode,
-      activeTab,
-      densityViewMode,
-      filter,
-      mobilitySlice,
-    );
-    if (nextUrl === lastWmsUrlsRef.current.districts) return;
-
-    const contextKey = `${selectedProvinceCode}:${activeTab}:${densityViewMode}`;
-    const isContextSwitch = prevWmsContextRef.current.districts !== contextKey;
-    prevWmsContextRef.current.districts = contextKey;
-
-    if (isContextSwitch) {
-      lastWmsUrlsRef.current.districts = nextUrl;
-      source.setTiles([nextUrl]);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      if (lastWmsUrlsRef.current.districts === nextUrl) return;
-      lastWmsUrlsRef.current.districts = nextUrl;
-      source.setTiles([nextUrl]);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [
-    selectedProvinceCode,
-    activeTab,
-    densityViewMode,
-    mobilitySlice,
-    filter,
-  ]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.getLayer('hotspots-wms-layer')) return;
-
-    const showCircles =
-      activeTab === 'density' && densityViewMode === 'circles';
-    map.setLayoutProperty(
-      'hotspots-wms-layer',
-      'visibility',
-      showCircles ? 'visible' : 'none',
-    );
-
-    if (!showCircles) return;
-
-    const nextUrl = buildHotspotsWmsUrl(
-      selectedProvinceCode,
-      hotspotEnvScale,
-      hotspotMinDensity,
-      mobilitySlice,
-      isHotspotZoomedOut,
-    );
-    if (nextUrl === lastWmsUrlsRef.current.hotspots) return;
-
-    const source = map.getSource('hotspots-wms') as
-      | RasterTileSource
-      | undefined;
-    if (!source) return;
-
-    const contextKey = `${selectedProvinceCode}:${activeTab}:${densityViewMode}`;
-    const isContextSwitch = prevWmsContextRef.current.hotspots !== contextKey;
-    prevWmsContextRef.current.hotspots = contextKey;
-
-    if (isContextSwitch) {
-      lastWmsUrlsRef.current.hotspots = nextUrl;
-      source.setTiles([nextUrl]);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      if (lastWmsUrlsRef.current.hotspots === nextUrl) return;
-      lastWmsUrlsRef.current.hotspots = nextUrl;
-      source.setTiles([nextUrl]);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [
-    activeTab,
-    densityViewMode,
-    selectedProvinceCode,
-    hotspotEnvScale,
-    hotspotMinDensity,
-    mobilitySlice,
-    isHotspotZoomedOut,
-  ]);
-
-  useEffect(() => {
     districtsByCodeRef.current = new Map(
       districts.map((d) => [d.tam_code, d]),
     );
@@ -1593,6 +1518,7 @@ export default function MapView() {
     routeFilterMultiplierRef.current = routeFilterMultiplier;
     hotspotMinDensityRef.current = hotspotMinDensity;
     isHotspotZoomedOutRef.current = isHotspotZoomedOut;
+    mergeHotspotsRef.current = mergeHotspots;
     comparePrimaryRef.current = comparePrimary;
   }, [
     selectedDistrict,
@@ -1606,6 +1532,7 @@ export default function MapView() {
     routeFilterMultiplier,
     hotspotMinDensity,
     isHotspotZoomedOut,
+    mergeHotspots,
     comparePrimary,
   ]);
 
@@ -1901,159 +1828,38 @@ export default function MapView() {
     handleSelectProvinceRef.current = handleSelectProvince;
   }, [handleSelectProvince]);
 
-  const retryGeoserverConnection = useCallback(async () => {
-    setRetryingGeoserver(true);
-    try {
-      const provRes = await fetch(GEOSERVER_PROVINCES_WFS_URL);
-      if (!provRes.ok) throw new Error(`HTTP ${provRes.status}`);
-
-      if (provinces.length === 0) {
-        const provJson = (await provRes.json()) as FeatureCollection<
-          Geometry,
-          ProvinceOption
-        >;
-        const list = provJson.features
-          .map((f) => f.properties)
-          .filter((p) =>
-            (SCOPED_PROVINCE_CODES as readonly string[]).includes(p.pro_code),
-          )
-          .sort((a, b) => a.pro_th.localeCompare(b.pro_th, 'th'));
-        writeSessionCache('provinces', list);
-        setProvinces(list);
-      }
-
-      const slice = mobilitySliceRef.current;
-      const migrationParam = resolveEffectiveMigrationParam(activeTab, slice);
-      const cacheKey = `${selectedProvinceCode}:${slice.migrationMonth}:${migrationParam}`;
-      if (!provinceCacheRef.current.has(cacheKey)) {
-        await handleSelectProvince(selectedProvinceCode);
-      }
-
-      const map = mapRef.current;
-      if (map) {
-        const stamp = Date.now();
-        if (failedWmsSourcesRef.current.has('districts-wms')) {
-          const distSrc = map.getSource('districts-wms') as
-            | RasterTileSource
-            | undefined;
-          if (distSrc) {
-            const distUrl = buildDistrictsWmsUrl(
-              selectedProvinceCode,
-              activeTab,
-              densityViewMode,
-              filter,
-              slice,
-            );
-            distSrc.setTiles([`${distUrl}&_r=${stamp}`]);
-          }
-        }
-        if (
-          failedWmsSourcesRef.current.has('hotspots-wms') &&
-          activeTab === 'density' &&
-          densityViewMode === 'circles'
-        ) {
-          const hsSrc = map.getSource('hotspots-wms') as
-            | RasterTileSource
-            | undefined;
-          if (hsSrc) {
-            hsSrc.setTiles([
-              `${buildHotspotsWmsUrl(
-                selectedProvinceCode,
-                hotspotEnvScale,
-                hotspotMinDensity,
-                slice,
-                isHotspotZoomedOut,
-              )}&_r=${stamp}`,
-            ]);
-          }
-        }
-      }
-
-      failedWmsSourcesRef.current.clear();
-      setGeoserverError(null);
-    } catch {
-      // Keep error banner active until GeoServer recovers
-    } finally {
-      setRetryingGeoserver(false);
-    }
-  }, [
-    provinces.length,
+  const { retryGeoserverConnection } = useWmsLayerSync({
+    mapRef,
+    lastWmsUrlsRef,
+    failedWmsSourcesRef,
+    mobilitySliceRef,
+    provinceCacheRef,
     selectedProvinceCode,
-    handleSelectProvince,
     activeTab,
     densityViewMode,
     filter,
+    mobilitySlice,
     hotspotEnvScale,
     hotspotMinDensity,
     isHotspotZoomedOut,
-  ]);
+    mergeHotspots,
+    provinces,
+    setProvinces,
+    geoserverError,
+    setGeoserverError,
+    setRetryingGeoserver,
+    handleSelectProvince,
+  });
 
-  useEffect(() => {
-    if (!geoserverError) return;
-    const timer = setInterval(() => {
-      void retryGeoserverConnection();
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [geoserverError, retryGeoserverConnection]);
-
-  const highlightDistrictByCode = useCallback(
-    async (tamCode: string, sourceId = 'selected-district-highlight') => {
-      try {
-        const res = await fetch(
-          buildSingleSubdistrictHighlightWfsUrl(
-            tamCode,
-            mobilitySliceRef.current,
-            resolveEffectiveMigrationParam(
-              activeTabRef.current,
-              mobilitySliceRef.current,
-            ),
-          ),
-        );
-        if (!res.ok) return;
-        const fc = (await res.json()) as FeatureCollection<Geometry>;
-        const source = mapRef.current?.getSource(sourceId) as
-          | GeoJSONSource
-          | undefined;
-        source?.setData(fc);
-      } catch {
-        // Ignore single-subdistrict highlight fetch errors
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    highlightDistrictByCodeRef.current = highlightDistrictByCode;
-  }, [highlightDistrictByCode]);
-
-  useEffect(() => {
-    if (comparePrimary) {
-      void highlightDistrictByCode(
-        comparePrimary.tam_code,
-        'selected-district-highlight',
-      );
-      return;
-    }
-    if (selectedDistrict) return;
-    const source = mapRef.current?.getSource('selected-district-highlight') as
-      | GeoJSONSource
-      | undefined;
-    source?.setData({ type: 'FeatureCollection', features: [] });
-  }, [selectedDistrict, comparePrimary, highlightDistrictByCode]);
-
-  useEffect(() => {
-    if (!comparePrimary || !compareSecondary) {
-      const source = mapRef.current?.getSource('compare-district-highlight') as
-        | GeoJSONSource
-        | undefined;
-      source?.setData({ type: 'FeatureCollection', features: [] });
-      return;
-    }
-    void highlightDistrictByCode(
-      compareSecondary.tam_code,
-      'compare-district-highlight',
-    );
-  }, [comparePrimary, compareSecondary, highlightDistrictByCode]);
+  const { highlightDistrictByCode } = useDistrictHighlight({
+    mapRef,
+    activeTabRef,
+    mobilitySliceRef,
+    highlightDistrictByCodeRef,
+    selectedDistrict,
+    comparePrimary,
+    compareSecondary,
+  });
 
   const handleSelectDistrict = useCallback(
     (district: GeoServerDistrictProps) => {
@@ -2224,6 +2030,98 @@ export default function MapView() {
     setMobileFilterOpen(false);
   }, []);
 
+  useEffect(() => {
+    if (
+      activeTab !== 'density' ||
+      densityViewMode !== 'circles' ||
+      selectedProvinceCode !== '51' ||
+      !showRanking
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoadingHotspotsRanking(true);
+      try {
+        const url = buildTopHotspotsWfsUrl(
+          selectedProvinceCode,
+          hotspotMinDensity,
+          mobilitySlice,
+          filter,
+          mergeHotspots,
+        );
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return;
+        const fc = (await res.json()) as FeatureCollection<Geometry, HotspotProps>;
+        if (controller.signal.aborted) return;
+        const items = (fc.features ?? []).map((f) => {
+          const p = f.properties;
+          const coords =
+            f.geometry?.type === 'Point'
+              ? (f.geometry.coordinates as [number, number])
+              : null;
+          return {
+            ...p,
+            lng: Number(p.lng ?? coords?.[0] ?? 0),
+            lat: Number(p.lat ?? coords?.[1] ?? 0),
+            density: Number(p.density ?? 0),
+            raw_density: Number(p.raw_density ?? p.density ?? 0),
+          };
+        });
+        setTopHotspots(items);
+      } catch (err) {
+        if ((err as { name?: string })?.name !== 'AbortError') {
+          setTopHotspots([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingHotspotsRanking(false);
+        }
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    activeTab,
+    densityViewMode,
+    selectedProvinceCode,
+    showRanking,
+    hotspotMinDensity,
+    mobilitySlice,
+    filter,
+    mergeHotspots,
+  ]);
+
+  const handleSelectHotspotFromRanking = useCallback((hotspot: HotspotProps) => {
+    const map = mapRef.current;
+    if (map && Number.isFinite(hotspot.lng) && Number.isFinite(hotspot.lat)) {
+      map.flyTo({
+        center: [hotspot.lng, hotspot.lat],
+        zoom: Math.max(map.getZoom(), 15.5),
+        duration: 900,
+        easing: easeOutCubic,
+      });
+      if (!popupRef.current) {
+        popupRef.current = new Popup({
+          closeButton: false,
+          closeOnClick: false,
+          offset: 12,
+        });
+      }
+      popupRef.current
+        .setLngLat([hotspot.lng, hotspot.lat])
+        .setHTML(buildHotspotPopupHtml(hotspot))
+        .addTo(map);
+    }
+    setSelectedDistrict(null);
+    setSelectedHotspot(hotspot);
+    setShowRanking(false);
+    setMobileFilterOpen(false);
+  }, []);
+
   const handleStartCompare = useCallback((district: GeoServerDistrictProps) => {
     setComparePrimary(district);
     setCompareSecondary(null);
@@ -2244,70 +2142,15 @@ export default function MapView() {
     setSelectedRouteBase(null);
     setMobileFilterOpen(false);
     popupRef.current?.remove();
-    if (selectedProvinceCodeRef.current !== '50') {
-      void handleSelectProvince('50');
-    }
-  }, [handleSelectProvince]);
-
-  const handleExportCsv = useCallback(() => {
-    const scope =
-      selectedProvinceCode === 'ALL' ? 'thailand' : `pro-${selectedProvinceCode}`;
-    const filename =
-      activeTab === 'travel'
-        ? `popflow-routes-${scope}.csv`
-        : `popflow-${activeTab}-${scope}.csv`;
-    const activeCount = districts.filter((d) => d.has_data).length;
-    const detailLabel =
-      activeTab === 'travel'
-        ? `${filteredTravelRoutes.length.toLocaleString()} เส้นทาง (ตามตัวกรอง)`
-        : `${activeCount.toLocaleString()} ตำบล (ตามตัวกรอง)`;
-    setPendingExport({
-      format: 'csv',
-      filename,
-      scopeLabel: selectedProvinceLabel,
-      detailLabel,
-    });
-  }, [
-    activeTab,
-    districts,
-    filteredTravelRoutes.length,
-    selectedProvinceCode,
-    selectedProvinceLabel,
-  ]);
-
-  const handleExportPng = useCallback(() => {
-    if (!mapRef.current) return;
-    const scope =
-      selectedProvinceCode === 'ALL' ? 'thailand' : `pro-${selectedProvinceCode}`;
-    setPendingExport({
-      format: 'png',
-      filename: `popflow-${activeTab}-${scope}.png`,
-      scopeLabel: selectedProvinceLabel,
-      detailLabel: 'ภาพแผนที่มุมมองปัจจุบัน',
-    });
-  }, [activeTab, selectedProvinceCode, selectedProvinceLabel]);
-
-  const handleConfirmExport = useCallback(() => {
-    if (!pendingExport) return;
-    if (pendingExport.format === 'csv') {
-      const content =
-        activeTab === 'travel'
-          ? buildRoutesCsv(filteredTravelRoutes)
-          : buildDistrictsCsv(districts, filter);
-      downloadTextFile(pendingExport.filename, content);
-    } else if (mapRef.current) {
-      void captureMapPng(mapRef.current, pendingExport.filename);
-    }
-    setPendingExport(null);
-  }, [pendingExport, activeTab, filteredTravelRoutes, districts, filter]);
+  }, []);
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
 
-  const selectedFilteredPop = selectedDistrict
-    ? computeFilteredPopulation(selectedDistrict, filter)
+  const selectedFilteredPop = activeSelectedDistrict
+    ? computeFilteredPopulation(activeSelectedDistrict, filter)
     : 0;
-  const selectedEntryExit = selectedDistrict
-    ? computeEntryExitByGender(selectedDistrict, filter)
+  const selectedEntryExit = activeSelectedDistrict
+    ? computeEntryExitByGender(activeSelectedDistrict, filter)
     : null;
 
   return (
@@ -2349,8 +2192,6 @@ export default function MapView() {
                 return next;
               });
             }}
-            onExportCsv={handleExportCsv}
-            onExportPng={handleExportPng}
           />
         </div>
 
@@ -2413,31 +2254,42 @@ export default function MapView() {
         softwareRendererNotice={softwareRendererNotice}
         onDismissSoftwareNotice={() => setSoftwareRendererNotice(false)}
         loadingProvince={loadingProvince}
+        loadingHotspots={loadingHotspots && activeTab === 'density' && densityViewMode === 'circles'}
         selectedProvinceCode={selectedProvinceCode}
       />
 
       <MapLegend
         activeTab={activeTab}
         densityViewMode={densityViewMode}
+        mergeHotspots={mergeHotspots}
         entryExitMode={mobilitySlice.entryExitMode}
         legendStops={legendStops}
         onDensityViewModeChange={handleDensityViewModeChange}
+        onMergeHotspotsChange={(merged) => {
+          setMergeHotspots(merged);
+          setSelectedHotspot(null);
+          popupRef.current?.remove();
+        }}
       />
 
       {showRanking ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
           <RankingPanel
             activeTab={activeTab}
+            densityViewMode={densityViewMode}
             entryExitMode={mobilitySlice.entryExitMode}
             districts={districts}
             filter={filter}
             travelRoutes={filteredTravelRoutes}
+            topHotspots={topHotspots}
+            loadingHotspotsRanking={loadingHotspotsRanking}
             selectedProvinceLabel={selectedProvinceLabel}
             onSelectDistrict={(d) => {
               setShowRanking(false);
               handleSelectDistrict(d);
             }}
             onSelectRoute={handleSelectRouteFromRanking}
+            onSelectHotspot={handleSelectHotspotFromRanking}
             onClose={() => setShowRanking(false)}
           />
         </div>
@@ -2460,11 +2312,12 @@ export default function MapView() {
           activeTab={activeTab}
           densityViewMode={densityViewMode}
           entryExitMode={mobilitySlice.entryExitMode}
-          selectedDistrict={selectedDistrict}
+          selectedDistrict={activeSelectedDistrict}
           selectedRoute={selectedRoute}
           activeSelectedHotspot={activeSelectedHotspot}
           districts={districts}
           isDemographicFiltered={isDemographicFiltered}
+          filter={filter}
           selectedFilteredPop={selectedFilteredPop}
           selectedEntryExit={selectedEntryExit}
           onCloseDistrict={handleCloseDistrict}
@@ -2472,17 +2325,6 @@ export default function MapView() {
           onCloseHotspot={handleCloseHotspot}
           onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
           onStartCompare={handleStartCompare}
-        />
-      )}
-
-      {pendingExport && (
-        <ExportConfirmModal
-          format={pendingExport.format}
-          filename={pendingExport.filename}
-          scopeLabel={pendingExport.scopeLabel}
-          detailLabel={pendingExport.detailLabel}
-          onConfirm={handleConfirmExport}
-          onCancel={() => setPendingExport(null)}
         />
       )}
 
