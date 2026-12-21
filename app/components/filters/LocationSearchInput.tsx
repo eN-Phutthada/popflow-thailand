@@ -85,26 +85,29 @@ export default function LocationSearchInput({
     const matchedDistricts = districts
       .filter(
         (d) =>
-          d.amp_th.toLowerCase().includes(searchLower) ||
-          d.amp_en.toLowerCase().includes(searchLower),
+          d.has_data &&
+          (d.tam_th.toLowerCase().includes(searchLower) ||
+            d.tam_en.toLowerCase().includes(searchLower) ||
+            d.amp_th.toLowerCase().includes(searchLower) ||
+            d.amp_en.toLowerCase().includes(searchLower)),
       )
       .sort((a, b) => {
         const aStarts =
-          a.amp_th.toLowerCase().startsWith(searchLower) ||
-          a.amp_en.toLowerCase().startsWith(searchLower);
+          a.tam_th.toLowerCase().startsWith(searchLower) ||
+          a.tam_en.toLowerCase().startsWith(searchLower);
         const bStarts =
-          b.amp_th.toLowerCase().startsWith(searchLower) ||
-          b.amp_en.toLowerCase().startsWith(searchLower);
+          b.tam_th.toLowerCase().startsWith(searchLower) ||
+          b.tam_en.toLowerCase().startsWith(searchLower);
         if (aStarts !== bStarts) return aStarts ? -1 : 1;
-        return a.amp_th.localeCompare(b.amp_th, 'th');
+        return a.tam_th.localeCompare(b.tam_th, 'th');
       })
       .slice(0, 6)
       .map(
         (d): SearchSuggestion => ({
           type: 'district',
-          key: `dist-${d.amp_code}`,
-          label: d.amp_th,
-          subLabel: d.pro_th,
+          key: `dist-${d.tam_code}`,
+          label: `ต.${d.tam_th}`,
+          subLabel: `อ.${d.amp_th} • ${d.pro_th}`,
           district: d,
         }),
       );
@@ -125,7 +128,7 @@ export default function LocationSearchInput({
       onChange(item.province.pro_th);
       onSelectProvince(item.province.pro_code);
     } else {
-      onChange(item.district.amp_th);
+      onChange(item.district.tam_th);
       onSelectDistrict(item.district);
     }
     onCloseMobile?.();
@@ -190,7 +193,7 @@ export default function LocationSearchInput({
           setShowSuggestions(true);
           setActiveIndex(-1);
         }}
-        placeholder="ค้นหาจังหวัด / เขต / อำเภอ..."
+        placeholder="ค้นหาจังหวัด / อำเภอ / ตำบล..."
         className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none"
       />
 

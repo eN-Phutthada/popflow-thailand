@@ -1,20 +1,42 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ProvinceOption } from '../../types/geo';
+import type { MenuTab, ProvinceOption } from '../../types/geo';
 
 interface ProvinceSelectorProps {
   provinces: ProvinceOption[];
   selectedProvinceCode: string;
   loadingProvince: boolean;
+  activeTab?: MenuTab;
+  densityViewMode?: 'polygon' | 'circles';
   onSelectProvince: (proCode: string) => void;
   onOpenMenu?: () => void;
 }
+
+function hasDataForProvince(
+  proCode: string,
+  activeTab: MenuTab,
+  densityViewMode: 'polygon' | 'circles',
+): boolean {
+  if (activeTab === 'travel') return true;
+  if (activeTab === 'density' && densityViewMode === 'circles') {
+    return proCode === '51';
+  }
+  return proCode === '50' || proCode === '45';
+}
+
+const QUICK_PROVINCES = [
+  ['50', 'เชียงใหม่'],
+  ['51', 'ลำพูน'],
+  ['45', 'ร้อยเอ็ด'],
+] as const;
 
 export default function ProvinceSelector({
   provinces,
   selectedProvinceCode,
   loadingProvince,
+  activeTab = 'density',
+  densityViewMode = 'polygon',
   onSelectProvince,
   onOpenMenu,
 }: ProvinceSelectorProps) {
@@ -35,7 +57,6 @@ export default function ProvinceSelector({
   }, []);
 
   const selectedProvinceLabel = useMemo(() => {
-    if (selectedProvinceCode === 'ALL') return 'ทุกจังหวัด (ทั่วประเทศ)';
     return (
       provinces.find((p) => p.pro_code === selectedProvinceCode)?.pro_th ??
       'เลือกจังหวัด'
@@ -43,107 +64,129 @@ export default function ProvinceSelector({
   }, [provinces, selectedProvinceCode]);
 
   const provinceMenuOptions = useMemo(
-    () => [
-      ...provinces.map((p) => ({ code: p.pro_code, label: p.pro_th })),
-      { code: 'ALL', label: 'ทุกจังหวัด (ทั่วประเทศ)' },
-    ],
+    () => provinces.map((p) => ({ code: p.pro_code, label: p.pro_th })),
     [provinces],
   );
 
+  const showDropdown = provinces.length > 3;
+
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-1 text-xs font-medium text-zinc-600">
+      <div className="mb-1 flex items-center justify-between gap-2 text-xs font-medium text-zinc-600">
         <span>เลือกจังหวัด</span>
-        <div className="flex items-center gap-1">
-          {loadingProvince && (
-            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
-              โหลดข้อมูล
-            </span>
-          )}
-          {[
-            ['ALL', 'ทุกจังหวัด'],
-            ['10', 'กทม.'],
-          ].map(([code, label]) => (
+        {loadingProvince && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+            โหลดข้อมูล
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-1">
+        {QUICK_PROVINCES.map(([code, label]) => {
+          const isSelected = selectedProvinceCode === code;
+          const hasData = hasDataForProvince(code, activeTab, densityViewMode);
+          return (
             <button
               key={code}
               type="button"
+              title={
+                hasData
+                  ? `${label} (มีข้อมูลในโหมดนี้)`
+                  : `${label} (ยังไม่มีข้อมูลในโหมดนี้)`
+              }
               onClick={() => {
                 setShowProvinceMenu(false);
                 onSelectProvince(code);
               }}
-              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${selectedProvinceCode === code
-                  ? 'bg-zinc-900 text-white'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+              className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-center text-[11px] font-semibold transition-colors ${
+                isSelected
+                  ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
+                  : hasData
+                    ? 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    : 'border-zinc-200/80 bg-zinc-50/60 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  hasData
+                    ? isSelected
+                      ? 'bg-emerald-400'
+                      : 'bg-emerald-500'
+                    : isSelected
+                      ? 'bg-zinc-500'
+                      : 'bg-zinc-300'
+                }`}
+              />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {showDropdown && (
+        <div ref={wrapperRef} className="relative mt-1.5">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={showProvinceMenu}
+            onClick={() => {
+              setShowProvinceMenu((prev) => {
+                const next = !prev;
+                if (next) onOpenMenu?.();
+                return next;
+              });
+            }}
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none"
+          >
+            <span className="truncate">{selectedProvinceLabel}</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${showProvinceMenu ? 'rotate-180' : ''
                 }`}
             >
-              {label}
-            </button>
-          ))}
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="m6 9 6 6 6-6"
+              />
+            </svg>
+          </button>
+
+          {showProvinceMenu && (
+            <div
+              role="listbox"
+              className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
+            >
+              {provinceMenuOptions.map((opt) => {
+                const isSelected = opt.code === selectedProvinceCode;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setShowProvinceMenu(false);
+                      onSelectProvince(opt.code);
+                    }}
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${isSelected
+                        ? 'bg-zinc-900 font-semibold text-white'
+                        : 'text-zinc-800 hover:bg-zinc-100'
+                      }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-      </div>
-
-      <div ref={wrapperRef} className="relative">
-        <button
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={showProvinceMenu}
-          onClick={() => {
-            setShowProvinceMenu((prev) => {
-              const next = !prev;
-              if (next) onOpenMenu?.();
-              return next;
-            });
-          }}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none"
-        >
-          <span className="truncate">{selectedProvinceLabel}</span>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${showProvinceMenu ? 'rotate-180' : ''
-              }`}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="m6 9 6 6 6-6"
-            />
-          </svg>
-        </button>
-
-        {showProvinceMenu && (
-          <div
-            role="listbox"
-            className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
-          >
-            {provinceMenuOptions.map((opt) => {
-              const isSelected = opt.code === selectedProvinceCode;
-              return (
-                <button
-                  key={opt.code}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    setShowProvinceMenu(false);
-                    onSelectProvince(opt.code);
-                  }}
-                  className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${opt.code === 'ALL' ? 'border-t border-zinc-100' : ''
-                    } ${isSelected
-                      ? 'bg-zinc-900 font-semibold text-white'
-                      : 'text-zinc-800 hover:bg-zinc-100'
-                    }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

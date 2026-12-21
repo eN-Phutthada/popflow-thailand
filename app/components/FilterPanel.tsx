@@ -5,15 +5,16 @@ import type {
   DemographicFilter,
   GeoServerDistrictProps,
   MenuTab,
-  PeakHourBucket,
   ProvinceOption,
 } from '../types/geo';
 import {
   computeFilteredPopulation,
   DEFAULT_DEMOGRAPHIC_FILTER,
+  isFullDemographicFilter,
 } from '../utils/population';
-import LocationSearchInput from './filters/LocationSearchInput';
-import ProvinceSelector from './filters/ProvinceSelector';
+import type { MobilitySliceState } from '../utils/dataSources';
+import PrimaryFilters from './filters/PrimaryFilters';
+import ThresholdSlider from './filters/ThresholdSlider';
 
 interface FilterPanelProps {
   filter: DemographicFilter;
@@ -26,12 +27,20 @@ interface FilterPanelProps {
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
   onCloseMobile?: () => void;
   activeTab: MenuTab;
+  densityViewMode: 'polygon' | 'circles';
   hotspotMinDensity: number;
+  onHotspotMinDensityChange?: (val: number) => void;
   routeMinCommuters: number;
   onRouteMinCommutersChange: (val: number) => void;
-  routePeakFilter: PeakHourBucket;
-  onRoutePeakFilterChange: (val: PeakHourBucket) => void;
   onResetAll?: () => void;
+  mobilitySlice: MobilitySliceState;
+  onMobilitySliceChange: (next: MobilitySliceState) => void;
+  secondaryOpen?: boolean;
+  onToggleSecondary?: () => void;
+  travelRouteCount?: number;
+  travelTotalTrips?: number;
+  onSwitchToCircles?: () => void;
+  onSwitchToTravel?: () => void;
 }
 
 const FilterPanel = memo(function FilterPanel({
@@ -45,66 +54,79 @@ const FilterPanel = memo(function FilterPanel({
   onSelectDistrict,
   onCloseMobile,
   activeTab,
+  densityViewMode,
   hotspotMinDensity,
+  onHotspotMinDensityChange,
   routeMinCommuters,
   onRouteMinCommutersChange,
-  routePeakFilter,
-  onRoutePeakFilterChange,
   onResetAll,
+  mobilitySlice,
+  onMobilitySliceChange,
+  secondaryOpen = true,
+  onToggleSecondary,
+  travelRouteCount = 0,
+  travelTotalTrips = 0,
+  onSwitchToCircles,
+  onSwitchToTravel,
 }: FilterPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [demoExpandedInTravel, setDemoExpandedInTravel] = useState(false);
-  const showDemographics = activeTab !== 'travel' || demoExpandedInTravel;
 
-  const toggle = (key: keyof Omit<DemographicFilter, 'search'>) => {
-    onFilterChange({ ...filter, [key]: !filter[key] });
-  };
+  const isDemographicFiltered = !isFullDemographicFilter(filter);
 
-  const isDemographicFiltered =
-    !filter.male ||
-    !filter.female ||
-    !filter.age0To14 ||
-    !filter.age15To24 ||
-    !filter.age25To59 ||
-    !filter.age60Plus;
+  const activeSecondaryGroups = useMemo(() => {
+    let count = 0;
+    if (!filter.male || !filter.female) count++;
+    if (
+      !filter.ageLessthan18 ||
+      !filter.age18To25 ||
+      !filter.age26To35 ||
+      !filter.age36To45 ||
+      !filter.age46To60 ||
+      !filter.ageMorethan60
+    ) {
+      count++;
+    }
+    if (
+      !filter.affVeryHigh ||
+      !filter.affHigh ||
+      !filter.affMedium ||
+      !filter.affLow
+    ) {
+      count++;
+    }
+    return count;
+  }, [filter]);
+
+  const activeDistricts = useMemo(
+    () => districts.filter((d) => d.has_data),
+    [districts],
+  );
 
   const { provinceTotalPop, provinceFilteredPop } = useMemo(() => {
     const metricFilter: DemographicFilter = {
+      ...filter,
       search: '',
-      male: filter.male,
-      female: filter.female,
-      age0To14: filter.age0To14,
-      age15To24: filter.age15To24,
-      age25To59: filter.age25To59,
-      age60Plus: filter.age60Plus,
     };
 
-    const total = districts.reduce((sum, d) => sum + Number(d.population), 0);
+    const total = activeDistricts.reduce(
+      (sum, d) => sum + Number(d.population),
+      0,
+    );
     const filtered = !isDemographicFiltered
       ? total
-      : districts.reduce(
+      : activeDistricts.reduce(
           (sum, d) => sum + computeFilteredPopulation(d, metricFilter),
           0,
         );
     return { provinceTotalPop: total, provinceFilteredPop: filtered };
-  }, [
-    districts,
-    isDemographicFiltered,
-    filter.male,
-    filter.female,
-    filter.age0To14,
-    filter.age15To24,
-    filter.age25To59,
-    filter.age60Plus,
-  ]);
+  }, [activeDistricts, isDemographicFiltered, filter]);
 
   const hasAnyFilterActive =
     filter.search.trim() !== '' ||
     isDemographicFiltered ||
     hotspotMinDensity > 0 ||
     routeMinCommuters > 0 ||
-    routePeakFilter !== 'all' ||
-    selectedProvinceCode !== '10';
+    selectedProvinceCode !== '50';
 
   return (
     <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
@@ -112,7 +134,53 @@ const FilterPanel = memo(function FilterPanel({
         <span className="truncate font-semibold text-zinc-900">
           ค้นหาและตัวกรอง
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          {onToggleSecondary && (
+            <button
+              type="button"
+              onClick={onToggleSecondary}
+              aria-expanded={secondaryOpen}
+              aria-label={
+                activeSecondaryGroups > 0
+                  ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
+                  : 'ตัวกรองเพิ่มเติม'
+              }
+              title={
+                secondaryOpen
+                  ? 'ซ่อนตัวกรองเพิ่มเติม'
+                  : activeSecondaryGroups > 0
+                    ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
+                    : 'ตัวกรองเพิ่มเติม'
+              }
+              className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${
+                secondaryOpen
+                  ? 'border-zinc-900 bg-zinc-900 text-white'
+                  : activeSecondaryGroups > 0
+                    ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-3 w-3 shrink-0"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"
+                />
+              </svg>
+              <span>เพิ่มเติม</span>
+              {activeSecondaryGroups > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
+                  {activeSecondaryGroups}
+                </span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             disabled={!hasAnyFilterActive}
@@ -122,9 +190,8 @@ const FilterPanel = memo(function FilterPanel({
               } else {
                 onFilterChange(DEFAULT_DEMOGRAPHIC_FILTER);
                 onRouteMinCommutersChange(0);
-                onRoutePeakFilterChange('all');
-                if (selectedProvinceCode !== '10') {
-                  onSelectProvince('10');
+                if (selectedProvinceCode !== '50') {
+                  onSelectProvince('50');
                 }
               }
             }}
@@ -183,24 +250,84 @@ const FilterPanel = memo(function FilterPanel({
 
       {!collapsed && (
         <div className="flex flex-col gap-1.5">
-          <ProvinceSelector
+          <PrimaryFilters
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}
             loadingProvince={loadingProvince}
-            onSelectProvince={onSelectProvince}
-          />
-
-          <LocationSearchInput
-            value={filter.search}
-            provinces={provinces}
             districts={districts}
-            onChange={(search) => onFilterChange({ ...filter, search })}
+            search={filter.search}
+            activeTab={activeTab}
+            densityViewMode={densityViewMode}
+            mobilitySlice={mobilitySlice}
             onSelectProvince={onSelectProvince}
             onSelectDistrict={onSelectDistrict}
+            onSearchChange={(search) => onFilterChange({ ...filter, search })}
+            onMobilitySliceChange={onMobilitySliceChange}
             onCloseMobile={onCloseMobile}
           />
 
-          {districts.length > 0 && (
+          {activeTab === 'travel' && (
+            <ThresholdSlider
+              label="ปริมาณเดินทางขั้นต่ำ"
+              value={routeMinCommuters}
+              max={20000}
+              step={500}
+              unit="เที่ยว/ชม."
+              onChange={onRouteMinCommutersChange}
+            />
+          )}
+
+          {activeTab === 'density' &&
+            densityViewMode === 'circles' &&
+            selectedProvinceCode === '51' &&
+            onHotspotMinDensityChange && (
+              <ThresholdSlider
+                label="ความหนาแน่นขั้นต่ำ"
+                value={hotspotMinDensity}
+                max={2000}
+                step={50}
+                unit="คน/ชม."
+                onChange={onHotspotMinDensityChange}
+              />
+            )}
+
+          {activeTab === 'travel' ? (
+            <div
+              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
+                loadingProvince ? 'animate-pulse opacity-60' : ''
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="truncate text-[10px] text-zinc-500">
+                  {isDemographicFiltered || routeMinCommuters > 0
+                    ? 'เที่ยวเดินทางรวม (ตามตัวกรอง)'
+                    : 'เที่ยวเดินทางรวม (ชม.นี้)'}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
+                  <span>{travelTotalTrips.toLocaleString()} เที่ยว</span>
+                </div>
+              </div>
+              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
+                {travelRouteCount.toLocaleString()} เส้นทาง
+              </span>
+            </div>
+          ) : activeTab === 'density' && densityViewMode === 'circles' ? (
+            selectedProvinceCode !== '51' && (
+              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
+                <div>
+                  ข้อมูลระดับพิกัด (Lat/Lng) ปัจจุบันมีเฉพาะจังหวัด{' '}
+                  <span className="font-semibold">ลำพูน</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectProvince('51')}
+                  className="mt-1.5 rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
+                >
+                  ดูข้อมูลจังหวัดลำพูน →
+                </button>
+              </div>
+            )
+          ) : activeDistricts.length > 0 ? (
             <div
               className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
                 loadingProvince ? 'animate-pulse opacity-60' : ''
@@ -210,11 +337,11 @@ const FilterPanel = memo(function FilterPanel({
                 <div className="truncate text-[10px] text-zinc-500">
                   {selectedProvinceCode === 'ALL'
                     ? isDemographicFiltered
-                      ? 'ประชากร (ตามตัวกรอง)'
-                      : 'ประชากรทั่วประเทศ'
+                      ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
+                      : 'รวมทุกตำบลที่มีข้อมูล'
                     : isDemographicFiltered
-                      ? 'ประชากร (ตามตัวกรอง)'
-                      : 'ประชากรทั้งจังหวัด'}
+                      ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
+                      : 'ยอดรวมทั้งจังหวัด'}
                 </div>
                 <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
                   <span>{provinceFilteredPop.toLocaleString()} คน</span>
@@ -226,175 +353,35 @@ const FilterPanel = memo(function FilterPanel({
                 </div>
               </div>
               <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-                {districts.length.toLocaleString()}{' '}
-                {selectedProvinceCode === '10'
-                  ? 'เขต'
-                  : selectedProvinceCode === 'ALL'
-                    ? 'แห่ง'
-                    : 'อำเภอ'}
+                {activeDistricts.length.toLocaleString()} ตำบล
               </span>
             </div>
-          )}
-
-          {activeTab === 'travel' && (
-            <button
-              type="button"
-              onClick={() => setDemoExpandedInTravel((prev) => !prev)}
-              className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
-            >
-              <span className="flex items-center gap-1.5">
-                <span>เพศ · ช่วงอายุ</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                    isDemographicFiltered
-                      ? 'bg-blue-100 text-blue-800'
-                      : 'bg-white text-zinc-500 ring-1 ring-zinc-200'
-                  }`}
-                >
-                  {isDemographicFiltered ? 'กำลังกรอง' : 'ทั้งหมด'}
-                </span>
-              </span>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${
-                  demoExpandedInTravel ? 'rotate-180' : ''
-                }`}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m6 9 6 6 6-6"
-                />
-              </svg>
-            </button>
-          )}
-
-          {showDemographics && (
-            <>
-              <div>
-                <div className="mb-1 text-xs font-medium text-zinc-600">เพศ</div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      ['male', 'ชาย', 'bg-sky-600'],
-                      ['female', 'หญิง', 'bg-rose-400'],
-                    ] as const
-                  ).map(([key, label, dotCls]) => (
-                    <label
-                      key={key}
-                      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold transition-all ${
-                        filter[key]
-                          ? 'border-blue-500/35 bg-blue-50/90 text-blue-950'
-                          : 'border-zinc-200 bg-white text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={filter[key]}
-                        onChange={() => toggle(key)}
-                        className="sr-only"
-                      />
-                      <span
-                        className={`h-2 w-2 rounded-full transition-opacity ${dotCls} ${
-                          filter[key] ? 'opacity-100' : 'opacity-35'
-                        }`}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-1 text-xs font-medium text-zinc-600">
-                  ช่วงอายุ
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      ['age0To14', '0–14 ปี'],
-                      ['age15To24', '15–24 ปี'],
-                      ['age25To59', '25–59 ปี'],
-                      ['age60Plus', '60+ ปี'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className={`flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-all ${
-                        filter[key]
-                          ? 'border-blue-500/35 bg-blue-50/90 text-blue-950'
-                          : 'border-zinc-200 bg-white text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={filter[key]}
-                        onChange={() => toggle(key)}
-                        className="sr-only"
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {activeTab === 'travel' && (
-            <div className="space-y-2 border-t border-zinc-200 pt-2 pb-1">
-              <div>
-                <div className="mb-1 text-xs font-semibold text-zinc-700">
-                  ช่วงเวลาเร่งด่วน
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      ['all', 'ทั้งหมด'],
-                      ['morning', 'เช้า'],
-                      ['midday', 'กลางวัน/เที่ยว'],
-                      ['evening', 'เย็น/ค่ำ'],
-                    ] as const
-                  ).map(([val, label]) => (
+          ) : (
+            !loadingProvince && (
+              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
+                <div>ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้</div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {selectedProvinceCode === '51' && onSwitchToCircles && (
                     <button
-                      key={val}
                       type="button"
-                      onClick={() => onRoutePeakFilterChange(val)}
-                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                        routePeakFilter === val
-                          ? 'border-zinc-900 bg-zinc-900 text-white'
-                          : 'border-zinc-200 bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                      }`}
+                      onClick={onSwitchToCircles}
+                      className="rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
                     >
-                      {label}
+                      โหมดวงกลม Lat/Lng →
                     </button>
-                  ))}
+                  )}
+                  {onSwitchToTravel && (
+                    <button
+                      type="button"
+                      onClick={onSwitchToTravel}
+                      className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
+                    >
+                      ไปที่ การเดินทาง →
+                    </button>
+                  )}
                 </div>
               </div>
-              <div>
-                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-zinc-700">
-                  <span>ผู้เดินทางขั้นต่ำ</span>
-                  <span className="font-bold text-rose-600 tabular-nums">
-                    {routeMinCommuters > 0
-                      ? `≥ ${routeMinCommuters.toLocaleString()} คน/วัน`
-                      : 'ทั้งหมด'}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100000}
-                  step={5000}
-                  value={routeMinCommuters}
-                  onChange={(e) =>
-                    onRouteMinCommutersChange(Number(e.target.value))
-                  }
-                  className="modern-range w-full cursor-pointer"
-                />
-              </div>
-            </div>
+            )
           )}
         </div>
       )}
