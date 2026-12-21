@@ -50,7 +50,9 @@ export default function RouteDetailCard({
           <h2 className="text-base font-bold text-zinc-900">
             {route.fromName} → {route.toName}
           </h2>
-          <p className="text-xs text-zinc-500">เส้นทางการเดินทาง (OSRM)</p>
+          <p className="text-xs text-zinc-500">
+            เส้นทางเดินทาง • {route.city || 'ข้อมูลการเคลื่อนที่'}
+          </p>
         </div>
         <button
           type="button"
@@ -63,13 +65,18 @@ export default function RouteDetailCard({
       </div>
       <div className="mt-3 space-y-2 text-sm">
         <div className="rounded-lg bg-zinc-50 p-3">
-          <div className="text-xs text-zinc-500">ความหนาแน่นผู้เดินทาง</div>
-          <div className="text-xl font-bold text-rose-600">
-            {Number(route.filteredCommuters).toLocaleString()} คน/วัน
+          <div className="text-xs text-zinc-500">ปริมาณการเดินทาง (ตามตัวกรอง)</div>
+          <div className="text-xl font-bold text-rose-600 tabular-nums">
+            {Number(route.filteredCommuters).toLocaleString()} เที่ยว/ชั่วโมง
           </div>
+          {route.filteredCommuters !== route.commuters && (
+            <div className="mt-0.5 text-[11px] text-zinc-500">
+              ยอดเต็ม {Number(route.commuters).toLocaleString()} เที่ยว
+            </div>
+          )}
         </div>
         <div className="flex justify-between text-xs text-zinc-600">
-          <span>ระยะทาง / เวลา</span>
+          <span>ระยะทาง / เวลาเฉลี่ย</span>
           <span className="font-semibold text-zinc-900">
             {route.distanceKm > 0
               ? `${route.distanceKm} กม. (${route.durationMin} นาที)`
@@ -77,11 +84,11 @@ export default function RouteDetailCard({
           </span>
         </div>
         <div className="flex justify-between text-xs text-zinc-600">
-          <span>ช่วงเวลาเร่งด่วน</span>
+          <span>ช่วงเวลา</span>
           <span className="font-semibold text-zinc-900">{route.peakHour}</span>
         </div>
         <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-400">
-          ที่มา: แบบจำลองเส้นทางคมนาคมหลัก (OSRM / OpenStreetMap)
+          ที่มา: ข้อมูลเส้นทางเดินทาง (ฐานข้อมูลการเคลื่อนที่)
         </p>
       </div>
     </div>

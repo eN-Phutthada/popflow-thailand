@@ -36,37 +36,25 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
 
   const metricFilter = useMemo<DemographicFilter>(
     () => ({
+      ...filter,
       search: '',
-      male: filter.male,
-      female: filter.female,
-      age0To14: filter.age0To14,
-      age15To24: filter.age15To24,
-      age25To59: filter.age25To59,
-      age60Plus: filter.age60Plus,
     }),
-    [
-      filter.male,
-      filter.female,
-      filter.age0To14,
-      filter.age15To24,
-      filter.age25To59,
-      filter.age60Plus,
-    ],
+    [filter],
   );
 
   const options = useMemo(() => {
     const list = districts
-      .filter((d) => d.amp_code !== primary.amp_code)
-      .sort((a, b) => a.amp_th.localeCompare(b.amp_th, 'th'));
+      .filter((d) => d.has_data && d.tam_code !== primary.tam_code)
+      .sort((a, b) => a.tam_th.localeCompare(b.tam_th, 'th'));
     if (
       secondary &&
-      secondary.amp_code !== primary.amp_code &&
-      !list.some((d) => d.amp_code === secondary.amp_code)
+      secondary.tam_code !== primary.tam_code &&
+      !list.some((d) => d.tam_code === secondary.tam_code)
     ) {
       return [secondary, ...list];
     }
     return list;
-  }, [districts, primary.amp_code, secondary]);
+  }, [districts, primary.tam_code, secondary]);
 
   const buildStats = (d: GeoServerDistrictProps) => {
     const pop = computeFilteredPopulation(d, metricFilter);
@@ -74,12 +62,16 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
     const densityPerSqKm =
       d.area_sqkm > 0 ? Math.round(pop / d.area_sqkm) : 0;
     const totalAge =
-      d.age_0_14_count +
-      d.age_15_24_count +
-      d.age_25_59_count +
-      d.age_60_plus_count;
+      d.age_lessthan_18 +
+      d.age_18to25 +
+      d.age_26to35 +
+      d.age_36to45 +
+      d.age_46to60 +
+      d.age_morethan_60;
     const elderlyPct =
-      totalAge > 0 ? ((d.age_60_plus_count / totalAge) * 100).toFixed(1) : '0.0';
+      totalAge > 0
+        ? ((d.age_morethan_60 / totalAge) * 100).toFixed(1)
+        : '0.0';
     return {
       pop,
       densityPerSqKm,
@@ -97,7 +89,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
   const rows = b
     ? [
         {
-          label: 'ประชากร (ตามตัวกรอง)',
+          label: 'จำนวน (ตามตัวกรอง)',
           av: a.pop.toLocaleString(),
           bv: b.pop.toLocaleString(),
           na: a.pop,
@@ -124,7 +116,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.elderlyNum > a.elderlyNum,
         },
         {
-          label: 'เข้าเขต/วัน',
+          label: 'ย้ายเข้า (In)',
           av: `+${a.entry.toLocaleString()}`,
           bv: `+${b.entry.toLocaleString()}`,
           na: a.entry,
@@ -133,7 +125,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.entry > a.entry,
         },
         {
-          label: 'ออกเขต/วัน',
+          label: 'ย้ายออก (Out)',
           av: `-${a.exit.toLocaleString()}`,
           bv: `-${b.exit.toLocaleString()}`,
           na: a.exit,
@@ -142,7 +134,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.exit > a.exit,
         },
         {
-          label: 'เข้า–ออกสุทธิ/วัน',
+          label: 'เข้า–ออกสุทธิ',
           av: `${a.netFlow >= 0 ? '+' : ''}${a.netFlow.toLocaleString()}`,
           bv: `${b.netFlow >= 0 ? '+' : ''}${b.netFlow.toLocaleString()}`,
           na: a.netFlow,
@@ -180,12 +172,12 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900">
-            เปรียบเทียบ 2 เขต / อำเภอ
+            เปรียบเทียบ 2 ตำบล
           </h2>
           <p className="text-xs text-zinc-500">
             {secondary
-              ? `${primary.amp_th} เทียบกับ ${secondary.amp_th}`
-              : 'คลิกเขตที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง'}
+              ? `ต.${primary.tam_th} เทียบกับ ต.${secondary.tam_th}`
+              : 'คลิกตำบลที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง'}
           </p>
         </div>
         <button
@@ -200,20 +192,20 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
 
       <div className="mt-3">
         <label className="mb-1 block text-xs font-medium text-zinc-600">
-          เลือกเขตที่ 2 เพื่อเปรียบเทียบกับ {primary.amp_th}
+          เลือกตำบลที่ 2 เพื่อเปรียบเทียบกับ ต.{primary.tam_th}
         </label>
         <select
-          value={secondary?.amp_code ?? ''}
+          value={secondary?.tam_code ?? ''}
           onChange={(e) => {
-            const found = options.find((d) => d.amp_code === e.target.value);
+            const found = options.find((d) => d.tam_code === e.target.value);
             if (found) onSelectSecondary(found);
           }}
           className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
         >
-          <option value="">-- คลิกบนแผนที่ หรือเลือกเขต/อำเภอ --</option>
+          <option value="">-- คลิกบนแผนที่ หรือเลือกตำบล --</option>
           {options.map((d) => (
-            <option key={d.amp_code} value={d.amp_code}>
-              {d.amp_th} ({d.pro_th})
+            <option key={d.tam_code} value={d.tam_code}>
+              ต.{d.tam_th} (อ.{d.amp_th} • {d.pro_th})
             </option>
           ))}
         </select>
@@ -225,11 +217,11 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
             <div>ตัวชี้วัด</div>
             <div className="flex items-center justify-end gap-1 text-amber-700">
               <span className="h-2 w-2 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
-              <span>{primary.amp_th}</span>
+              <span className="truncate">ต.{primary.tam_th}</span>
             </div>
             <div className="flex items-center justify-end gap-1 text-cyan-700">
               <span className="h-2 w-2 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
-              <span>{secondary.amp_th}</span>
+              <span className="truncate">ต.{secondary.tam_th}</span>
             </div>
           </div>
           <div className="divide-y divide-zinc-100 bg-white text-xs">
@@ -287,7 +279,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         </div>
       ) : (
         <div className="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
-          กำลังรอเลือกเขตที่ 2 — คลิกบนแผนที่ได้เลยครับ
+          กำลังรอเลือกตำบลที่ 2 — คลิกบนแผนที่ได้เลยครับ
         </div>
       )}
     </div>

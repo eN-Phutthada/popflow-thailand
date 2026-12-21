@@ -28,7 +28,7 @@ export default function DataDictionaryModal({
               แหล่งที่มาและคำอธิบายข้อมูล
             </h2>
             <p className="text-xs text-zinc-500">
-              PopFlow Thailand — Data Dictionary
+              PopFlow Thailand — เชียงใหม่, ลำพูน, ร้อยเอ็ด
             </p>
           </div>
           <button
@@ -44,12 +44,13 @@ export default function DataDictionaryModal({
         <div className="mt-3.5 space-y-3 text-xs leading-relaxed text-zinc-700">
           <div className="rounded-lg bg-zinc-50 p-3">
             <div className="font-semibold text-zinc-900">
-              1. ประชากรรายเขต / อำเภอ
+              1. จำนวนประชากรในพื้นที่รายตำบล
             </div>
             <p className="mt-0.5 text-zinc-600">
-              ข้อมูลจาก{' '}
-              <strong>HDX Thailand Subnational Population (ปี 2023)</strong>{' '}
-              จำแนกเพศและช่วงอายุ (0–14, 15–24, 25–59, 60+ ปี)
+              รวมกลุ่มคนที่อยู่ในพื้นที่จริง ณ เดือนที่เลือก (พ.ย. 67 – ต.ค. 68):{' '}
+              <strong>ไม่ย้ายถิ่น + ย้ายเข้า + ย้ายในเขต</strong> จำแนกเพศ, 6 ช่วงอายุ
+              (&lt;18, 18–25, 26–35, 36–45, 46–60, 60+ ปี) และ 4 ระดับกำลังซื้อ
+              (สูงมาก, สูง, ปานกลาง, ต่ำ) ครอบคลุมจังหวัดเชียงใหม่และร้อยเอ็ด
             </p>
           </div>
 
@@ -58,31 +59,29 @@ export default function DataDictionaryModal({
               2. ความหนาแน่นระดับพิกัด (วงกลม Lat/Lng)
             </div>
             <p className="mt-0.5 text-zinc-600">
-              ข้อมูลความหนาแน่นเชิงพื้นที่จาก{' '}
-              <strong>Meta / CIESIN HRSL (ปี 2020)</strong>{' '}
-              ปรับเทียบสัดส่วนให้สอดคล้องกับประชากรระดับอำเภอ/เขตปี 2023
+              ข้อมูลความหนาแน่นระดับพิกัดรายชั่วโมง (00:00–23:00 น.) ประจำเดือน ต.ค.
+              2568 สำหรับจังหวัดลำพูน แสดงจำนวนผู้ใช้งานในแต่ละจุดพิกัด
             </p>
           </div>
 
           <div className="rounded-lg bg-zinc-50 p-3">
             <div className="font-semibold text-zinc-900">
-              3. เส้นทางการเดินทางหลัก
+              3. เส้นทางการเดินทางต้นทาง–ปลายทาง
             </div>
             <p className="mt-0.5 text-zinc-600">
-              เส้นทางจำลองบนโครงข่ายถนนจริงด้วย{' '}
-              <strong>OSRM / OpenStreetMap</strong> แบ่งช่วงเวลาเร่งด่วน
-              (เช้า / กลางวัน / เย็น)
+              ข้อมูลปริมาณการเดินทางระหว่างคู่พื้นที่รายวัน (1–30 ก.ย. 2568) และรายชั่วโมง
+              พร้อมระยะทางและเวลาเฉลี่ย ครอบคลุมทั้งเชียงใหม่ ลำพูน และร้อยเอ็ด
             </p>
           </div>
 
-          <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
-            <div className="font-semibold text-amber-950">
-              4. ปริมาณเข้า–ออกเขต (ค่าประมาณการ)
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+            <div className="font-semibold text-emerald-950">
+              4. เข้า–ออกเขตและการย้ายถิ่นรายตำบล
             </div>
-            <p className="mt-0.5 text-amber-900/90">
-              คำนวณจากแบบจำลองโดยปรับเทียบกับประชากรจริงปี 2023, ความหนาแน่น
-              HRSL และปริมาณเส้นทางหลักที่เชื่อมต่อแต่ละเขต
-              (ใช้เพื่อการวิเคราะห์เปรียบเทียบ ไม่ใช่ตัวเลขตรวจนับจริงจากเซ็นเซอร์)
+            <p className="mt-0.5 text-emerald-900/90">
+              ค่าเริ่มต้นแสดงส่วนต่างระหว่างกลุ่มย้ายเข้ากับกลุ่มย้ายออก
+              ในเดือนที่เลือก และสามารถสลับดูแยกเฉพาะ{' '}
+              <strong>ย้ายเข้า, ย้ายในเขต, ย้ายออก, ไม่ย้ายถิ่น</strong> ได้ในเมนูนี้
             </p>
           </div>
         </div>

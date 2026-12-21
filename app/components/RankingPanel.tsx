@@ -4,10 +4,12 @@ import { memo, useMemo, useState } from 'react';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import type {
   DemographicFilter,
+  EntryExitViewMode,
   GeoServerDistrictProps,
   MenuTab,
   TravelRouteStats,
 } from '../types/geo';
+import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
@@ -15,6 +17,7 @@ import {
 
 interface RankingPanelProps {
   activeTab: MenuTab;
+  entryExitMode?: EntryExitViewMode;
   districts: GeoServerDistrictProps[];
   filter: DemographicFilter;
   travelRoutes: TravelRouteStats[];
@@ -26,6 +29,7 @@ interface RankingPanelProps {
 
 const RankingPanel = memo(function RankingPanel({
   activeTab,
+  entryExitMode = 'net',
   districts,
   filter,
   travelRoutes,
@@ -34,6 +38,7 @@ const RankingPanel = memo(function RankingPanel({
   onSelectRoute,
   onClose,
 }: RankingPanelProps) {
+  const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
   const [flowMode, setFlowMode] = useState<'inflow' | 'outflow'>('inflow');
   const {
     sheetRef,
@@ -47,17 +52,13 @@ const RankingPanel = memo(function RankingPanel({
   const topDistricts = useMemo(() => {
     if (activeTab === 'travel') return [];
     const metricFilter: DemographicFilter = {
+      ...filter,
       search: '',
-      male: filter.male,
-      female: filter.female,
-      age0To14: filter.age0To14,
-      age15To24: filter.age15To24,
-      age25To59: filter.age25To59,
-      age60Plus: filter.age60Plus,
     };
+    const active = districts.filter((d) => d.has_data);
 
-    if (activeTab === 'density') {
-      return districts
+    if (!isNetFlow) {
+      return active
         .map((d) => ({
           district: d,
           value: computeFilteredPopulation(d, metricFilter),
@@ -66,7 +67,7 @@ const RankingPanel = memo(function RankingPanel({
         .slice(0, 10);
     }
 
-    return districts
+    return active
       .map((d) => ({
         district: d,
         value: computeEntryExitByGender(d, metricFilter).netFlow,
@@ -78,7 +79,7 @@ const RankingPanel = memo(function RankingPanel({
         flowMode === 'inflow' ? b.value - a.value : a.value - b.value,
       )
       .slice(0, 10);
-  }, [activeTab, districts, filter, flowMode]);
+  }, [activeTab, isNetFlow, districts, filter, flowMode]);
 
   const topRoutes = useMemo(() => {
     if (activeTab !== 'travel') return [];
@@ -125,8 +126,10 @@ const RankingPanel = memo(function RankingPanel({
             {activeTab === 'travel'
               ? 'Top 10 เส้นทางหนาแน่นสุด'
               : activeTab === 'entry-exit'
-                ? 'Top 10 เข้า–ออกเขตสุทธิ'
-                : 'Top 10 ประชากรสูงสุด'}
+                ? isNetFlow
+                  ? 'Top 10 ย้ายเข้า–ออกสุทธิรายตำบล'
+                  : `Top 10 ${ENTRY_EXIT_MODE_LABELS[entryExitMode]}`
+                : 'Top 10 ตำบลยอดสูงสุด'}
           </h2>
           <p className="text-xs text-zinc-500">{selectedProvinceLabel}</p>
         </div>
@@ -140,7 +143,7 @@ const RankingPanel = memo(function RankingPanel({
         </button>
       </div>
 
-      {activeTab === 'entry-exit' && (
+      {isNetFlow && (
         <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 text-xs font-semibold">
           <button
             type="button"
@@ -209,14 +212,14 @@ const RankingPanel = memo(function RankingPanel({
         ) : topDistricts.length > 0 ? (
           topDistricts.map(({ district, value }, idx) => (
             <button
-              key={district.amp_code}
+              key={district.tam_code}
               type="button"
               onClick={() => onSelectDistrict(district)}
               className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
             >
               <div
                 className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-300 ${
-                  activeTab === 'entry-exit'
+                  isNetFlow
                     ? value >= 0
                       ? 'bg-emerald-500/12'
                       : 'bg-amber-500/12'
@@ -232,30 +235,30 @@ const RankingPanel = memo(function RankingPanel({
                 </span>
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-zinc-900">
-                    {district.amp_th}
+                    ต.{district.tam_th}
                   </div>
                   <div className="truncate text-[10px] text-zinc-500">
-                    {district.pro_th}
+                    อ.{district.amp_th} • {district.pro_th}
                   </div>
                 </div>
               </div>
               <span
                 className={`relative shrink-0 font-bold tabular-nums ${
-                  activeTab === 'entry-exit'
+                  isNetFlow
                     ? value >= 0
                       ? 'text-emerald-700'
                       : 'text-amber-700'
                     : 'text-blue-700'
                 }`}
               >
-                {activeTab === 'entry-exit' && value > 0 ? '+' : ''}
+                {isNetFlow && value > 0 ? '+' : ''}
                 {value.toLocaleString()}
               </span>
             </button>
           ))
         ) : (
           <p className="py-4 text-center text-xs text-zinc-500">
-            ไม่พบข้อมูลเขตในเงื่อนไขนี้
+            ยังไม่มีข้อมูลตำบลในเงื่อนไขนี้
           </p>
         )}
       </div>

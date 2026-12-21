@@ -75,7 +75,7 @@ export default function MapBanners({
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" />
           <span>
             {selectedProvinceCode === 'ALL'
-              ? 'กำลังโหลดข้อมูลทั่วประเทศ...'
+              ? 'กำลังโหลดข้อมูลทั้ง 3 จังหวัด...'
               : 'กำลังโหลดข้อมูลจังหวัด...'}
           </span>
         </div>

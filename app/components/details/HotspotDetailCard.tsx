@@ -2,8 +2,13 @@
 
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import type { GeoServerDistrictProps } from '../../types/geo';
+import {
+  formatMobilityMonthTh,
+  formatMobilityProvinceTh,
+} from '../../utils/dataSources';
 import type { HotspotProps } from '../../utils/geoserver';
 import CloseIcon from './CloseIcon';
+import DemographicBreakdownSection from './DemographicBreakdownSection';
 
 interface HotspotDetailCardProps {
   hotspot: HotspotProps;
@@ -28,6 +33,11 @@ export default function HotspotDetailCard({
     sheetTouchHandlers,
     handlePointerHandlers,
   } = useBottomSheetDrag({ onClose });
+
+  const title = hotspot.amp_th ?? `จุดพิกัด ${hotspot.hotspot_id ?? '-'}`;
+  const provinceText = formatMobilityProvinceTh(
+    hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN',
+  );
 
   return (
     <div
@@ -55,10 +65,10 @@ export default function HotspotDetailCard({
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900 md:text-lg">
-            {hotspot.amp_th}
+            {title}
           </h2>
           <p className="text-xs text-zinc-500">
-            {hotspot.pro_th} • จุดความหนาแน่นประชากร
+            {provinceText} • ความหนาแน่นระดับ Grid รายชั่วโมง
           </p>
         </div>
         <button
@@ -71,17 +81,17 @@ export default function HotspotDetailCard({
         </button>
       </div>
 
-      <div className="mt-3 space-y-2.5 text-sm">
-        <div className="rounded-lg bg-zinc-50 p-3">
-          <div className="text-xs text-zinc-500">
+      <div className="mt-2.5 space-y-2.5 text-xs">
+        <div className="rounded-lg bg-zinc-50 px-2.5 py-2">
+          <div className="text-[11px] text-zinc-500">
             {isDemographicFiltered
-              ? 'ความหนาแน่นระดับพิกัด (ตามตัวกรอง)'
-              : 'ความหนาแน่นระดับพิกัด'}
+              ? 'จำนวนผู้ใช้งานระดับพิกัด (ตามตัวกรอง)'
+              : 'จำนวนผู้ใช้งานระดับพิกัด'}
           </div>
-          <div className="text-xl font-bold text-zinc-900 tabular-nums">
-            {Number(hotspot.density).toLocaleString()} คน/จุด
+          <div className="text-lg font-bold text-zinc-900 tabular-nums">
+            {Number(hotspot.density).toLocaleString()} คน/ชั่วโมง
             {isDemographicFiltered && hotspot.raw_density !== undefined && (
-              <span className="ml-1.5 text-xs font-normal text-zinc-500">
+              <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
                 (ยอดเต็ม {Number(hotspot.raw_density).toLocaleString()})
               </span>
             )}
@@ -95,17 +105,21 @@ export default function HotspotDetailCard({
           </span>
         </div>
 
+        <DemographicBreakdownSection data={hotspot} />
+
         {matchedDistrict && (
           <button
             type="button"
             onClick={() => onSelectDistrict(matchedDistrict)}
-            className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
+            className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
           >
-            ดูข้อมูลประชากรทั้งเขต {hotspot.amp_th} →
+            ดูข้อมูลตำบล {matchedDistrict.tam_th}
           </button>
         )}
+
         <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-400">
-          ที่มา: Meta / CIESIN HRSL 2020 ปรับเทียบประชากรปี 2023
+          ที่มา: ข้อมูลความหนาแน่นระดับพิกัด •{' '}
+          {formatMobilityMonthTh(hotspot.month ?? '202510')}
         </p>
       </div>
     </div>

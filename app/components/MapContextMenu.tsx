@@ -78,7 +78,7 @@ export default function MapContextMenu({
       <div className="border-b border-zinc-100 px-3 py-1.5">
         {menu.district && (
           <div className="truncate font-semibold text-zinc-900">
-            {menu.district.amp_th} ({menu.district.pro_th})
+            ต.{menu.district.tam_th} ({menu.district.pro_th})
           </div>
         )}
         <div className="font-mono text-[10px] text-zinc-500">{coordsText}</div>
@@ -86,7 +86,7 @@ export default function MapContextMenu({
 
       {menu.district &&
         (!isComparing ||
-          activeCompareDistrict?.amp_code !== menu.district.amp_code) && (
+          activeCompareDistrict?.tam_code !== menu.district.tam_code) && (
           <button
             type="button"
             role="menuitem"
@@ -98,9 +98,9 @@ export default function MapContextMenu({
           >
             <span>
               {activeCompareDistrict &&
-              activeCompareDistrict.amp_code !== menu.district.amp_code
-                ? `เทียบกับ ${activeCompareDistrict.amp_th}`
-                : 'เปรียบเทียบเขตนี้'}
+              activeCompareDistrict.tam_code !== menu.district.tam_code
+                ? `เทียบกับ ต.${activeCompareDistrict.tam_th}`
+                : 'เปรียบเทียบตำบลนี้'}
             </span>
           </button>
         )}

@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import type {
+  EntryExitViewMode,
   GeoServerDistrictProps,
   MenuTab,
   TravelRouteStats,
@@ -15,6 +16,7 @@ import RouteDetailCard from './details/RouteDetailCard';
 interface DetailCardsProps {
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
+  entryExitMode?: EntryExitViewMode;
   selectedDistrict: GeoServerDistrictProps | null;
   selectedRoute: (TravelRouteStats & { filteredCommuters: number }) | null;
   activeSelectedHotspot: HotspotProps | null;
@@ -32,6 +34,7 @@ interface DetailCardsProps {
 const DetailCards = memo(function DetailCards({
   activeTab,
   densityViewMode,
+  entryExitMode = 'net',
   selectedDistrict,
   selectedRoute,
   activeSelectedHotspot,
@@ -47,11 +50,19 @@ const DetailCards = memo(function DetailCards({
 }: DetailCardsProps) {
   const matchedHotspotDistrict = useMemo(
     () =>
-      activeSelectedHotspot
+      activeSelectedHotspot &&
+      (activeSelectedHotspot.tam_code ||
+        activeSelectedHotspot.amp_code ||
+        activeSelectedHotspot.amp_th)
         ? (districts.find(
             (d) =>
-              d.amp_code === activeSelectedHotspot.amp_code ||
-              d.amp_th === activeSelectedHotspot.amp_th,
+              d.has_data &&
+              ((activeSelectedHotspot.tam_code &&
+                d.tam_code === activeSelectedHotspot.tam_code) ||
+                (activeSelectedHotspot.amp_code &&
+                  d.amp_code === activeSelectedHotspot.amp_code) ||
+                (activeSelectedHotspot.amp_th &&
+                  d.amp_th === activeSelectedHotspot.amp_th)),
           ) ?? null)
         : null,
     [districts, activeSelectedHotspot],
@@ -62,6 +73,7 @@ const DetailCards = memo(function DetailCards({
       {activeTab !== 'travel' && selectedDistrict && selectedEntryExit && (
         <DistrictDetailCard
           activeTab={activeTab}
+          entryExitMode={entryExitMode}
           district={selectedDistrict}
           districts={districts}
           isDemographicFiltered={isDemographicFiltered}
