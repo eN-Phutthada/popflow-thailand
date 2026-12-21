@@ -61,7 +61,7 @@ const POP_COLORS = [
 const POP_OPACITIES = [0.24, 0.34, 0.42, 0.48, 0.54, 0.60, 0.65, 0.72];
 
 const HOTSPOT_COLORS = [
-  '#e0f2fe',
+  '#bae6fd',
   '#93c5fd',
   '#60a5fa',
   '#3b82f6',
@@ -69,9 +69,8 @@ const HOTSPOT_COLORS = [
   '#6d28d9',
   '#4c1d95',
 ];
-const HOTSPOT_OPACITIES = [0.18, 0.35, 0.55, 0.72, 0.84, 0.90, 0.95];
-const HOTSPOT_STROKE_OPACITIES = [0, 0, 0.35, 0.65, 0.80, 0.88, 0.92];
-const HOTSPOT_SIZES = [6, 10, 17, 29, 54, 104, 160];
+const HOTSPOT_OPACITIES = [0.65, 0.72, 0.78, 0.84, 0.88, 0.92, 0.96];
+const HOTSPOT_STROKE_OPACITIES = [0.60, 0.68, 0.75, 0.82, 0.88, 0.92, 0.95];
 
 const ENTRY_EXIT_COLORS = [
   '#c2410c',
@@ -193,10 +192,17 @@ ${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_STROKE_OPACITIES)}
                 </sld:Stroke>
               </sld:Mark>
               <sld:Size>
-                <ogc:Function name="Interpolate">
-                  ${SCALED_DENSITY_EXPR}
-${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_SIZES)}
-                  <ogc:Literal>numeric</ogc:Literal>
+                <ogc:Function name="max">
+                  <ogc:Literal>12</ogc:Literal>
+                  <ogc:Mul>
+                    <ogc:Literal>6</ogc:Literal>
+                    <ogc:Function name="sqrt">
+                      <ogc:Div>
+                        ${SCALED_DENSITY_EXPR}
+                        <ogc:Literal>50</ogc:Literal>
+                      </ogc:Div>
+                    </ogc:Function>
+                  </ogc:Mul>
                 </ogc:Function>
               </sld:Size>
             </sld:Graphic>
@@ -308,13 +314,46 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
       <sld:Title>Mobility Density Grid Circles (Synced)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Rule>
+          <sld:Name>suppressed_under_30</sld:Name>
+          <sld:MaxScaleDenominator>25000</sld:MaxScaleDenominator>
+          <ogc:Filter>
+            <ogc:PropertyIsEqualTo>
+              <ogc:PropertyName>density</ogc:PropertyName>
+              <ogc:Literal>0</ogc:Literal>
+            </ogc:PropertyIsEqualTo>
+          </ogc:Filter>
+          <sld:PointSymbolizer uom="http://www.opengeospatial.org/se/units/metre">
+            <sld:Graphic>
+              <sld:Mark>
+                <sld:WellKnownName>circle</sld:WellKnownName>
+                <sld:Fill>
+                  <sld:CssParameter name="fill">#cbd5e1</sld:CssParameter>
+                  <sld:CssParameter name="fill-opacity">0.48</sld:CssParameter>
+                </sld:Fill>
+                <sld:Stroke>
+                  <sld:CssParameter name="stroke">#ffffff</sld:CssParameter>
+                  <sld:CssParameter name="stroke-opacity">0.55</sld:CssParameter>
+                  <sld:CssParameter name="stroke-width">1.0</sld:CssParameter>
+                </sld:Stroke>
+              </sld:Mark>
+              <sld:Size>8</sld:Size>
+            </sld:Graphic>
+          </sld:PointSymbolizer>
+        </sld:Rule>
+        <sld:Rule>
           <sld:Name>low_mid_density_zoomed_in</sld:Name>
           <sld:MaxScaleDenominator>150000</sld:MaxScaleDenominator>
           <ogc:Filter>
-            <ogc:PropertyIsLessThan>
-              <ogc:PropertyName>density</ogc:PropertyName>
-              <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
-            </ogc:PropertyIsLessThan>
+            <ogc:And>
+              <ogc:PropertyIsGreaterThan>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>0</ogc:Literal>
+              </ogc:PropertyIsGreaterThan>
+              <ogc:PropertyIsLessThan>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+              </ogc:PropertyIsLessThan>
+            </ogc:And>
           </ogc:Filter>
 ${buildHotspotSymbolizer()}
         </sld:Rule>
@@ -335,6 +374,7 @@ ${buildHotspotSymbolizer()}
           </ogc:Filter>
 ${buildHotspotSymbolizer()}
         </sld:Rule>
+        <sld:VendorOption name="sortBy">density A</sld:VendorOption>
       </sld:FeatureTypeStyle>
       <sld:FeatureTypeStyle>
         <sld:Rule>
@@ -347,6 +387,7 @@ ${buildHotspotSymbolizer()}
           </ogc:Filter>
 ${buildHotspotSymbolizer()}
         </sld:Rule>
+        <sld:VendorOption name="sortBy">density A</sld:VendorOption>
       </sld:FeatureTypeStyle>
       <sld:FeatureTypeStyle>
         <sld:Rule>
@@ -354,7 +395,7 @@ ${buildHotspotSymbolizer()}
           <sld:MaxScaleDenominator>25000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThanOrEqualTo>
-              <ogc:PropertyName>density</ogc:PropertyName>
+              ${SCALED_DENSITY_EXPR}
               <ogc:Literal>${HOTSPOT_STOPS[4]}</ogc:Literal>
             </ogc:PropertyIsGreaterThanOrEqualTo>
           </ogc:Filter>
@@ -362,7 +403,7 @@ ${buildHotspotSymbolizer()}
             <sld:Label>
               <ogc:Function name="numberFormat">
                 <ogc:Literal>#,###</ogc:Literal>
-                <ogc:PropertyName>density</ogc:PropertyName>
+                ${SCALED_DENSITY_EXPR}
               </ogc:Function>
             </sld:Label>
             <sld:Font>
@@ -392,6 +433,7 @@ ${buildHotspotSymbolizer()}
               <ogc:PropertyName>density</ogc:PropertyName>
             </sld:Priority>
             <sld:VendorOption name="spaceAround">12</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
           </sld:TextSymbolizer>
         </sld:Rule>
       </sld:FeatureTypeStyle>

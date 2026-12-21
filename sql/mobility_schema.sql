@@ -106,6 +106,38 @@ CREATE INDEX IF NOT EXISTS idx_population_density_grid_slice
 CREATE INDEX IF NOT EXISTS idx_population_density_grid_slice_density
   ON public.population_density_grid (province, month, hour, unique_visitor);
 
+CREATE TABLE IF NOT EXISTS public.population_density_grid_merged (
+  province               TEXT NOT NULL,
+  month                  VARCHAR(6) NOT NULL,
+  hour                   SMALLINT NOT NULL,
+  grid_id                VARCHAR(32) NOT NULL,
+  lat                    DOUBLE PRECISION NOT NULL,
+  lng                    DOUBLE PRECISION NOT NULL,
+  unique_visitor         INTEGER NOT NULL DEFAULT 0,
+  gender_male            INTEGER NOT NULL DEFAULT 0,
+  gender_female          INTEGER NOT NULL DEFAULT 0,
+  affordability_veryhigh INTEGER NOT NULL DEFAULT 0,
+  affordability_high     INTEGER NOT NULL DEFAULT 0,
+  affordability_medium   INTEGER NOT NULL DEFAULT 0,
+  affordability_low      INTEGER NOT NULL DEFAULT 0,
+  age_lessthan_18        INTEGER NOT NULL DEFAULT 0,
+  age_18to25             INTEGER NOT NULL DEFAULT 0,
+  age_26to35             INTEGER NOT NULL DEFAULT 0,
+  age_36to45             INTEGER NOT NULL DEFAULT 0,
+  age_46to60             INTEGER NOT NULL DEFAULT 0,
+  age_morethan_60        INTEGER NOT NULL DEFAULT 0,
+  merged_count           INTEGER NOT NULL DEFAULT 1,
+  geom                   geometry(Point, 4326) NOT NULL,
+  PRIMARY KEY (province, month, hour, grid_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_grid_merged_slice
+  ON public.population_density_grid_merged (province, month, hour);
+CREATE INDEX IF NOT EXISTS idx_grid_merged_slice_density
+  ON public.population_density_grid_merged (province, month, hour, unique_visitor);
+CREATE INDEX IF NOT EXISTS idx_grid_merged_geom
+  ON public.population_density_grid_merged USING GIST (geom);
+
 -- 2. Sub-district Migration (population_migration_report_*_int.csv)
 CREATE TABLE IF NOT EXISTS public.population_migration (
   province               TEXT NOT NULL,
