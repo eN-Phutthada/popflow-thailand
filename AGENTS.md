@@ -36,3 +36,9 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## Data Governance & Privacy Rules
+
+- **NEVER** read, list contents of, sample, or transmit raw data files under `data/` or any `*.csv` / `*.tsv` / `*.parquet` files or `.env*` secrets.
+- **NEVER** query or print actual data rows or values from `mobility_db` tables (`population_migration`, `population_density_grid`, `population_density_grid_merged`, `od_trips`, etc.) into chat or logs. Only inspect schema definitions (`\d`) or aggregate `COUNT(*)` / `EXPLAIN` plans when strictly necessary.
+- Use synthetic/mock data for tests and examples.

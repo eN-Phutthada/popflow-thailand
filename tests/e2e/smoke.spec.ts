@@ -46,11 +46,16 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     ).toBeVisible();
     await expect(page.getByText('ปริมาณเดินทางขั้นต่ำ')).toBeVisible();
 
-    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+    const lamphunBtn = page.getByRole('button', { name: 'ลำพูน', exact: true });
+    await lamphunBtn.click();
+    const searchInput = page.getByPlaceholder(/ค้นหา/);
+    await searchInput.fill('เมือง');
     const resetBtn = page.getByRole('button', { name: 'รีเซ็ต' });
     await expect(resetBtn).toBeEnabled();
     await resetBtn.click();
     await expect(resetBtn).toBeDisabled();
+    await expect(searchInput).toHaveValue('');
+    await expect(lamphunBtn).toHaveClass(/bg-zinc-900/);
   });
 
   test('avoids FilterPanel & MapLegend overlap on Fold Landscape (860x744)', async ({
@@ -173,5 +178,40 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(rankingBox.x + 1);
       expect(rankingBox.x + rankingBox.width).toBeLessThanOrEqual(1024);
     }
+  });
+
+  test('updates DistrictDetailCard demographics and month when filters change', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    const searchInput = page.getByPlaceholder(/ค้นหา/);
+    await searchInput.click();
+    await searchInput.fill('สุเทพ');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+
+    const detailCard = page
+      .getByRole('heading', { name: 'ต.สุเทพ' })
+      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]');
+    await expect(detailCard).toBeVisible();
+    await expect(detailCard.getByText(/ต\.ค\. 68/)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: 'ตัวกรองเพิ่มเติม', exact: true })
+      .click();
+    await page.locator('label', { hasText: 'หญิง' }).click();
+
+    await expect(detailCard.getByText('จำนวนตามตัวกรอง')).toBeVisible();
+    await expect(detailCard.getByText('100.00%', { exact: true })).toBeVisible();
+    await expect(detailCard.getByText('0.00%', { exact: true })).toBeVisible();
+    await expect(detailCard.getByText('0 คน').first()).toBeVisible();
+
+    const monthSelect = page
+      .locator('label:has-text("เดือนข้อมูล")')
+      .locator('..')
+      .locator('select');
+    await monthSelect.selectOption('Sep-25');
+    await expect(detailCard.getByText(/ก\.ย\. 68/)).toBeVisible();
   });
 });
