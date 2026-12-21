@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.mobility_subdistricts (
   area_sqkm   DOUBLE PRECISION NOT NULL DEFAULT 0,
   center_lng  DOUBLE PRECISION NOT NULL DEFAULT 0,
   center_lat  DOUBLE PRECISION NOT NULL DEFAULT 0,
+  has_grid_data BOOLEAN NOT NULL DEFAULT FALSE,
   geom        geometry(MultiPolygon, 4326) NOT NULL
 );
 
@@ -58,8 +59,52 @@ CREATE TABLE IF NOT EXISTS public.population_density_grid (
 
 CREATE INDEX IF NOT EXISTS idx_population_density_grid_geom
   ON public.population_density_grid USING GIST (geom);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS public.population_density_grid_cluster AS
+SELECT
+  province,
+  month,
+  hour,
+  (province || '_' || month || '_' || hour || '_' || gy::text || '_' || gx::text) AS cluster_id,
+  ROUND((gy * 0.005)::numeric, 4)::double precision AS lat,
+  ROUND((gx * 0.005)::numeric, 4)::double precision AS lng,
+  SUM(unique_visitor)::integer AS unique_visitor,
+  SUM(gender_male)::integer AS gender_male,
+  SUM(gender_female)::integer AS gender_female,
+  SUM(affordability_veryhigh)::integer AS affordability_veryhigh,
+  SUM(affordability_high)::integer AS affordability_high,
+  SUM(affordability_medium)::integer AS affordability_medium,
+  SUM(affordability_low)::integer AS affordability_low,
+  SUM(age_lessthan_18)::integer AS age_lessthan_18,
+  SUM(age_18to25)::integer AS age_18to25,
+  SUM(age_26to35)::integer AS age_26to35,
+  SUM(age_36to45)::integer AS age_36to45,
+  SUM(age_46to60)::integer AS age_46to60,
+  SUM(age_morethan_60)::integer AS age_morethan_60,
+  ST_SetSRID(ST_MakePoint((gx * 0.005)::double precision, (gy * 0.005)::double precision), 4326) AS geom
+FROM (
+  SELECT
+    province, month, hour,
+    ROUND((lat / 0.005)::numeric) AS gy,
+    ROUND((lng / 0.005)::numeric) AS gx,
+    unique_visitor, gender_male, gender_female,
+    affordability_veryhigh, affordability_high, affordability_medium, affordability_low,
+    age_lessthan_18, age_18to25, age_26to35, age_36to45, age_46to60, age_morethan_60
+  FROM public.population_density_grid
+  WHERE unique_visitor > 0
+) sub
+GROUP BY province, month, hour, gy, gx;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_grid_cluster_pk
+  ON public.population_density_grid_cluster (province, month, hour, cluster_id);
+CREATE INDEX IF NOT EXISTS idx_grid_cluster_slice
+  ON public.population_density_grid_cluster (province, month, hour);
+CREATE INDEX IF NOT EXISTS idx_grid_cluster_geom
+  ON public.population_density_grid_cluster USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_population_density_grid_slice
   ON public.population_density_grid (province, month, hour);
+CREATE INDEX IF NOT EXISTS idx_population_density_grid_slice_density
+  ON public.population_density_grid (province, month, hour, unique_visitor);
 
 -- 2. Sub-district Migration (population_migration_report_*_int.csv)
 CREATE TABLE IF NOT EXISTS public.population_migration (

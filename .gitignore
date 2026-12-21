@@ -45,3 +45,6 @@ next-env.d.ts
 /osrm-data/
 
 data
+.chromatic
+/.agent
+boundaries
