@@ -1,36 +1,22 @@
 # PopFlow Thailand
 
-ระบบแผนที่วิเคราะห์ความหนาแน่นประชากร เส้นทางการเดินทาง และสถิติเข้า–ออกรายเขต/อำเภอของประเทศไทย แบบอินเทอร์แอคทีฟ พัฒนาด้วย **Next.js**, **MapLibre GL JS**, **GeoServer** และ **PostGIS**
+ระบบแผนที่วิเคราะห์ความหนาแน่นประชากร การย้ายถิ่น เส้นทางการเดินทาง และสถิติเข้า–ออกรายตำบลสำหรับ 3 จังหวัดเป้าหมาย (**เชียงใหม่ `50`, ลำพูน `51`, ร้อยเอ็ด `45`**) ขับเคลื่อนด้วย **`mobility_db`** เพียงแหล่งเดียวบน **Next.js**, **MapLibre GL JS**, **GeoServer** และ **PostGIS**
 
 ---
 
 ## ฟีเจอร์หลัก
 
-1. **จำนวนประชากร (Population Density)**
-   - **โหมดรายเขต (Choropleth WMS):** แสดงความหนาแน่นประชากรรายเขต/อำเภอ ครอบคลุม 77 จังหวัด (ข้อมูล HDX Thailand 2023)
-   - **โหมดวงกลม Lat/Lng (Hotspots WMS):** แสดงจุดความหนาแน่นระดับพิกัด (Meta / CIESIN HRSL 2020 ปรับเทียบประชากรปี 2023) พร้อมรายละเอียดรายจุด
-2. **การเดินทาง (Travel Corridors)**
-   - แสดงเส้นทางสัญจรหลักระหว่างอำเภอ/เขตแบบ Vector GeoJSON (OSRM / OSM) พร้อมกรองตามช่วงเวลาเร่งด่วน (`เช้า`, `กลางวัน/เที่ยว`, `เย็น/ค่ำ`) และจำนวนผู้เดินทางขั้นต่ำ
-3. **เข้า–ออกเขต (Daily Entry–Exit Flow)**
-   - วิเคราะห์ปริมาณเข้าเขต ออกเขต และยอดสุทธิ (Net Flow) รายวัน แยกตามเพศและช่วงอายุ พร้อมแถบสัดส่วนเข้า–ออก
-4. **เครื่องมือวิเคราะห์และเปรียบเทียบ**
-   - **Top 10 Ranking:** จัดอันดับเขตประชากรสูงสุด, เข้า–ออกสุทธิสูงสุด และเส้นทางหนาแน่นสุด พร้อมคลิกบินกล้องไปที่เป้าหมาย
-   - **Compare 2 Districts:** เปรียบเทียบ 2 เขต/อำเภอแบบ Side-by-side พร้อมแถบเปรียบเทียบสัดส่วนและเส้น Highlight คู่บนแผนที่
-   - **Context Menu (คลิกขวา):** เปรียบเทียบเขตด่วน, ซูมเข้าจุดที่คลิก, คัดลอกพิกัด, เปิดใน Google Maps และล้างการเลือก
-   - **Export CSV / PNG & Data Dictionary:** ส่งออกข้อมูลหรือภาพแผนที่ และดูคำอธิบายแหล่งที่มาของข้อมูล
-5. **ตัวกรองแบบเรียลไทม์ & เสถียรภาพ**
-   - กรองตามจังหวัด (หรือทุกจังหวัด `ALL` ผ่าน WFS CSV), เพศ และ 4 ช่วงอายุ
-   - มี Error Banner + Auto-Retry เมื่อ GeoServer ขัดข้อง, การแจ้งเตือน Software WebGL, และซิงก์ SLD Style จาก Single Source
-
----
-
-## เทคโนโลยีที่ใช้
-
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
-- **Mapping Engine:** MapLibre GL JS (Web Worker + GeoServer WMS/WFS)
-- **GIS & Spatial Database:** GeoServer (WMS / WFS / SLD), PostgreSQL / PostGIS
-- **Testing:** Vitest (Unit Tests), Playwright (E2E Smoke & Responsive Layout Tests)
-- **Fonts:** Plus Jakarta Sans, IBM Plex Sans Thai, JetBrains Mono
+1. **จำนวนประชากรและการย้ายถิ่น (Population & Migration)**
+   - **โหมดรายตำบล (Choropleth WMS):** แสดงจำนวนผู้พำนักและการย้ายถิ่นรายเดือน (`Nov-24` – `Oct-25`) 4 สถานะ (`migrate-in`, `migrate-inzone`, `migrate-out`, `notmigrate`) ในเชียงใหม่และร้อยเอ็ด
+   - **โหมดวงกลม Lat/Lng (Grid Density WMS):** แสดงจุดความหนาแน่นระดับพิกัดรายชั่วโมง (`00:00` – `23:00 น.`) สำหรับจังหวัดลำพูน พร้อมรายละเอียดรายจุด
+2. **การเดินทาง (Origin–Destination Trips)**
+   - แสดงเส้นทางสัญจร OD รายวัน (`2025-09-01` – `2025-09-30`) และรายชั่วโมง (`00:00` – `23:00 น.`) ในเชียงใหม่ ลำพูน และร้อยเอ็ด พร้อมกรองปริมาณเดินทางขั้นต่ำและตัวกรองประชากร
+3. **เข้า–ออกพื้นที่ (Migration Net Flow)**
+   - วิเคราะห์ยอดย้ายเข้า (`migrate-in`), ย้ายออก (`migrate-out`) และยอดสุทธิรายตำบล แยกตามเพศ 6 ช่วงอายุ และ 4 ระดับกำลังซื้อ
+4. **ตัวกรอง 6 ช่วงอายุ & 4 ระดับกำลังซื้อ**
+   - กรองตามเพศ (`ชาย`, `หญิง`), 6 ช่วงอายุ (`<18`, `18–25`, `26–35`, `36–45`, `46–60`, `60+`), และ 4 ระดับกำลังซื้อ (`สูงมาก`, `สูง`, `ปานกลาง`, `ต่ำ`) แบบเรียลไทม์ทั้ง SLD ฝั่ง GeoServer และ UI
+5. **เครื่องมือวิเคราะห์และเสถียรภาพ**
+   - **Top 10 Ranking**, **Compare 2 Subdistricts**, **Context Menu (คลิกขวา)**, **Export CSV / PNG**, **Data Dictionary** และ Error Banner + Auto-Retry เมื่อ GeoServer ขัดข้อง
 
 ---
 
@@ -40,7 +26,7 @@
 app/
 ├── components/
 │   ├── details/               # DistrictDetailCard, RouteDetailCard, HotspotDetailCard, CloseIcon
-│   ├── filters/               # ProvinceSelector, LocationSearchInput
+│   ├── filters/               # ProvinceSelector, LocationSearchInput, MobilityControls
 │   ├── CompareDistrictsCard.tsx
 │   ├── DataDictionaryModal.tsx
 │   ├── DetailCards.tsx
@@ -56,20 +42,17 @@ app/
 ├── types/
 │   └── geo.ts
 └── utils/
-    ├── dataSources.ts         # Metadata แหล่งข้อมูล & GeoServer viewparams (รองรับ AIS)
-    ├── exportData.ts          # ตัวช่วยส่งออก CSV / PNG
-    ├── geoserver.ts           # ตัวสร้าง URL WMS/WFS, CSV parser และ BBox helpers
+    ├── dataSources.ts         # Metadata, จังหวัดเป้าหมาย, และชนิด Mobility slice
+    ├── exportData.ts          # ตัวช่วยส่งออก CSV (UTF-8 BOM) / PNG
+    ├── geoserver.ts           # ตัวสร้าง URL WMS/WFS/SLD stops, CSV parser และ BBox helpers
     ├── mapLayers.ts           # MapLibre expressions และตัวตรวจ Software WebGL
-    └── population.ts          # คำนวณสัดส่วนประชากรและสถิติเข้า–ออก
+    └── population.ts          # คำนวณสัดส่วนเพศ, 6 ช่วงอายุ, 4 กำลังซื้อ และสถิติเข้า–ออก
 
 scripts/
-├── sync-sld-styles.mjs        # ซิงก์ Style SLD ขึ้น GeoServer จาก FIXED_*_STOPS
-├── import-dopa.mjs
-├── import-worldpop.mjs
-└── calibrate-entry-exit.mjs
+└── sync-sld-styles.mjs        # ซิงก์ Style SLD ขึ้น GeoServer จาก FIXED_*_STOPS
 
 sql/
-└── mobility_schema.sql        # โครงสร้าง PostGIS & viewparams สำหรับข้อมูล Mobility/OD ในอนาคต
+└── mobility_schema.sql        # โครงสร้าง PostGIS สำหรับ mobility_db
 
 tests/
 ├── unit/                      # Vitest unit tests
@@ -96,13 +79,13 @@ NEXT_PUBLIC_SATELLITE_TILE_URL=https://server.arcgisonline.com/ArcGIS/rest/servi
 NEXT_PUBLIC_LABELS_TILE_URL=
 ```
 
-### 3. เลเยอร์ใน GeoServer (Workspace: `geonext`)
+### 3. เลเยอร์ใน GeoServer (`workspace: geonext`, `store: mobility_postgis`)
 
-- `geonext:thailand_provinces` (WFS) — รายชื่อและรหัสจังหวัดทั้ง 77 จังหวัด
-- `geonext:districts_population_web` (WMS / WFS JSON & CSV) — ขอบเขตและสถิติประชากรรายเขต/อำเภอ
-- `geonext:population_hotspots` (WMS) — จุดพิกัดความหนาแน่นประชากร (`lat`, `lng`, `density`)
-- `geonext:travel_corridors` (WFS GeoJSON) — เส้นทางสัญจรหลักระหว่างเขต/อำเภอ
-- `geonext:labels` (LayerGroup WMS) — ป้ายชื่อและเส้นขอบเขต/จังหวัด/ประเทศ
+- `geonext:thailand_provinces` (WFS) — รายชื่อและรหัสจังหวัดเป้าหมาย
+- `geonext:mobility_migration` (WMS / WFS JSON & CSV) — ขอบเขตและข้อมูลประชากร/ย้ายถิ่นรายตำบล
+- `geonext:mobility_density_grid` (WMS) — จุดพิกัดความหนาแน่นรายชั่วโมง (`lat`, `lng`, `density`)
+- `geonext:mobility_od_trips` (WFS GeoJSON) — เส้นทาง OD รายชั่วโมง
+- `geonext:labels` (LayerGroup WMS) — ป้ายชื่อและเส้นขอบเขตตำบล/อำเภอ/จังหวัด/ประเทศ
 
 ซิงก์ SLD Style จากโค้ดขึ้น GeoServer:
 

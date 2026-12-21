@@ -25,15 +25,28 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('switches tabs and resets travel filters', async ({ page }) => {
+  test('switches tabs, switches scoped province, and resets filters', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
 
-    await page.getByRole('button', { name: /2\. การเดินทาง/ }).click();
-    await expect(page.getByText('ความหนาแน่นการเดินทาง (คน/วัน)')).toBeVisible();
-    await expect(page.getByText('ช่วงเวลาเร่งด่วน')).toBeVisible();
+    await expect(page.getByText('ประชากรในพื้นที่ (คน)')).toBeVisible();
+    await expect(page.getByText('ประเภทการย้ายถิ่น')).toBeHidden();
 
-    await page.getByRole('button', { name: 'เช้า', exact: true }).click();
+    await page.getByRole('button', { name: /3\. เข้า-ออกเขต/ }).click();
+    await expect(
+      page.getByText('สุทธิย้ายเข้า (+) / ย้ายออก (–) (คน)'),
+    ).toBeVisible();
+    await expect(page.getByText('ประเภทการย้ายถิ่น')).toBeVisible();
+
+    await page.getByRole('button', { name: /2\. การเดินทาง/ }).click();
+    await expect(
+      page.getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)'),
+    ).toBeVisible();
+    await expect(page.getByText('ปริมาณเดินทางขั้นต่ำ')).toBeVisible();
+
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
     const resetBtn = page.getByRole('button', { name: 'รีเซ็ต' });
     await expect(resetBtn).toBeEnabled();
     await resetBtn.click();
@@ -52,7 +65,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const legendBox = await page
-      .getByText('ความหนาแน่นการเดินทาง (คน/วัน)')
+      .getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)')
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
 
@@ -78,7 +91,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     expect(filterBox).not.toBeNull();
     if (filterBox) {
       expect(filterBox.width).toBeLessThanOrEqual(400);
-      expect(filterBox.height).toBeLessThanOrEqual(460);
+      expect(filterBox.height).toBeLessThanOrEqual(480);
     }
   });
 
@@ -89,7 +102,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.goto('/');
 
     const legendBox = await page
-      .getByText('จำนวนประชากร (คน)')
+      .getByText('ประชากรในพื้นที่ (คน)')
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
@@ -108,13 +121,13 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     expect(filterBox).not.toBeNull();
     if (filterBox) {
       expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(390);
-      expect(filterBox.height).toBeLessThanOrEqual(465);
+      expect(filterBox.height).toBeLessThanOrEqual(480);
     }
 
     await page.getByRole('button', { name: 'ปิดตัวกรอง' }).click();
     await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
     const rankingBox = await page
-      .getByText('Top 10 ประชากรสูงสุด')
+      .getByText('Top 10 ตำบลยอดสูงสุด')
       .locator('xpath=ancestor::div[contains(@class,"rounded-t-2xl")][1]')
       .boundingBox();
     expect(rankingBox).not.toBeNull();
@@ -137,7 +150,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const legendBox = await page
-      .getByText('ความหนาแน่นการเดินทาง (คน/วัน)')
+      .getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)')
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
