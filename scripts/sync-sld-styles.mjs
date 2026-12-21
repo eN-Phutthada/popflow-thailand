@@ -69,8 +69,9 @@ const HOTSPOT_COLORS = [
   '#6d28d9',
   '#4c1d95',
 ];
-const HOTSPOT_OPACITIES = [0.42, 0.49, 0.58, 0.67, 0.76, 0.85, 0.90];
-const HOTSPOT_SIZES = [320, 560, 900, 1300, 1800, 2450, 2700];
+const HOTSPOT_OPACITIES = [0.18, 0.35, 0.55, 0.72, 0.84, 0.90, 0.95];
+const HOTSPOT_STROKE_OPACITIES = [0, 0, 0.35, 0.65, 0.80, 0.88, 0.92];
+const HOTSPOT_SIZES = [6, 10, 17, 29, 54, 104, 160];
 
 const ENTRY_EXIT_COLORS = [
   '#c2410c',
@@ -84,94 +85,46 @@ const ENTRY_EXIT_COLORS = [
 
 const TRAVEL_COLORS = ['#38bdf8', '#3b82f6', '#a855f7', '#f43f5e', '#e11d48'];
 
-const FILTERED_POP_EXPR = `
-  <ogc:Mul>
-    <ogc:Add>
-      <ogc:Mul>
-        <ogc:Function name="env"><ogc:Literal>m</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-        <ogc:PropertyName>male_count</ogc:PropertyName>
-      </ogc:Mul>
-      <ogc:Mul>
-        <ogc:Function name="env"><ogc:Literal>f</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-        <ogc:PropertyName>female_count</ogc:PropertyName>
-      </ogc:Mul>
-    </ogc:Add>
-    <ogc:Div>
-      <ogc:Add>
-        <ogc:Mul>
-          <ogc:Function name="env"><ogc:Literal>a0</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-          <ogc:PropertyName>age_0_14_count</ogc:PropertyName>
-        </ogc:Mul>
-        <ogc:Add>
-          <ogc:Mul>
-            <ogc:Function name="env"><ogc:Literal>a15</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-            <ogc:PropertyName>age_15_24_count</ogc:PropertyName>
-          </ogc:Mul>
-          <ogc:Add>
-            <ogc:Mul>
-              <ogc:Function name="env"><ogc:Literal>a25</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-              <ogc:PropertyName>age_25_59_count</ogc:PropertyName>
-            </ogc:Mul>
-            <ogc:Mul>
-              <ogc:Function name="env"><ogc:Literal>a60</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-              <ogc:PropertyName>age_60_plus_count</ogc:PropertyName>
-            </ogc:Mul>
-          </ogc:Add>
-        </ogc:Add>
-      </ogc:Add>
-      <ogc:PropertyName>population</ogc:PropertyName>
-    </ogc:Div>
-  </ogc:Mul>
-`;
+function sumWeightedExpr(items) {
+  let expr = items[0];
+  for (let i = 1; i < items.length; i += 1) {
+    expr = `<ogc:Add>${expr}${items[i]}</ogc:Add>`;
+  }
+  return expr;
+}
 
-const NET_FLOW_EXPR = `
-  <ogc:Mul>
-    <ogc:Sub>
-      <ogc:PropertyName>daily_entry</ogc:PropertyName>
-      <ogc:PropertyName>daily_exit</ogc:PropertyName>
-    </ogc:Sub>
-    <ogc:Div>
-      <ogc:Mul>
-        <ogc:Add>
-          <ogc:Mul>
-            <ogc:Function name="env"><ogc:Literal>m</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-            <ogc:PropertyName>male_count</ogc:PropertyName>
-          </ogc:Mul>
-          <ogc:Mul>
-            <ogc:Function name="env"><ogc:Literal>f</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-            <ogc:PropertyName>female_count</ogc:PropertyName>
-          </ogc:Mul>
-        </ogc:Add>
-        <ogc:Add>
-          <ogc:Mul>
-            <ogc:Function name="env"><ogc:Literal>a0</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-            <ogc:PropertyName>age_0_14_count</ogc:PropertyName>
-          </ogc:Mul>
-          <ogc:Add>
-            <ogc:Mul>
-              <ogc:Function name="env"><ogc:Literal>a15</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-              <ogc:PropertyName>age_15_24_count</ogc:PropertyName>
-            </ogc:Mul>
-            <ogc:Add>
-              <ogc:Mul>
-                <ogc:Function name="env"><ogc:Literal>a25</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-                <ogc:PropertyName>age_25_59_count</ogc:PropertyName>
-              </ogc:Mul>
-              <ogc:Mul>
-                <ogc:Function name="env"><ogc:Literal>a60</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function>
-                <ogc:PropertyName>age_60_plus_count</ogc:PropertyName>
-              </ogc:Mul>
-            </ogc:Add>
-          </ogc:Add>
-        </ogc:Add>
-      </ogc:Mul>
-      <ogc:Mul>
-        <ogc:PropertyName>population</ogc:PropertyName>
-        <ogc:PropertyName>population</ogc:PropertyName>
-      </ogc:Mul>
-    </ogc:Div>
-  </ogc:Mul>
-`;
+function envMul(envName, propName) {
+  return `<ogc:Mul><ogc:Function name="env"><ogc:Literal>${envName}</ogc:Literal><ogc:Literal>1</ogc:Literal></ogc:Function><ogc:PropertyName>${propName}</ogc:PropertyName></ogc:Mul>`;
+}
+
+// Constant 100.0 denominators guarantee zero division-by-zero exceptions in GeoServer,
+// even for subdistricts where unique_visitor = 0 (has_data = false).
+const GENDER_RATIO_EXPR = `<ogc:Div>${sumWeightedExpr([
+  envMul('m', 'male_percent'),
+  envMul('f', 'female_percent'),
+])}<ogc:Literal>100.0</ogc:Literal></ogc:Div>`;
+
+const AGE_RATIO_EXPR = `<ogc:Div>${sumWeightedExpr([
+  envMul('a1', 'age_lessthan_18_percent'),
+  envMul('a2', 'age_18to25_percent'),
+  envMul('a3', 'age_26to35_percent'),
+  envMul('a4', 'age_36to45_percent'),
+  envMul('a5', 'age_46to60_percent'),
+  envMul('a6', 'age_morethan_60_percent'),
+])}<ogc:Literal>100.0</ogc:Literal></ogc:Div>`;
+
+const AFF_RATIO_EXPR = `<ogc:Div>${sumWeightedExpr([
+  envMul('af1', 'affordability_veryhigh_percent'),
+  envMul('af2', 'affordability_high_percent'),
+  envMul('af3', 'affordability_medium_percent'),
+  envMul('af4', 'affordability_low_percent'),
+])}<ogc:Literal>100.0</ogc:Literal></ogc:Div>`;
+
+const COMBINED_RATIO_EXPR = `<ogc:Mul>${GENDER_RATIO_EXPR}<ogc:Mul>${AGE_RATIO_EXPR}${AFF_RATIO_EXPR}</ogc:Mul></ogc:Mul>`;
+
+const FILTERED_POP_EXPR = `<ogc:Mul><ogc:PropertyName>population</ogc:PropertyName>${COMBINED_RATIO_EXPR}</ogc:Mul>`;
+
+const NET_FLOW_EXPR = `<ogc:Mul><ogc:Sub><ogc:PropertyName>daily_entry</ogc:PropertyName><ogc:PropertyName>daily_exit</ogc:PropertyName></ogc:Sub>${COMBINED_RATIO_EXPR}</ogc:Mul>`;
 
 const SCALED_DENSITY_EXPR = `
   <ogc:Mul>
@@ -229,8 +182,14 @@ ${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_OPACITIES)}
                 </sld:Fill>
                 <sld:Stroke>
                   <sld:CssParameter name="stroke">#ffffff</sld:CssParameter>
-                  <sld:CssParameter name="stroke-opacity">0.80</sld:CssParameter>
-                  <sld:CssParameter name="stroke-width">35</sld:CssParameter>
+                  <sld:CssParameter name="stroke-opacity">
+                    <ogc:Function name="Interpolate">
+                      ${SCALED_DENSITY_EXPR}
+${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_STROKE_OPACITIES)}
+                      <ogc:Literal>numeric</ogc:Literal>
+                    </ogc:Function>
+                  </sld:CssParameter>
+                  <sld:CssParameter name="stroke-width">1.5</sld:CssParameter>
                 </sld:Stroke>
               </sld:Mark>
               <sld:Size>
@@ -244,22 +203,13 @@ ${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_SIZES)}
           </sld:PointSymbolizer>`;
 }
 
-function buildTravelRule(name, minScale, maxScale, casingWidths, innerWidths, offsetPerLane) {
+function buildTravelRule(name, minScale, maxScale, casingWidths, innerWidths) {
   const scaleTags = [
     minScale !== null ? `          <sld:MinScaleDenominator>${minScale}</sld:MinScaleDenominator>` : '',
     maxScale !== null ? `          <sld:MaxScaleDenominator>${maxScale}</sld:MaxScaleDenominator>` : '',
   ]
     .filter(Boolean)
     .join('\n');
-
-  const offsetTag = offsetPerLane
-    ? `            <sld:PerpendicularOffset>
-              <ogc:Mul>
-                <ogc:PropertyName>lane_index</ogc:PropertyName>
-                <ogc:Literal>${offsetPerLane}</ogc:Literal>
-              </ogc:Mul>
-            </sld:PerpendicularOffset>`
-    : '';
 
   return `        <sld:Rule>
           <sld:Name>${name}</sld:Name>
@@ -278,7 +228,6 @@ ${buildInterpolatePairs(TRAVEL_STOPS, casingWidths)}
                 </ogc:Function>
               </sld:CssParameter>
             </sld:Stroke>
-${offsetTag}
           </sld:LineSymbolizer>
           <sld:LineSymbolizer>
             <sld:Stroke>
@@ -300,7 +249,6 @@ ${buildInterpolatePairs(TRAVEL_STOPS, innerWidths)}
                 </ogc:Function>
               </sld:CssParameter>
             </sld:Stroke>
-${offsetTag}
           </sld:LineSymbolizer>
         </sld:Rule>`;
 }
@@ -312,9 +260,16 @@ const STYLES = {
     <sld:Name>districts_density_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>districts_density_style</sld:Name>
-      <sld:Title>Districts Population Density (Synced)</sld:Title>
+      <sld:Title>Subdistricts Migration &amp; Population Density (Mobility DB)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Rule>
+          <sld:Name>has_data_fill</sld:Name>
+          <ogc:Filter>
+            <ogc:PropertyIsEqualTo>
+              <ogc:PropertyName>has_data</ogc:PropertyName>
+              <ogc:Literal>true</ogc:Literal>
+            </ogc:PropertyIsEqualTo>
+          </ogc:Filter>
           <sld:PolygonSymbolizer>
             <sld:Fill>
               <sld:CssParameter name="fill">
@@ -335,7 +290,7 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
             <sld:Stroke>
               <sld:CssParameter name="stroke">#ffffff</sld:CssParameter>
               <sld:CssParameter name="stroke-opacity">0.90</sld:CssParameter>
-              <sld:CssParameter name="stroke-width">1.1</sld:CssParameter>
+              <sld:CssParameter name="stroke-width">0.9</sld:CssParameter>
             </sld:Stroke>
           </sld:PolygonSymbolizer>
         </sld:Rule>
@@ -350,15 +305,33 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
     <sld:Name>population_hotspots_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>population_hotspots_style</sld:Name>
-      <sld:Title>Population Density Circles (Synced)</sld:Title>
+      <sld:Title>Mobility Density Grid Circles (Synced)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Rule>
-          <sld:Name>low_mid_density</sld:Name>
+          <sld:Name>low_mid_density_zoomed_in</sld:Name>
+          <sld:MaxScaleDenominator>150000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsLessThan>
               <ogc:PropertyName>density</ogc:PropertyName>
               <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
             </ogc:PropertyIsLessThan>
+          </ogc:Filter>
+${buildHotspotSymbolizer()}
+        </sld:Rule>
+        <sld:Rule>
+          <sld:Name>mid_density_zoomed_out</sld:Name>
+          <sld:MinScaleDenominator>150000</sld:MinScaleDenominator>
+          <ogc:Filter>
+            <ogc:And>
+              <ogc:PropertyIsGreaterThanOrEqualTo>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>${HOTSPOT_STOPS[1]}</ogc:Literal>
+              </ogc:PropertyIsGreaterThanOrEqualTo>
+              <ogc:PropertyIsLessThan>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+              </ogc:PropertyIsLessThan>
+            </ogc:And>
           </ogc:Filter>
 ${buildHotspotSymbolizer()}
         </sld:Rule>
@@ -375,6 +348,53 @@ ${buildHotspotSymbolizer()}
 ${buildHotspotSymbolizer()}
         </sld:Rule>
       </sld:FeatureTypeStyle>
+      <sld:FeatureTypeStyle>
+        <sld:Rule>
+          <sld:Name>hotspot_labels_zoomed_in</sld:Name>
+          <sld:MaxScaleDenominator>25000</sld:MaxScaleDenominator>
+          <ogc:Filter>
+            <ogc:PropertyIsGreaterThanOrEqualTo>
+              <ogc:PropertyName>density</ogc:PropertyName>
+              <ogc:Literal>${HOTSPOT_STOPS[4]}</ogc:Literal>
+            </ogc:PropertyIsGreaterThanOrEqualTo>
+          </ogc:Filter>
+          <sld:TextSymbolizer>
+            <sld:Label>
+              <ogc:Function name="numberFormat">
+                <ogc:Literal>#,###</ogc:Literal>
+                <ogc:PropertyName>density</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">SansSerif</sld:CssParameter>
+              <sld:CssParameter name="font-size">11</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>1.8</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#18181b</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.85</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#ffffff</sld:CssParameter>
+            </sld:Fill>
+            <sld:Priority>
+              <ogc:PropertyName>density</ogc:PropertyName>
+            </sld:Priority>
+            <sld:VendorOption name="spaceAround">12</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
+      </sld:FeatureTypeStyle>
     </sld:UserStyle>
   </sld:NamedLayer>
 </sld:StyledLayerDescriptor>`,
@@ -385,9 +405,16 @@ ${buildHotspotSymbolizer()}
     <sld:Name>districts_entry_exit_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>districts_entry_exit_style</sld:Name>
-      <sld:Title>Districts Net Entry/Exit Flow (Synced)</sld:Title>
+      <sld:Title>Subdistricts Net Entry/Exit Flow (Mobility DB)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Rule>
+          <sld:Name>net_flow_fill</sld:Name>
+          <ogc:Filter>
+            <ogc:PropertyIsEqualTo>
+              <ogc:PropertyName>has_data</ogc:PropertyName>
+              <ogc:Literal>true</ogc:Literal>
+            </ogc:PropertyIsEqualTo>
+          </ogc:Filter>
           <sld:PolygonSymbolizer>
             <sld:Fill>
               <sld:CssParameter name="fill">
@@ -397,12 +424,12 @@ ${buildInterpolatePairs(ENTRY_EXIT_STOPS, ENTRY_EXIT_COLORS)}
                   <ogc:Literal>color</ogc:Literal>
                 </ogc:Function>
               </sld:CssParameter>
-              <sld:CssParameter name="fill-opacity">0.48</sld:CssParameter>
+              <sld:CssParameter name="fill-opacity">0.54</sld:CssParameter>
             </sld:Fill>
             <sld:Stroke>
               <sld:CssParameter name="stroke">#ffffff</sld:CssParameter>
               <sld:CssParameter name="stroke-opacity">0.90</sld:CssParameter>
-              <sld:CssParameter name="stroke-width">1.1</sld:CssParameter>
+              <sld:CssParameter name="stroke-width">0.9</sld:CssParameter>
             </sld:Stroke>
           </sld:PolygonSymbolizer>
         </sld:Rule>
@@ -417,11 +444,11 @@ ${buildInterpolatePairs(ENTRY_EXIT_STOPS, ENTRY_EXIT_COLORS)}
     <sld:Name>travel_corridors_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>travel_corridors_style</sld:Name>
-      <sld:Title>Travel Corridors Data Viz (Synced)</sld:Title>
+      <sld:Title>Mobility OD Trips Corridors (Synced)</sld:Title>
       <sld:FeatureTypeStyle>
-${buildTravelRule('zoom_out', 150000, null, [2.2, 3.0, 3.8, 4.5, 5.2], [1.2, 1.8, 2.4, 3.0, 3.6], 0)}
-${buildTravelRule('zoom_mid', 70000, 150000, [3.5, 4.5, 5.5, 6.5, 7.5], [2.2, 3.0, 3.8, 4.5, 5.2], 3)}
-${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8, 5.8, 6.8, 8.0], 6)}
+${buildTravelRule('zoom_out', 150000, null, [2.2, 3.0, 3.8, 4.5, 5.2], [1.2, 1.8, 2.4, 3.0, 3.6])}
+${buildTravelRule('zoom_mid', 70000, 150000, [3.5, 4.5, 5.5, 6.5, 7.5], [2.2, 3.0, 3.8, 4.5, 5.2])}
+${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8, 5.8, 6.8, 8.0])}
       </sld:FeatureTypeStyle>
     </sld:UserStyle>
   </sld:NamedLayer>
@@ -447,18 +474,35 @@ for (const [name, sld] of Object.entries(STYLES)) {
 }
 
 const checks = [
-  ['districts_density_style', 'geonext:districts_population_web'],
-  ['districts_entry_exit_style', 'geonext:districts_population_web'],
-  ['population_hotspots_style', 'geonext:population_hotspots'],
-  ['travel_corridors_style', 'geonext:travel_corridors'],
+  [
+    'districts_density_style',
+    'geonext:mobility_migration',
+    '&viewparams=province:CHIANG+MAI;month:Oct-25;migration:present&bbox=10980000,2080000,11060000,2160000',
+  ],
+  [
+    'districts_entry_exit_style',
+    'geonext:mobility_migration',
+    '&viewparams=province:CHIANG+MAI;month:Oct-25;migration:present&bbox=10980000,2080000,11060000,2160000',
+  ],
+  [
+    'population_hotspots_style',
+    'geonext:mobility_density_grid',
+    '&viewparams=province:LAMPHUN;month:202510;hour:8&bbox=10980000,2050000,11080000,2140000',
+  ],
+  [
+    'travel_corridors_style',
+    'geonext:mobility_od_trips',
+    '&viewparams=province:CHIANG+MAI;trip_date:2025-09-01;hour:8&bbox=10980000,2080000,11060000,2160000',
+  ],
 ];
 
-for (const [style, layer] of checks) {
-  const u = `${geoserverBase}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=geonext:${style}&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&cql_filter=pro_code%3D%2710%27&bbox=11153693,1526274,11231964,1604545`;
+for (const [style, layer, extra] of checks) {
+  const u = `${geoserverBase}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=geonext:${style}&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true${extra}`;
   const r = await fetch(u);
   const b = await r.arrayBuffer();
   console.log(`GetMap ${style}: ${r.status} ${r.headers.get('content-type')} ${b.byteLength} bytes`);
   if (!r.ok || !r.headers.get('content-type')?.includes('image/png')) {
+    console.error(new TextDecoder().decode(b));
     process.exit(1);
   }
 }
