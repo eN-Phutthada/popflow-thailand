@@ -1,27 +1,43 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type {
-  DataTimeFilter,
   DemographicFilter,
   GeoServerDistrictProps,
   MenuTab,
+  MigrationType,
+  MobilitySliceState,
   PeakHourBucket,
 } from '../types/geo';
-import { buildGeoServerViewParams } from './dataSources';
+import {
+  DEFAULT_MOBILITY_SLICE,
+  formatMobilityProvinceTh,
+  proCodeToMobilityProvince,
+} from './dataSources';
+import {
+  computeFilteredCountFromBreakdown,
+  type MobilityRawBreakdown,
+} from './population';
 
-export interface HotspotProps {
+export interface HotspotProps extends MobilityRawBreakdown {
   hotspot_id?: string;
+  province?: string;
+  month?: string;
+  hour?: number;
+  tam_code?: string;
   amp_code?: string;
-  amp_th: string;
+  amp_th?: string;
   pro_code?: string;
-  pro_th: string;
+  pro_th?: string;
   lat: number;
   lng: number;
   density: number;
   raw_density?: number;
 }
 
-const SESSION_CACHE_PREFIX = 'geonext:wfs:v2:';
+const SESSION_CACHE_PREFIX = 'geonext:wfs:v5:';
+
+export const SCOPED_PROVINCE_CODES = ['50', '51', '45'] as const;
+export const SCOPED_PROVINCES_CQL = "pro_code IN ('50','51','45')";
 
 export function readSessionCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -84,80 +100,61 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network error');
 }
 
-export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL ?? 'http://localhost:8080/geoserver';
-export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ??
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL;
+export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL;
 
-export const LABELS_TILE_URL = process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
+export const LABELS_TILE_URL =
+  process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
   `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:labels&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
 
-export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en`;
-
-export const FIXED_POPULATION_STOPS = [0, 30000, 60000, 100000, 200000, 400000, 700000, 1390000,];
-export const FIXED_HOTSPOT_STOPS = [500, 3000, 10000, 25000, 65000, 140000, 180000];
-export const FIXED_ENTRY_EXIT_STOPS = [-15000, -8000, -3000, 0, 3000, 8000, 15000,];
-export const FIXED_TRAVEL_STOPS = [0, 20000, 50000, 90000, 120000];
-
-function buildHotspotsCqlFilter(
-  proCode: string,
-  envScale = 1,
-  minDensity = 0,
-): string | null {
-  const parts: string[] = [];
-  if (proCode !== 'ALL') {
-    parts.push(`pro_code='${proCode}'`);
-  }
-  if (minDensity > 0) {
-    const rawThreshold = Math.round(minDensity / Math.max(0.01, envScale));
-    parts.push(`density>=${rawThreshold}`);
-  }
-  return parts.length > 0 ? parts.join(' AND ') : null;
+export function buildLabelsTileUrl(proCode: string): string {
+  if (!LABELS_TILE_URL) return '';
+  const cql =
+    proCode === 'ALL' ? SCOPED_PROVINCES_CQL : `pro_code='${proCode}'`;
+  const groupedCql = encodeURIComponent(`${cql};${cql};${cql}`);
+  const sep = LABELS_TILE_URL.includes('?') ? '&' : '?';
+  return `${LABELS_TILE_URL}${sep}cql_filter=${groupedCql}`;
 }
 
-export function classifyPeakHour(
-  peakHour: string,
-  routeId = '',
-): Exclude<PeakHourBucket, 'all'> {
-  if (routeId.startsWith('tour-')) return 'midday';
-  const match = peakHour.match(/^(\d{1,2}):/);
-  const startHour = match ? Number(match[1]) : 8;
-  if (startHour < 10) return 'morning';
-  if (startHour < 16) return 'midday';
+export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en&cql_filter=${encodeURIComponent(SCOPED_PROVINCES_CQL)}`;
+
+export const FIXED_POPULATION_STOPS = [0, 2000, 5000, 10000, 18000, 30000, 45000, 65000];
+export const FIXED_HOTSPOT_STOPS = [50, 150, 400, 1200, 4000, 15000, 50000];
+export const FIXED_CLUSTER_STOPS = [100, 300, 800, 2000, 5000, 12000, 25000];
+export const FIXED_ENTRY_EXIT_STOPS = [-6000, -3000, -1000, 0, 1000, 3000, 6000];
+export const FIXED_TRAVEL_STOPS = [0, 1000, 3000, 10000, 40000];
+
+export function resolveEffectiveMigrationParam(
+  activeTab: MenuTab,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+): MigrationType {
+  if (activeTab === 'entry-exit') {
+    return slice.entryExitMode === 'net' ? 'present' : slice.entryExitMode;
+  }
+  return 'present';
+}
+
+export function classifyHourBucket(hour: number): Exclude<PeakHourBucket, 'all'> {
+  if (hour >= 5 && hour <= 10) return 'morning';
+  if (hour >= 11 && hour <= 15) return 'midday';
   return 'evening';
 }
 
-export function buildHotspotsWmsUrl(
-  proCode: string,
+export function formatHourRange(hour: number): string {
+  const safeHour = Math.min(23, Math.max(0, Math.round(hour)));
+  const next = (safeHour + 1) % 24;
+  return `${String(safeHour).padStart(2, '0')}:00–${String(next).padStart(2, '0')}:00 น.`;
+}
+
+function buildHotspotsCqlFilter(
   envScale = 1,
   minDensity = 0,
-  timeFilter?: DataTimeFilter,
-): string {
-  const params = new URLSearchParams({
-    service: 'WMS',
-    version: '1.1.1',
-    request: 'GetMap',
-    layers: 'geonext:population_hotspots',
-    styles: 'geonext:population_hotspots_style',
-    srs: 'EPSG:3857',
-    width: '512',
-    height: '512',
-    format: 'image/png',
-    transparent: 'true',
-    buffer: '256',
-    format_options: 'antialiasing:on',
-  });
-  const cql = buildHotspotsCqlFilter(proCode, envScale, minDensity);
-  if (cql) {
-    params.set('cql_filter', cql);
-  }
-  if (Math.abs(envScale - 1) > 0.005) {
-    params.set('env', `scale:${envScale.toFixed(2)}`);
-  }
-  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
-  if (viewParams) {
-    params.set('viewparams', viewParams);
-  }
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+  isZoomedOut = false,
+): string | null {
+  const effectiveMin = Math.max(minDensity, isZoomedOut ? 150 : 0);
+  if (effectiveMin <= 0) return null;
+  const rawThreshold = Math.round(effectiveMin / Math.max(0.01, envScale));
+  return `density>=${rawThreshold}`;
 }
 
 function buildWmsFeatureInfoUrl(
@@ -165,7 +162,6 @@ function buildWmsFeatureInfoUrl(
   point: { x: number; y: number },
   layers: string,
   styles: string,
-  proCode: string,
   extra?: Record<string, string>,
 ): string {
   const bounds = map.getBounds();
@@ -193,10 +189,63 @@ function buildWmsFeatureInfoUrl(
     feature_count: '1',
     ...extra,
   });
-  if (proCode !== 'ALL' && !extra?.cql_filter) {
-    params.set('cql_filter', `pro_code='${proCode}'`);
-  }
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}`;
+}
+
+export const HOTSPOT_CLUSTER_SPLIT_ZOOM = 13.5;
+
+export function buildHotspotsClusterMvtUrl(
+  proCode: string,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const params = new URLSearchParams({
+    service: 'WMS',
+    version: '1.1.1',
+    request: 'GetMap',
+    layers: 'geonext:mobility_density_cluster',
+    srs: 'EPSG:3857',
+    width: '512',
+    height: '512',
+    format: 'application/vnd.mapbox-vector-tile',
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+}
+
+export function buildHotspotsWmsUrl(
+  proCode: string,
+  envScale = 1,
+  minDensity = 0,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  isZoomedOut = false,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const params = new URLSearchParams({
+    service: 'WMS',
+    version: '1.1.1',
+    request: 'GetMap',
+    layers: 'geonext:mobility_density_grid',
+    styles: 'geonext:population_hotspots_style',
+    srs: 'EPSG:3857',
+    width: '512',
+    height: '512',
+    format: 'image/png',
+    transparent: 'true',
+    buffer: '32',
+    format_options: 'antialiasing:on',
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+  });
+  const cql = buildHotspotsCqlFilter(envScale, minDensity, isZoomedOut);
+  if (cql) {
+    params.set('cql_filter', cql);
+  }
+  if (Math.abs(envScale - 1) > 0.005) {
+    params.set('env', `scale:${envScale.toFixed(2)}`);
+  }
+  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
 export function buildHotspotsFeatureInfoUrl(
@@ -205,22 +254,31 @@ export function buildHotspotsFeatureInfoUrl(
   proCode: string,
   envScale = 1,
   minDensity = 0,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  isZoomedOut = false,
 ): string {
-  const cql = buildHotspotsCqlFilter(proCode, envScale, minDensity);
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const extra: Record<string, string> = {
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+  };
+  const cql = buildHotspotsCqlFilter(envScale, minDensity, isZoomedOut);
+  if (cql) {
+    extra.cql_filter = cql;
+  }
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:population_hotspots',
+    'geonext:mobility_density_grid',
     'geonext:population_hotspots_style',
-    proCode,
-    cql ? { cql_filter: cql } : undefined,
+    extra,
   );
 }
 
 export function parseHotspotFeatureInfo(
   info: FeatureCollection<Geometry, HotspotProps>,
   fallbackLngLat: { lng: number; lat: number },
-  ratios: { mapByCode: Map<string, number>; mapByName: Map<string, number> },
+  filter: DemographicFilter,
 ): { key: string; hotspotData: HotspotProps } | null {
   const feature = info.features?.[0];
   const pt = feature?.properties;
@@ -233,13 +291,8 @@ export function parseHotspotFeatureInfo(
   const lng = Number(pt.lng ?? geomCoords?.[0] ?? fallbackLngLat.lng);
   const lat = Number(pt.lat ?? geomCoords?.[1] ?? fallbackLngLat.lat);
   const rawDensity = Number(pt.density ?? 0);
-  const multiplier =
-    (pt.amp_code ? ratios.mapByCode.get(pt.amp_code) : undefined) ??
-    ratios.mapByName.get(`${pt.pro_th}:${pt.amp_th}`) ??
-    ratios.mapByName.get(pt.amp_th) ??
-    1;
-  const liveDensity = Math.round(rawDensity * multiplier);
-  const key = pt.hotspot_id ?? `${pt.amp_code ?? pt.amp_th}-${lat}-${lng}`;
+  const liveDensity = computeFilteredCountFromBreakdown(rawDensity, pt, filter);
+  const key = pt.hotspot_id ?? `${pt.province ?? 'GRID'}-${lat}-${lng}`;
 
   return {
     key,
@@ -254,9 +307,16 @@ export function parseHotspotFeatureInfo(
 }
 
 export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
+  const provinceTh = formatMobilityProvinceTh(
+    hotspotData.pro_th ?? hotspotData.province ?? 'LAMPHUN',
+  );
+  const locationLabel = hotspotData.amp_th
+    ? `<strong>${hotspotData.amp_th}</strong> <span style="color:#6b7280;">${provinceTh}</span>`
+    : `<strong>จุดพิกัด ${hotspotData.hotspot_id ?? ''}</strong> <span style="color:#6b7280;">${provinceTh}</span>`;
+
   return `<div style="color:#111827;font-size:12px;">
-    <strong>${hotspotData.amp_th}</strong> <span style="color:#6b7280;">${hotspotData.pro_th}</span><br/>
-    ความหนาแน่น: <strong>${hotspotData.density.toLocaleString()}</strong> คน/จุด<br/>
+    ${locationLabel}<br/>
+    จำนวนผู้ใช้งาน: <strong>${hotspotData.density.toLocaleString()}</strong> คน/ชั่วโมง<br/>
     <span style="color:#6b7280;">พิกัด: ${hotspotData.lat.toFixed(5)}, ${hotspotData.lng.toFixed(5)}</span>
   </div>`;
 }
@@ -265,68 +325,87 @@ export function buildTravelCorridorsFeatureInfoUrl(
   map: MapLibreMap,
   point: { x: number; y: number },
   proCode: string,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
 ): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:travel_corridors',
+    'geonext:mobility_od_trips',
     'geonext:travel_corridors_style',
-    proCode,
-    { buffer: '24', feature_count: '8' },
+    {
+      buffer: '24',
+      feature_count: '8',
+      viewparams: `province:${province};trip_date:${slice.tripDate};hour:${safeHour}`,
+    },
   );
 }
 
 export function buildTravelCorridorsWfsUrl(
   proCode: string,
-  timeFilter?: DataTimeFilter,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
 ): string {
-  const filter =
-    proCode && proCode !== 'ALL'
-      ? `&cql_filter=${encodeURIComponent(`pro_code='${proCode}'`)}`
-      : '';
-  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
-  const vpParam = viewParams
-    ? `&viewparams=${encodeURIComponent(viewParams)}`
-    : '';
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:travel_corridors&outputFormat=application/json${filter}${vpParam}`;
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_od_trips',
+    outputFormat: 'application/json',
+    viewparams: `province:${province};trip_date:${slice.tripDate};hour:${safeHour}`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
 
 const DISTRICT_WFS_PROPS =
-  'csv_id,amp_code,amp_th,amp_en,pro_code,pro_th,area_sqkm,has_data,population,male_percent,female_percent,male_count,female_count,age_0_14_percent,age_15_24_percent,age_25_59_percent,age_60_plus_percent,age_0_14_count,age_15_24_count,age_25_59_count,age_60_plus_count,daily_entry,daily_exit,sub_districts,center_lng,center_lat';
+  'fid,tam_code,amp_code,pro_code,tam_th,amp_th,pro_th,tam_en,amp_en,pro_en,area_sqkm,has_data,migration,month,population,daily_entry,daily_exit,male_count,female_count,male_percent,female_percent,age_lessthan_18,age_18to25,age_26to35,age_36to45,age_46to60,age_morethan_60,age_lessthan_18_percent,age_18to25_percent,age_26to35_percent,age_36to45_percent,age_46to60_percent,age_morethan_60_percent,affordability_veryhigh,affordability_high,affordability_medium,affordability_low,affordability_veryhigh_percent,affordability_high_percent,affordability_medium_percent,affordability_low_percent,center_lng,center_lat';
 
 export function buildDistrictsWmsUrl(
   proCode: string,
   activeTab: MenuTab,
   densityViewMode: 'polygon' | 'circles',
   filter: DemographicFilter,
-  timeFilter?: DataTimeFilter,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
 ): string {
   const isOutlineOnly =
     activeTab === 'travel' ||
     (activeTab === 'density' && densityViewMode === 'circles');
 
+  const isNetFlow =
+    activeTab === 'entry-exit' && slice.entryExitMode === 'net';
+
   const style = isOutlineOnly
     ? 'geonext:districts_outline_style'
-    : activeTab === 'entry-exit'
+    : isNetFlow
       ? 'geonext:districts_entry_exit_style'
       : 'geonext:districts_density_style';
 
   const envParts = isOutlineOnly
-    ? [`op:${activeTab === 'travel' ? '0.55' : '0.95'}`]
+    ? [`op:${activeTab === 'travel' ? '0.85' : '0.95'}`]
     : [
       `m:${filter.male ? 1 : 0}`,
       `f:${filter.female ? 1 : 0}`,
-      `a0:${filter.age0To14 ? 1 : 0}`,
-      `a15:${filter.age15To24 ? 1 : 0}`,
-      `a25:${filter.age25To59 ? 1 : 0}`,
-      `a60:${filter.age60Plus ? 1 : 0}`,
+      `a1:${filter.ageLessthan18 ? 1 : 0}`,
+      `a2:${filter.age18To25 ? 1 : 0}`,
+      `a3:${filter.age26To35 ? 1 : 0}`,
+      `a4:${filter.age36To45 ? 1 : 0}`,
+      `a5:${filter.age46To60 ? 1 : 0}`,
+      `a6:${filter.ageMorethan60 ? 1 : 0}`,
+      `af1:${filter.affVeryHigh ? 1 : 0}`,
+      `af2:${filter.affHigh ? 1 : 0}`,
+      `af3:${filter.affMedium ? 1 : 0}`,
+      `af4:${filter.affLow ? 1 : 0}`,
     ];
 
+  const province = proCodeToMobilityProvince(proCode);
+  const migrationParam = resolveEffectiveMigrationParam(activeTab, slice);
   const params = new URLSearchParams({
     service: 'WMS',
     version: '1.1.1',
     request: 'GetMap',
-    layers: 'geonext:districts_population_web',
+    layers: 'geonext:mobility_migration',
     styles: style,
     srs: 'EPSG:3857',
     width: '512',
@@ -334,13 +413,14 @@ export function buildDistrictsWmsUrl(
     format: 'image/png',
     transparent: 'true',
     format_options: 'antialiasing:on',
-    cql_filter: proCode === 'ALL' ? 'has_data=true' : `pro_code='${proCode}'`,
     env: envParts.join(';'),
+    viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
   });
 
-  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
-  if (viewParams) {
-    params.set('viewparams', viewParams);
+  if (activeTab === 'travel') {
+    params.set('cql_filter', 'has_od_data=true');
+  } else if (activeTab === 'density' && densityViewMode === 'circles') {
+    params.set('cql_filter', 'has_grid_data=true');
   }
 
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
@@ -350,13 +430,18 @@ export function buildDistrictsFeatureInfoUrl(
   map: MapLibreMap,
   point: { x: number; y: number },
   proCode: string,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  migrationParam: MigrationType = 'present',
 ): string {
+  const province = proCodeToMobilityProvince(proCode);
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:districts_population_web',
+    'geonext:mobility_migration',
     'geonext:districts_density_style',
-    proCode,
+    {
+      viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
+    },
   );
 }
 
@@ -369,25 +454,26 @@ export function buildProvinceFeatureInfoUrl(
     point,
     'geonext:thailand_provinces',
     'geonext:thailand_provinces_style',
-    'ALL',
+    { cql_filter: SCOPED_PROVINCES_CQL },
   );
 }
 
 export function buildDistrictsWfsUrl(
   proCode: string,
-  timeFilter?: DataTimeFilter,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  migrationParam: MigrationType = 'present',
 ): string {
-  const typeName = 'geonext:districts_population_web';
-  const filter =
-    proCode === 'ALL'
-      ? 'has_data%3Dtrue'
-      : encodeURIComponent(`pro_code='${proCode}'`);
-  const outputFormat = proCode === 'ALL' ? 'csv' : 'application/json';
-  const viewParams = timeFilter ? buildGeoServerViewParams(timeFilter) : null;
-  const vpParam = viewParams
-    ? `&viewparams=${encodeURIComponent(viewParams)}`
-    : '';
-  return `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${typeName}&outputFormat=${outputFormat}&propertyName=${DISTRICT_WFS_PROPS}&cql_filter=${filter}${vpParam}`;
+  const province = proCodeToMobilityProvince(proCode);
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_migration',
+    outputFormat: proCode === 'ALL' ? 'csv' : 'application/json',
+    propertyName: DISTRICT_WFS_PROPS,
+    viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
 
 function parseCsvRow(line: string): string[] {
@@ -442,38 +528,53 @@ export function parseDistrictsWfsCsv(
     const centerLat = Number(row.center_lat ?? 0);
     const props: GeoServerDistrictProps = {
       fid: Number(row.fid) || i,
-      csv_id: row.csv_id ?? '',
+      tam_code: row.tam_code ?? '',
       amp_code: row.amp_code ?? '',
-      amp_th: row.amp_th ?? '',
-      amp_en: row.amp_en ?? '',
       pro_code: row.pro_code ?? '',
+      tam_th: row.tam_th ?? '',
+      amp_th: row.amp_th ?? '',
       pro_th: row.pro_th ?? '',
+      tam_en: row.tam_en ?? '',
+      amp_en: row.amp_en ?? '',
       pro_en: row.pro_en ?? '',
       area_sqkm: Number(row.area_sqkm ?? 0),
       has_data: row.has_data === 'true',
+      migration: row.migration ?? '',
+      month: row.month ?? '',
       population: Number(row.population ?? 0),
-      male_percent: Number(row.male_percent ?? 0),
-      female_percent: Number(row.female_percent ?? 0),
-      male_count: Number(row.male_count ?? 0),
-      female_count: Number(row.female_count ?? 0),
-      age_0_14_percent: Number(row.age_0_14_percent ?? 0),
-      age_15_24_percent: Number(row.age_15_24_percent ?? 0),
-      age_25_59_percent: Number(row.age_25_59_percent ?? 0),
-      age_60_plus_percent: Number(row.age_60_plus_percent ?? 0),
-      age_0_14_count: Number(row.age_0_14_count ?? 0),
-      age_15_24_count: Number(row.age_15_24_count ?? 0),
-      age_25_59_count: Number(row.age_25_59_count ?? 0),
-      age_60_plus_count: Number(row.age_60_plus_count ?? 0),
       daily_entry: Number(row.daily_entry ?? 0),
       daily_exit: Number(row.daily_exit ?? 0),
-      sub_districts: row.sub_districts ?? '',
+      male_count: Number(row.male_count ?? 0),
+      female_count: Number(row.female_count ?? 0),
+      male_percent: Number(row.male_percent ?? 0),
+      female_percent: Number(row.female_percent ?? 0),
+      age_lessthan_18: Number(row.age_lessthan_18 ?? 0),
+      age_18to25: Number(row.age_18to25 ?? 0),
+      age_26to35: Number(row.age_26to35 ?? 0),
+      age_36to45: Number(row.age_36to45 ?? 0),
+      age_46to60: Number(row.age_46to60 ?? 0),
+      age_morethan_60: Number(row.age_morethan_60 ?? 0),
+      age_lessthan_18_percent: Number(row.age_lessthan_18_percent ?? 0),
+      age_18to25_percent: Number(row.age_18to25_percent ?? 0),
+      age_26to35_percent: Number(row.age_26to35_percent ?? 0),
+      age_36to45_percent: Number(row.age_36to45_percent ?? 0),
+      age_46to60_percent: Number(row.age_46to60_percent ?? 0),
+      age_morethan_60_percent: Number(row.age_morethan_60_percent ?? 0),
+      affordability_veryhigh: Number(row.affordability_veryhigh ?? 0),
+      affordability_high: Number(row.affordability_high ?? 0),
+      affordability_medium: Number(row.affordability_medium ?? 0),
+      affordability_low: Number(row.affordability_low ?? 0),
+      affordability_veryhigh_percent: Number(row.affordability_veryhigh_percent ?? 0),
+      affordability_high_percent: Number(row.affordability_high_percent ?? 0),
+      affordability_medium_percent: Number(row.affordability_medium_percent ?? 0),
+      affordability_low_percent: Number(row.affordability_low_percent ?? 0),
       center_lng: centerLng,
       center_lat: centerLat,
     };
 
     features.push({
       type: 'Feature',
-      id: row.FID || props.amp_code,
+      id: row.FID || props.tam_code,
       geometry: {
         type: 'Point',
         coordinates: [centerLng, centerLat],
@@ -487,9 +588,12 @@ export function parseDistrictsWfsCsv(
 
 export async function fetchDistrictsCollection(
   proCode: string,
-  timeFilter?: DataTimeFilter,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  migrationParam: MigrationType = 'present',
 ): Promise<FeatureCollection<Geometry, GeoServerDistrictProps>> {
-  const res = await fetchWithRetry(buildDistrictsWfsUrl(proCode, timeFilter));
+  const res = await fetchWithRetry(
+    buildDistrictsWfsUrl(proCode, slice, migrationParam),
+  );
   if (!res.ok) throw new Error(`GeoServer WFS error (${res.status})`);
   if (proCode === 'ALL') {
     const csvText = await res.text();
@@ -502,9 +606,37 @@ export async function fetchDistrictsCollection(
   return normalizeDistrictsCollection(data);
 }
 
+export function buildSingleSubdistrictHighlightWfsUrl(
+  tamCode: string,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  migrationParam: MigrationType = 'present',
+): string {
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_migration',
+    outputFormat: 'application/json',
+    viewparams: `province:ALL;month:${slice.migrationMonth};migration:${migrationParam}`,
+    cql_filter: `tam_code='${tamCode}'`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
 export function computeCollectionBbox(
   fc: FeatureCollection<Geometry, GeoServerDistrictProps>,
 ): [[number, number], [number, number]] | null {
+  const hasDataFeatures = fc.features.filter((f) => f.properties?.has_data);
+  const capitalFeatures = fc.features.filter((f) =>
+    String(f.properties?.amp_code ?? '').endsWith('01'),
+  );
+  const targetFeatures =
+    hasDataFeatures.length > 0
+      ? hasDataFeatures
+      : capitalFeatures.length > 0
+        ? capitalFeatures
+        : fc.features;
+
   let minLng = Infinity;
   let minLat = Infinity;
   let maxLng = -Infinity;
@@ -519,7 +651,7 @@ export function computeCollectionBbox(
     }
   };
 
-  for (const f of fc.features) {
+  for (const f of targetFeatures) {
     if (f.geometry?.type === 'Polygon') {
       visitRing(f.geometry.coordinates[0] ?? []);
     } else if (f.geometry?.type === 'MultiPolygon') {
@@ -542,8 +674,8 @@ export function computeCollectionBbox(
   }
 
   if (!Number.isFinite(minLng)) return null;
-  const padLng = maxLng - minLng < 0.25 ? 0.14 : 0.08;
-  const padLat = maxLat - minLat < 0.25 ? 0.14 : 0.08;
+  const padLng = maxLng - minLng < 0.35 ? 0.03 : 0.08;
+  const padLat = maxLat - minLat < 0.35 ? 0.03 : 0.08;
   return [
     [minLng - padLng, minLat - padLat],
     [maxLng + padLng, maxLat + padLat],

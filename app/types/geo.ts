@@ -1,7 +1,12 @@
 export type MenuTab = 'density' | 'travel' | 'entry-exit';
 export type PeakHourBucket = 'all' | 'morning' | 'midday' | 'evening';
 
-export type { DataTimeFilter, DayTypeFilter } from '../utils/dataSources';
+export type {
+  AffordabilityTier,
+  EntryExitViewMode,
+  MigrationType,
+  MobilitySliceState,
+} from '../utils/dataSources';
 
 export interface ProvinceOption {
   pro_code: string;
@@ -13,53 +18,75 @@ export interface DemographicFilter {
   search: string;
   male: boolean;
   female: boolean;
-  age0To14: boolean;
-  age15To24: boolean;
-  age25To59: boolean;
-  age60Plus: boolean;
+  ageLessthan18: boolean;
+  age18To25: boolean;
+  age26To35: boolean;
+  age36To45: boolean;
+  age46To60: boolean;
+  ageMorethan60: boolean;
+  affVeryHigh: boolean;
+  affHigh: boolean;
+  affMedium: boolean;
+  affLow: boolean;
 }
 
 export interface GeoServerDistrictProps {
   fid: number;
-  csv_id: string;
+  tam_code: string;
   amp_code: string;
-  amp_th: string;
-  amp_en: string;
   pro_code: string;
+  tam_th: string;
+  amp_th: string;
   pro_th: string;
+  tam_en: string;
+  amp_en: string;
   pro_en: string;
   area_sqkm: number;
   has_data: boolean;
+  migration: string;
+  month: string;
   population: number;
-  male_percent: number;
-  female_percent: number;
-  male_count: number;
-  female_count: number;
-  age_0_14_percent: number;
-  age_15_24_percent: number;
-  age_25_59_percent: number;
-  age_60_plus_percent: number;
-  age_0_14_count: number;
-  age_15_24_count: number;
-  age_25_59_count: number;
-  age_60_plus_count: number;
   daily_entry: number;
   daily_exit: number;
-  sub_districts: string;
+  male_count: number;
+  female_count: number;
+  male_percent: number;
+  female_percent: number;
+  age_lessthan_18: number;
+  age_18to25: number;
+  age_26to35: number;
+  age_36to45: number;
+  age_46to60: number;
+  age_morethan_60: number;
+  age_lessthan_18_percent: number;
+  age_18to25_percent: number;
+  age_26to35_percent: number;
+  age_36to45_percent: number;
+  age_46to60_percent: number;
+  age_morethan_60_percent: number;
+  affordability_veryhigh: number;
+  affordability_high: number;
+  affordability_medium: number;
+  affordability_low: number;
+  affordability_veryhigh_percent: number;
+  affordability_high_percent: number;
+  affordability_medium_percent: number;
+  affordability_low_percent: number;
   center_lng?: number;
   center_lat?: number;
 }
 
 export interface TravelRouteStats {
   id: string;
-  proCode: string;
-  city: string;
   fromName: string;
   toName: string;
+  city: string;
+  proCode: string;
   commuters: number;
   filteredCommuters: number;
-  peakHour: string;
   distanceKm: number;
   durationMin: number;
+  peakHour: string;
+  hour?: number;
   coordinates: [number, number][];
 }

@@ -4,54 +4,209 @@ export const DEFAULT_DEMOGRAPHIC_FILTER: DemographicFilter = {
   search: '',
   male: true,
   female: true,
-  age0To14: true,
-  age15To24: true,
-  age25To59: true,
-  age60Plus: true,
+  ageLessthan18: true,
+  age18To25: true,
+  age26To35: true,
+  age36To45: true,
+  age46To60: true,
+  ageMorethan60: true,
+  affVeryHigh: true,
+  affHigh: true,
+  affMedium: true,
+  affLow: true,
 };
 
-export function getFilterRatio(
-  props: Pick<
-    GeoServerDistrictProps,
-    | 'male_percent'
-    | 'female_percent'
-    | 'age_0_14_percent'
-    | 'age_15_24_percent'
-    | 'age_25_59_percent'
-    | 'age_60_plus_percent'
-  >,
-  filter: DemographicFilter,
-): { genderRatio: number; ageRatio: number } {
-  const genderPct =
-    (filter.male ? Number(props.male_percent) : 0) +
-    (filter.female ? Number(props.female_percent) : 0);
+export interface MobilityRawBreakdown {
+  gender_male?: number;
+  gender_female?: number;
+  male_count?: number;
+  female_count?: number;
+  male_percent?: number;
+  female_percent?: number;
+  age_lessthan_18?: number;
+  age_18to25?: number;
+  age_26to35?: number;
+  age_36to45?: number;
+  age_46to60?: number;
+  age_morethan_60?: number;
+  age_lessthan_18_percent?: number;
+  age_18to25_percent?: number;
+  age_26to35_percent?: number;
+  age_36to45_percent?: number;
+  age_46to60_percent?: number;
+  age_morethan_60_percent?: number;
+  affordability_veryhigh?: number;
+  affordability_high?: number;
+  affordability_medium?: number;
+  affordability_low?: number;
+  affordability_veryhigh_percent?: number;
+  affordability_high_percent?: number;
+  affordability_medium_percent?: number;
+  affordability_low_percent?: number;
+}
 
-  const agePct =
-    (filter.age0To14 ? Number(props.age_0_14_percent) : 0) +
-    (filter.age15To24 ? Number(props.age_15_24_percent) : 0) +
-    (filter.age25To59 ? Number(props.age_25_59_percent) : 0) +
-    (filter.age60Plus ? Number(props.age_60_plus_percent) : 0);
+export function getFilterRatio(
+  props: MobilityRawBreakdown,
+  filter: DemographicFilter,
+): { genderRatio: number; ageRatio: number; affordabilityRatio: number } {
+  let genderRatio = 1;
+  if (
+    props.male_percent !== undefined &&
+    props.female_percent !== undefined
+  ) {
+    const genderPct =
+      (filter.male ? Number(props.male_percent) : 0) +
+      (filter.female ? Number(props.female_percent) : 0);
+    genderRatio = genderPct / 100;
+  } else {
+    const m = Number(props.gender_male ?? props.male_count ?? 0);
+    const f = Number(props.gender_female ?? props.female_count ?? 0);
+    const tot = m + f;
+    if (tot > 0) {
+      genderRatio = ((filter.male ? m : 0) + (filter.female ? f : 0)) / tot;
+    } else if (!filter.male && !filter.female) {
+      genderRatio = 0;
+    }
+  }
+
+  let ageRatio = 1;
+  if (props.age_lessthan_18_percent !== undefined) {
+    const agePct =
+      (filter.ageLessthan18 ? Number(props.age_lessthan_18_percent) : 0) +
+      (filter.age18To25 ? Number(props.age_18to25_percent ?? 0) : 0) +
+      (filter.age26To35 ? Number(props.age_26to35_percent ?? 0) : 0) +
+      (filter.age36To45 ? Number(props.age_36to45_percent ?? 0) : 0) +
+      (filter.age46To60 ? Number(props.age_46to60_percent ?? 0) : 0) +
+      (filter.ageMorethan60 ? Number(props.age_morethan_60_percent ?? 0) : 0);
+    ageRatio = agePct / 100;
+  } else {
+    const a1 = Number(props.age_lessthan_18 ?? 0);
+    const a2 = Number(props.age_18to25 ?? 0);
+    const a3 = Number(props.age_26to35 ?? 0);
+    const a4 = Number(props.age_36to45 ?? 0);
+    const a5 = Number(props.age_46to60 ?? 0);
+    const a6 = Number(props.age_morethan_60 ?? 0);
+    const tot = a1 + a2 + a3 + a4 + a5 + a6;
+    if (tot > 0) {
+      const sel =
+        (filter.ageLessthan18 ? a1 : 0) +
+        (filter.age18To25 ? a2 : 0) +
+        (filter.age26To35 ? a3 : 0) +
+        (filter.age36To45 ? a4 : 0) +
+        (filter.age46To60 ? a5 : 0) +
+        (filter.ageMorethan60 ? a6 : 0);
+      ageRatio = sel / tot;
+    } else if (
+      !filter.ageLessthan18 &&
+      !filter.age18To25 &&
+      !filter.age26To35 &&
+      !filter.age36To45 &&
+      !filter.age46To60 &&
+      !filter.ageMorethan60
+    ) {
+      ageRatio = 0;
+    }
+  }
+
+  let affordabilityRatio = 1;
+  if (props.affordability_veryhigh_percent !== undefined) {
+    const affPct =
+      (filter.affVeryHigh ? Number(props.affordability_veryhigh_percent) : 0) +
+      (filter.affHigh ? Number(props.affordability_high_percent ?? 0) : 0) +
+      (filter.affMedium ? Number(props.affordability_medium_percent ?? 0) : 0) +
+      (filter.affLow ? Number(props.affordability_low_percent ?? 0) : 0);
+    affordabilityRatio = affPct / 100;
+  } else {
+    const af1 = Number(props.affordability_veryhigh ?? 0);
+    const af2 = Number(props.affordability_high ?? 0);
+    const af3 = Number(props.affordability_medium ?? 0);
+    const af4 = Number(props.affordability_low ?? 0);
+    const tot = af1 + af2 + af3 + af4;
+    if (tot > 0) {
+      const sel =
+        (filter.affVeryHigh ? af1 : 0) +
+        (filter.affHigh ? af2 : 0) +
+        (filter.affMedium ? af3 : 0) +
+        (filter.affLow ? af4 : 0);
+      affordabilityRatio = sel / tot;
+    } else if (
+      !filter.affVeryHigh &&
+      !filter.affHigh &&
+      !filter.affMedium &&
+      !filter.affLow
+    ) {
+      affordabilityRatio = 0;
+    }
+  }
 
   return {
-    genderRatio: Math.min(1, Math.max(0, genderPct / 100)),
-    ageRatio: Math.min(1, Math.max(0, agePct / 100)),
+    genderRatio: Math.min(1, Math.max(0, genderRatio)),
+    ageRatio: Math.min(1, Math.max(0, ageRatio)),
+    affordabilityRatio: Math.min(1, Math.max(0, affordabilityRatio)),
   };
+}
+
+export function isFullDemographicFilter(filter: DemographicFilter): boolean {
+  return (
+    filter.male &&
+    filter.female &&
+    filter.ageLessthan18 &&
+    filter.age18To25 &&
+    filter.age26To35 &&
+    filter.age36To45 &&
+    filter.age46To60 &&
+    filter.ageMorethan60 &&
+    filter.affVeryHigh &&
+    filter.affHigh &&
+    filter.affMedium &&
+    filter.affLow
+  );
+}
+
+export function computeFilteredCountFromBreakdown(
+  total: number,
+  props: MobilityRawBreakdown,
+  filter: DemographicFilter,
+): number {
+  if (isFullDemographicFilter(filter)) return Math.round(total);
+  const { genderRatio, ageRatio, affordabilityRatio } = getFilterRatio(
+    props,
+    filter,
+  );
+  return Math.round(total * genderRatio * ageRatio * affordabilityRatio);
 }
 
 export function computeFilteredPopulation(
   props: GeoServerDistrictProps,
   filter: DemographicFilter,
 ): number {
-  const allGenders = filter.male && filter.female;
-  const allAges =
-    filter.age0To14 && filter.age15To24 && filter.age25To59 && filter.age60Plus;
+  const allAgesAndAff =
+    filter.ageLessthan18 &&
+    filter.age18To25 &&
+    filter.age26To35 &&
+    filter.age36To45 &&
+    filter.age46To60 &&
+    filter.ageMorethan60 &&
+    filter.affVeryHigh &&
+    filter.affHigh &&
+    filter.affMedium &&
+    filter.affLow;
 
-  if (allGenders && allAges) return Number(props.population);
-  if (allAges && filter.male && !filter.female) return Number(props.male_count);
-  if (allAges && filter.female && !filter.male) return Number(props.female_count);
+  if (filter.male && filter.female && allAgesAndAff) {
+    return Number(props.population);
+  }
+  if (allAgesAndAff && filter.male && !filter.female) {
+    return Number(props.male_count);
+  }
+  if (allAgesAndAff && filter.female && !filter.male) {
+    return Number(props.female_count);
+  }
 
-  const { genderRatio, ageRatio } = getFilterRatio(props, filter);
-  return Math.round(Number(props.population) * genderRatio * ageRatio);
+  return computeFilteredCountFromBreakdown(
+    Number(props.population),
+    props,
+    filter,
+  );
 }
 
 export function computeEntryExitByGender(
@@ -72,13 +227,13 @@ export function computeEntryExitByGender(
     femalePct,
   ]);
 
-  const { ageRatio } = getFilterRatio(props, filter);
-  const scaleAge = (n: number) => Math.round(n * ageRatio);
+  const { ageRatio, affordabilityRatio } = getFilterRatio(props, filter);
+  const scaleOther = (n: number) => Math.round(n * ageRatio * affordabilityRatio);
 
-  const filteredEntryMale = filter.male ? scaleAge(entryMale) : 0;
-  const filteredEntryFemale = filter.female ? scaleAge(entryFemale) : 0;
-  const filteredExitMale = filter.male ? scaleAge(exitMale) : 0;
-  const filteredExitFemale = filter.female ? scaleAge(exitFemale) : 0;
+  const filteredEntryMale = filter.male ? scaleOther(entryMale) : 0;
+  const filteredEntryFemale = filter.female ? scaleOther(entryFemale) : 0;
+  const filteredExitMale = filter.male ? scaleOther(exitMale) : 0;
+  const filteredExitFemale = filter.female ? scaleOther(exitFemale) : 0;
 
   const filteredEntry = filteredEntryMale + filteredEntryFemale;
   const filteredExit = filteredExitMale + filteredExitFemale;

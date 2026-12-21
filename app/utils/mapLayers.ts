@@ -1,4 +1,5 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
+import { FIXED_CLUSTER_STOPS, FIXED_TRAVEL_STOPS } from './geoserver';
 
 export function isSoftwareWebGL(): boolean {
   if (typeof document === 'undefined') return false;
@@ -28,19 +29,20 @@ export function buildTravelLineColorExpr(
   multiplier: number,
 ): ExpressionSpecification {
   const scaled = ['*', ['coalesce', ['get', 'commuters'], 0], multiplier];
+  const s = FIXED_TRAVEL_STOPS;
   return [
     'interpolate',
     ['linear'],
     scaled,
-    0,
+    s[0],
     '#38bdf8',
-    20000,
+    s[1],
     '#3b82f6',
-    50000,
+    s[2],
     '#a855f7',
-    90000,
+    s[3],
     '#f43f5e',
-    120000,
+    s[4],
     '#e11d48',
   ] as unknown as ExpressionSpecification;
 }
@@ -50,6 +52,7 @@ export function buildTravelLineWidthExpr(
   isCasing: boolean,
 ): ExpressionSpecification {
   const scaled = ['*', ['coalesce', ['get', 'commuters'], 0], multiplier];
+  const s = FIXED_TRAVEL_STOPS;
   const w = isCasing
     ? [
         [2.2, 3.0, 3.8, 4.5, 5.2],
@@ -65,15 +68,15 @@ export function buildTravelLineWidthExpr(
     'interpolate',
     ['linear'],
     scaled,
-    0,
+    s[0],
     widths[0],
-    20000,
+    s[1],
     widths[1],
-    50000,
+    s[2],
     widths[2],
-    90000,
+    s[3],
     widths[3],
-    120000,
+    s[4],
     widths[4],
   ];
   return [
@@ -86,5 +89,99 @@ export function buildTravelLineWidthExpr(
     byStop(w[1]),
     14,
     byStop(w[2]),
+  ] as unknown as ExpressionSpecification;
+}
+
+export function buildClusterCircleColorExpr(
+  envScale: number,
+): ExpressionSpecification {
+  const scaled = ['*', ['coalesce', ['get', 'density'], 0], envScale];
+  const s = FIXED_CLUSTER_STOPS;
+  return [
+    'interpolate',
+    ['linear'],
+    scaled,
+    s[0],
+    '#e0f2fe',
+    s[1],
+    '#7dd3fc',
+    s[2],
+    '#38bdf8',
+    s[3],
+    '#3b82f6',
+    s[4],
+    '#6366f1',
+    s[5],
+    '#7c3aed',
+    s[6],
+    '#5b21b6',
+  ] as unknown as ExpressionSpecification;
+}
+
+export function buildClusterCircleRadiusExpr(
+  envScale: number,
+): ExpressionSpecification {
+  const scaled = ['*', ['coalesce', ['get', 'density'], 0], envScale];
+  const radiusByDensity = (r1: number, r2: number, r3: number, r4: number) => [
+    'step',
+    scaled,
+    r1,
+    300,
+    r2,
+    1500,
+    r3,
+    5000,
+    r4,
+  ];
+  return [
+    'interpolate',
+    ['exponential', 2],
+    ['zoom'],
+    10,
+    radiusByDensity(2.0, 2.8, 3.6, 4.5),
+    12,
+    radiusByDensity(8.0, 11.2, 14.4, 18.0),
+    14,
+    radiusByDensity(32.0, 44.8, 57.6, 72.0),
+  ] as unknown as ExpressionSpecification;
+}
+
+export function buildClusterCircleOpacityExpr(
+  envScale: number,
+): ExpressionSpecification {
+  const scaled = ['*', ['coalesce', ['get', 'density'], 0], envScale];
+  const byDensity = [
+    'interpolate',
+    ['linear'],
+    scaled,
+    100,
+    0.35,
+    800,
+    0.65,
+    3000,
+    0.82,
+    15000,
+    0.92,
+  ];
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    13.2,
+    byDensity,
+    14.2,
+    0,
+  ] as unknown as ExpressionSpecification;
+}
+
+export function buildClusterCircleStrokeWidthExpr(
+  envScale: number,
+): ExpressionSpecification {
+  const scaled = ['*', ['coalesce', ['get', 'density'], 0], envScale];
+  return [
+    'case',
+    ['>=', scaled, 500],
+    1.2,
+    0,
   ] as unknown as ExpressionSpecification;
 }
