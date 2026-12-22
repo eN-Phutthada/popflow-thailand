@@ -14,7 +14,10 @@ import {
   MIGRATION_TYPE_LABELS,
   type MigrationType,
 } from '../../utils/dataSources';
-import type { computeEntryExitByGender } from '../../utils/population';
+import {
+  type computeEntryExitByGender,
+  computeFilteredPopulation,
+} from '../../utils/population';
 import CloseIcon from './CloseIcon';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
 
@@ -88,21 +91,24 @@ export default function DistrictDetailCard({
     }
 
     const active = districts.filter((d) => d.has_data);
+    const getPop = (d: GeoServerDistrictProps) =>
+      isDemographicFiltered && filter
+        ? computeFilteredPopulation(d, filter)
+        : Number(d.population);
     const totalAvg =
       active.length > 0
-        ? active.reduce((sum, d) => sum + Number(d.population), 0) /
-          active.length
+        ? active.reduce((sum, d) => sum + getPop(d), 0) / active.length
         : 0;
-    const ratioToAvg = totalAvg > 0 ? Number(district.population) / totalAvg : 1;
+    const ratioToAvg = totalAvg > 0 ? filteredPop / totalAvg : 1;
     const rankIndex =
       active.length > 0
         ? [...active]
-            .sort((a, b) => Number(b.population) - Number(a.population))
+            .sort((a, b) => getPop(b) - getPop(a))
             .findIndex((d) => d.tam_code === district.tam_code) + 1
         : 0;
 
     return { badges, ratioToAvg, rankIndex, activeCount: active.length };
-  }, [district, entryExit, districts]);
+  }, [district, entryExit, districts, isDemographicFiltered, filter, filteredPop]);
 
   const migrationLabel =
     MIGRATION_TYPE_LABELS[district.migration as MigrationType] ??

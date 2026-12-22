@@ -71,6 +71,7 @@ const HOTSPOT_COLORS = [
 ];
 const HOTSPOT_OPACITIES = [0.65, 0.72, 0.78, 0.84, 0.88, 0.92, 0.96];
 const HOTSPOT_STROKE_OPACITIES = [0.60, 0.68, 0.75, 0.82, 0.88, 0.92, 0.95];
+const HOTSPOT_PIXEL_SIZES = [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0];
 
 const ENTRY_EXIT_COLORS = [
   '#c2410c',
@@ -158,8 +159,27 @@ function buildInterpolatePairs(stops, values) {
     .join('\n');
 }
 
-function buildHotspotSymbolizer() {
-  return `          <sld:PointSymbolizer uom="http://www.opengeospatial.org/se/units/metre">
+function buildHotspotSymbolizer(isPixel = false) {
+  const sizeExpr = isPixel
+    ? `                <ogc:Function name="Interpolate">
+                  ${SCALED_DENSITY_EXPR}
+${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_PIXEL_SIZES)}
+                  <ogc:Literal>numeric</ogc:Literal>
+                </ogc:Function>`
+    : `                <ogc:Function name="max">
+                  <ogc:Literal>12</ogc:Literal>
+                  <ogc:Mul>
+                    <ogc:Literal>6</ogc:Literal>
+                    <ogc:Function name="sqrt">
+                      <ogc:Div>
+                        ${SCALED_DENSITY_EXPR}
+                        <ogc:Literal>50</ogc:Literal>
+                      </ogc:Div>
+                    </ogc:Function>
+                  </ogc:Mul>
+                </ogc:Function>`;
+
+  return `          <sld:PointSymbolizer${isPixel ? '' : ' uom="http://www.opengeospatial.org/se/units/metre"'}>
             <sld:Graphic>
               <sld:Mark>
                 <sld:WellKnownName>circle</sld:WellKnownName>
@@ -188,22 +208,11 @@ ${buildInterpolatePairs(HOTSPOT_STOPS, HOTSPOT_STROKE_OPACITIES)}
                       <ogc:Literal>numeric</ogc:Literal>
                     </ogc:Function>
                   </sld:CssParameter>
-                  <sld:CssParameter name="stroke-width">1.5</sld:CssParameter>
+                  <sld:CssParameter name="stroke-width">${isPixel ? '0.4' : '1.5'}</sld:CssParameter>
                 </sld:Stroke>
               </sld:Mark>
               <sld:Size>
-                <ogc:Function name="max">
-                  <ogc:Literal>12</ogc:Literal>
-                  <ogc:Mul>
-                    <ogc:Literal>6</ogc:Literal>
-                    <ogc:Function name="sqrt">
-                      <ogc:Div>
-                        ${SCALED_DENSITY_EXPR}
-                        <ogc:Literal>50</ogc:Literal>
-                      </ogc:Div>
-                    </ogc:Function>
-                  </ogc:Mul>
-                </ogc:Function>
+${sizeExpr}
               </sld:Size>
             </sld:Graphic>
           </sld:PointSymbolizer>`;
@@ -234,6 +243,7 @@ ${buildInterpolatePairs(TRAVEL_STOPS, casingWidths)}
                 </ogc:Function>
               </sld:CssParameter>
             </sld:Stroke>
+            <sld:PerpendicularOffset>2.5</sld:PerpendicularOffset>
           </sld:LineSymbolizer>
           <sld:LineSymbolizer>
             <sld:Stroke>
@@ -255,6 +265,7 @@ ${buildInterpolatePairs(TRAVEL_STOPS, innerWidths)}
                 </ogc:Function>
               </sld:CssParameter>
             </sld:Stroke>
+            <sld:PerpendicularOffset>2.5</sld:PerpendicularOffset>
           </sld:LineSymbolizer>
         </sld:Rule>`;
 }
@@ -341,8 +352,8 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
           </sld:PointSymbolizer>
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>low_mid_density_zoomed_in</sld:Name>
-          <sld:MaxScaleDenominator>150000</sld:MaxScaleDenominator>
+          <sld:Name>low_density_zoomed_in</sld:Name>
+          <sld:MaxScaleDenominator>25000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:And>
               <ogc:PropertyIsGreaterThan>
@@ -351,15 +362,15 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
               </ogc:PropertyIsGreaterThan>
               <ogc:PropertyIsLessThan>
                 <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+                <ogc:Literal>${HOTSPOT_STOPS[1]}</ogc:Literal>
               </ogc:PropertyIsLessThan>
             </ogc:And>
           </ogc:Filter>
-${buildHotspotSymbolizer()}
+${buildHotspotSymbolizer(false)}
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>mid_density_zoomed_out</sld:Name>
-          <sld:MinScaleDenominator>150000</sld:MinScaleDenominator>
+          <sld:Name>mid_density_zoomed_in</sld:Name>
+          <sld:MaxScaleDenominator>45000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:And>
               <ogc:PropertyIsGreaterThanOrEqualTo>
@@ -372,20 +383,49 @@ ${buildHotspotSymbolizer()}
               </ogc:PropertyIsLessThan>
             </ogc:And>
           </ogc:Filter>
-${buildHotspotSymbolizer()}
+${buildHotspotSymbolizer(false)}
+        </sld:Rule>
+        <sld:Rule>
+          <sld:Name>mid_density_zoomed_out</sld:Name>
+          <sld:MinScaleDenominator>45000</sld:MinScaleDenominator>
+          <ogc:Filter>
+            <ogc:And>
+              <ogc:PropertyIsGreaterThanOrEqualTo>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>${HOTSPOT_STOPS[2]}</ogc:Literal>
+              </ogc:PropertyIsGreaterThanOrEqualTo>
+              <ogc:PropertyIsLessThan>
+                <ogc:PropertyName>density</ogc:PropertyName>
+                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+              </ogc:PropertyIsLessThan>
+            </ogc:And>
+          </ogc:Filter>
+${buildHotspotSymbolizer(true)}
         </sld:Rule>
         <sld:VendorOption name="sortBy">density A</sld:VendorOption>
       </sld:FeatureTypeStyle>
       <sld:FeatureTypeStyle>
         <sld:Rule>
-          <sld:Name>high_density_on_top</sld:Name>
+          <sld:Name>high_density_zoomed_in</sld:Name>
+          <sld:MaxScaleDenominator>45000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThanOrEqualTo>
               <ogc:PropertyName>density</ogc:PropertyName>
               <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
             </ogc:PropertyIsGreaterThanOrEqualTo>
           </ogc:Filter>
-${buildHotspotSymbolizer()}
+${buildHotspotSymbolizer(false)}
+        </sld:Rule>
+        <sld:Rule>
+          <sld:Name>high_density_zoomed_out</sld:Name>
+          <sld:MinScaleDenominator>45000</sld:MinScaleDenominator>
+          <ogc:Filter>
+            <ogc:PropertyIsGreaterThanOrEqualTo>
+              <ogc:PropertyName>density</ogc:PropertyName>
+              <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+            </ogc:PropertyIsGreaterThanOrEqualTo>
+          </ogc:Filter>
+${buildHotspotSymbolizer(true)}
         </sld:Rule>
         <sld:VendorOption name="sortBy">density A</sld:VendorOption>
       </sld:FeatureTypeStyle>
@@ -407,6 +447,8 @@ ${buildHotspotSymbolizer()}
               </ogc:Function>
             </sld:Label>
             <sld:Font>
+              <sld:CssParameter name="font-family">Plus Jakarta Sans</sld:CssParameter>
+              <sld:CssParameter name="font-family">IBM Plex Sans Thai</sld:CssParameter>
               <sld:CssParameter name="font-family">SansSerif</sld:CssParameter>
               <sld:CssParameter name="font-size">11</sld:CssParameter>
               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
@@ -491,6 +533,7 @@ ${buildInterpolatePairs(ENTRY_EXIT_STOPS, ENTRY_EXIT_COLORS)}
 ${buildTravelRule('zoom_out', 150000, null, [2.2, 3.0, 3.8, 4.5, 5.2], [1.2, 1.8, 2.4, 3.0, 3.6])}
 ${buildTravelRule('zoom_mid', 70000, 150000, [3.5, 4.5, 5.5, 6.5, 7.5], [2.2, 3.0, 3.8, 4.5, 5.2])}
 ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8, 5.8, 6.8, 8.0])}
+        <sld:VendorOption name="sortBy">commuters A</sld:VendorOption>
       </sld:FeatureTypeStyle>
     </sld:UserStyle>
   </sld:NamedLayer>

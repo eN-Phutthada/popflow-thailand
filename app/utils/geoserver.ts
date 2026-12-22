@@ -807,7 +807,7 @@ export function normalizeDistrictsCollection(
 }
 
 export function getResponsiveMapPadding(
-  vertical = 72,
+  vertical = 56,
   horizontal = 48,
 ): { top: number; bottom: number; left: number; right: number } {
   const isDesktop =
@@ -815,8 +815,8 @@ export function getResponsiveMapPadding(
 
   return {
     top: vertical,
-    bottom: isDesktop ? 84 : 110,
-    left: isDesktop ? 330 : horizontal,
+    bottom: isDesktop ? 92 : 110,
+    left: isDesktop ? 320 : horizontal,
     right: horizontal,
   };
 }

@@ -20,6 +20,13 @@ interface DetailCardsProps {
   entryExitMode?: EntryExitViewMode;
   selectedDistrict: GeoServerDistrictProps | null;
   selectedRoute: (TravelRouteStats & { filteredCommuters: number }) | null;
+  overlappingRoutes?: Array<TravelRouteStats & { filteredCommuters: number }>;
+  onSelectOverlappingRoute?: (
+    route: TravelRouteStats & { filteredCommuters: number },
+  ) => void;
+  routeMinCommuters?: number;
+  hotspotMinDensity?: number;
+  hotspotMissingInSlice?: boolean;
   activeSelectedHotspot: HotspotProps | null;
   districts: GeoServerDistrictProps[];
   isDemographicFiltered: boolean;
@@ -31,6 +38,7 @@ interface DetailCardsProps {
   onCloseHotspot: () => void;
   onSelectDistrictFromHotspot: (district: GeoServerDistrictProps) => void;
   onStartCompare?: (district: GeoServerDistrictProps) => void;
+  onFocusTravelSubdistrict?: (subdistrictName: string) => void;
 }
 
 const DetailCards = memo(function DetailCards({
@@ -39,6 +47,11 @@ const DetailCards = memo(function DetailCards({
   entryExitMode = 'net',
   selectedDistrict,
   selectedRoute,
+  overlappingRoutes = [],
+  onSelectOverlappingRoute,
+  routeMinCommuters = 0,
+  hotspotMinDensity = 0,
+  hotspotMissingInSlice = false,
   activeSelectedHotspot,
   districts,
   isDemographicFiltered,
@@ -50,6 +63,7 @@ const DetailCards = memo(function DetailCards({
   onCloseHotspot,
   onSelectDistrictFromHotspot,
   onStartCompare,
+  onFocusTravelSubdistrict,
 }: DetailCardsProps) {
   const matchedHotspotDistrict = useMemo(
     () =>
@@ -89,7 +103,14 @@ const DetailCards = memo(function DetailCards({
       )}
 
       {activeTab === 'travel' && selectedRoute && (
-        <RouteDetailCard route={selectedRoute} onClose={onCloseRoute} />
+        <RouteDetailCard
+          route={selectedRoute}
+          overlappingRoutes={overlappingRoutes}
+          onSelectOverlappingRoute={onSelectOverlappingRoute}
+          minCommutersThreshold={routeMinCommuters}
+          onClose={onCloseRoute}
+          onFocusSubdistrict={onFocusTravelSubdistrict}
+        />
       )}
 
       {activeTab === 'density' &&
@@ -101,6 +122,8 @@ const DetailCards = memo(function DetailCards({
             matchedDistrict={matchedHotspotDistrict}
             isDemographicFiltered={isDemographicFiltered}
             filter={filter}
+            minDensityThreshold={hotspotMinDensity}
+            missingInSlice={hotspotMissingInSlice}
             onClose={onCloseHotspot}
             onSelectDistrict={onSelectDistrictFromHotspot}
           />

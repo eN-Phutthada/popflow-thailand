@@ -108,7 +108,7 @@ export default function MobilityControls({
               <select
                 value={mobilitySlice.migrationMonth}
                 onChange={(e) => update({ migrationMonth: e.target.value })}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
               >
                 {MOBILITY_MONTHS.map((m) => (
                   <option key={m} value={m}>
@@ -129,7 +129,7 @@ export default function MobilityControls({
                       entryExitMode: e.target.value as EntryExitViewMode,
                     })
                   }
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
                 >
                   <option value="net">สุทธิ (เข้า − ออก)</option>
                   <option value="migrate-in">ย้ายเข้า</option>

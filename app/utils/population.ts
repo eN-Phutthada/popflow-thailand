@@ -227,7 +227,21 @@ export function computeEntryExitByGender(
     femalePct,
   ]);
 
-  const { ageRatio, affordabilityRatio } = getFilterRatio(props, filter);
+  const allAgesAndAff =
+    filter.ageLessthan18 &&
+    filter.age18To25 &&
+    filter.age26To35 &&
+    filter.age36To45 &&
+    filter.age46To60 &&
+    filter.ageMorethan60 &&
+    filter.affVeryHigh &&
+    filter.affHigh &&
+    filter.affMedium &&
+    filter.affLow;
+
+  const { ageRatio, affordabilityRatio } = allAgesAndAff
+    ? { ageRatio: 1, affordabilityRatio: 1 }
+    : getFilterRatio(props, filter);
   const scaleOther = (n: number) => Math.round(n * ageRatio * affordabilityRatio);
 
   const filteredEntryMale = filter.male ? scaleOther(entryMale) : 0;

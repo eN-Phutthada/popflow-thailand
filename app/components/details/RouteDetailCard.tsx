@@ -6,12 +6,22 @@ import CloseIcon from './CloseIcon';
 
 interface RouteDetailCardProps {
   route: TravelRouteStats & { filteredCommuters: number };
+  overlappingRoutes?: Array<TravelRouteStats & { filteredCommuters: number }>;
+  onSelectOverlappingRoute?: (
+    route: TravelRouteStats & { filteredCommuters: number },
+  ) => void;
+  minCommutersThreshold?: number;
   onClose: () => void;
+  onFocusSubdistrict?: (subdistrictName: string) => void;
 }
 
 export default function RouteDetailCard({
   route,
+  overlappingRoutes = [],
+  onSelectOverlappingRoute,
+  minCommutersThreshold = 0,
   onClose,
+  onFocusSubdistrict,
 }: RouteDetailCardProps) {
   const {
     sheetRef,
@@ -46,11 +56,19 @@ export default function RouteDetailCard({
         />
       </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900">
-            {route.fromName} → {route.toName}
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-1.5 text-base font-bold text-zinc-900">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
+              <span>{route.fromName}</span>
+            </span>
+            <span className="text-zinc-400">→</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-rose-600 ring-2 ring-rose-200" />
+              <span>{route.toName}</span>
+            </span>
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="mt-0.5 text-xs text-zinc-500">
             เส้นทางเดินทาง • {route.city || 'ข้อมูลการเคลื่อนที่'}
           </p>
         </div>
@@ -64,9 +82,44 @@ export default function RouteDetailCard({
         </button>
       </div>
       <div className="mt-3 space-y-2 text-sm">
+        {overlappingRoutes.length > 1 && onSelectOverlappingRoute && (
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-2">
+            <div className="mb-1.5 text-[11px] font-medium text-zinc-500">
+              พบ {overlappingRoutes.length} เส้นทางซ้อนกัน (เลือกดูข้อมูล):
+            </div>
+            <div className="thin-scrollbar flex max-h-28 flex-col gap-1 overflow-y-auto">
+              {overlappingRoutes.map((item, idx) => {
+                const active = item.id === route.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectOverlappingRoute(item)}
+                    className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
+                      active
+                        ? 'border-zinc-900 bg-zinc-900 font-semibold text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <span className="truncate">
+                      {idx + 1}. {item.fromName} → {item.toName}
+                    </span>
+                    <span
+                      className={`shrink-0 tabular-nums ${
+                        active ? 'text-zinc-200' : 'text-zinc-500'
+                      }`}
+                    >
+                      {item.filteredCommuters.toLocaleString()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="rounded-lg bg-zinc-50 p-3">
           <div className="text-xs text-zinc-500">ปริมาณการเดินทาง (ตามตัวกรอง)</div>
-          <div className="text-xl font-bold text-rose-600 tabular-nums">
+          <div className="text-xl font-bold text-zinc-900 tabular-nums">
             {Number(route.filteredCommuters).toLocaleString()} เที่ยว/ชั่วโมง
           </div>
           {route.filteredCommuters !== route.commuters && (
@@ -74,6 +127,13 @@ export default function RouteDetailCard({
               ยอดเต็ม {Number(route.commuters).toLocaleString()} เที่ยว
             </div>
           )}
+          {minCommutersThreshold > 0 &&
+            route.filteredCommuters < minCommutersThreshold && (
+              <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                เส้นทางนี้ถูกซ่อนจากแผนที่เนื่องจากต่ำกว่าเกณฑ์ขั้นต่ำ (
+                {minCommutersThreshold.toLocaleString()} เที่ยว/ชม.)
+              </div>
+            )}
         </div>
         <div className="flex justify-between text-xs text-zinc-600">
           <span>ระยะทาง / เวลาเฉลี่ย</span>
@@ -87,6 +147,26 @@ export default function RouteDetailCard({
           <span>ช่วงเวลา</span>
           <span className="font-semibold text-zinc-900">{route.peakHour}</span>
         </div>
+        {onFocusSubdistrict && (
+          <div className="flex flex-col gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onFocusSubdistrict(route.fromName)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+            >
+              <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+              ดูเส้นเข้า–ออกของ {route.fromName}
+            </button>
+            <button
+              type="button"
+              onClick={() => onFocusSubdistrict(route.toName)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 transition-colors hover:bg-rose-100"
+            >
+              <span className="inline-block h-2 w-2 rounded-full bg-rose-600" />
+              ดูเส้นเข้า–ออกของ {route.toName}
+            </button>
+          </div>
+        )}
         <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-400">
           ที่มา: ข้อมูลเส้นทางเดินทาง (ฐานข้อมูลการเคลื่อนที่)
         </p>

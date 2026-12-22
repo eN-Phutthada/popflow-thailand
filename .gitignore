@@ -48,3 +48,6 @@ data
 .chromatic
 /.agent
 boundaries
+
+.aiignore
+.geminiignore

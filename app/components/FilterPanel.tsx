@@ -8,11 +8,13 @@ import type {
   ProvinceOption,
 } from '../types/geo';
 import {
+  computeEntryExitByGender,
   computeFilteredPopulation,
   DEFAULT_DEMOGRAPHIC_FILTER,
   isFullDemographicFilter,
 } from '../utils/population';
 import type { MobilitySliceState } from '../utils/dataSources';
+import type { TravelFocusDirection } from '../utils/routeGeometry';
 import LocationSearchInput from './filters/LocationSearchInput';
 import MobilityControls from './filters/MobilityControls';
 import ProvinceSelector from './filters/ProvinceSelector';
@@ -34,6 +36,12 @@ interface FilterPanelProps {
   onHotspotMinDensityChange?: (val: number) => void;
   routeMinCommuters: number;
   onRouteMinCommutersChange: (val: number) => void;
+  routeTopLimit?: number;
+  onRouteTopLimitChange?: (val: number) => void;
+  focusedTravelSubdistrict?: string | null;
+  focusedTravelDirection?: TravelFocusDirection;
+  onFocusedTravelDirectionChange?: (dir: TravelFocusDirection) => void;
+  onClearFocusedTravelSubdistrict?: () => void;
   onResetAll?: () => void;
   mobilitySlice: MobilitySliceState;
   onMobilitySliceChange: (next: MobilitySliceState) => void;
@@ -61,6 +69,12 @@ const FilterPanel = memo(function FilterPanel({
   onHotspotMinDensityChange,
   routeMinCommuters,
   onRouteMinCommutersChange,
+  routeTopLimit = 30,
+  onRouteTopLimitChange,
+  focusedTravelSubdistrict = null,
+  focusedTravelDirection = 'all',
+  onFocusedTravelDirectionChange,
+  onClearFocusedTravelSubdistrict,
   onResetAll,
   mobilitySlice,
   onMobilitySliceChange,
@@ -104,7 +118,12 @@ const FilterPanel = memo(function FilterPanel({
     [districts],
   );
 
-  const { provinceTotalPop, provinceFilteredPop } = useMemo(() => {
+  const {
+    provinceTotalPop,
+    provinceFilteredPop,
+    provinceNetFlow,
+    provinceTotalEntryExit,
+  } = useMemo(() => {
     const metricFilter: DemographicFilter = {
       ...filter,
       search: '',
@@ -120,14 +139,27 @@ const FilterPanel = memo(function FilterPanel({
         (sum, d) => sum + computeFilteredPopulation(d, metricFilter),
         0,
       );
-    return { provinceTotalPop: total, provinceFilteredPop: filtered };
+    let netFlow = 0;
+    let totalEntryExit = 0;
+    for (const d of activeDistricts) {
+      const ee = computeEntryExitByGender(d, metricFilter);
+      netFlow += ee.netFlow;
+      totalEntryExit += ee.entryTotal + ee.exitTotal;
+    }
+    return {
+      provinceTotalPop: total,
+      provinceFilteredPop: filtered,
+      provinceNetFlow: netFlow,
+      provinceTotalEntryExit: totalEntryExit,
+    };
   }, [activeDistricts, isDemographicFiltered, filter]);
 
   const hasAnyFilterActive =
     filter.search.trim() !== '' ||
     isDemographicFiltered ||
     hotspotMinDensity > 0 ||
-    routeMinCommuters > 0;
+    routeMinCommuters > 0 ||
+    Boolean(focusedTravelSubdistrict);
 
   return (
     <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
@@ -275,14 +307,95 @@ const FilterPanel = memo(function FilterPanel({
           />
 
           {activeTab === 'travel' && (
-            <ThresholdSlider
-              label="ปริมาณเดินทางขั้นต่ำ"
-              value={routeMinCommuters}
-              max={20000}
-              step={500}
-              unit="เที่ยว/ชม."
-              onChange={onRouteMinCommutersChange}
-            />
+            <>
+              <ThresholdSlider
+                label="ปริมาณเดินทางขั้นต่ำ"
+                value={routeMinCommuters}
+                max={20000}
+                step={500}
+                unit="เที่ยว/ชม."
+                onChange={onRouteMinCommutersChange}
+              />
+              {onRouteTopLimitChange && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2 py-1.5">
+                  <span className="text-[11px] font-medium text-zinc-600">
+                    จำนวนเส้นทาง
+                  </span>
+                  <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
+                    {[
+                      { value: 30, label: 'Top 30' },
+                      { value: 80, label: 'Top 80' },
+                      { value: 0, label: 'ทั้งหมด' },
+                    ].map((opt) => {
+                      const active = routeTopLimit === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => onRouteTopLimitChange(opt.value)}
+                          className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                            active
+                              ? 'bg-zinc-900 text-white shadow-xs'
+                              : 'text-zinc-600 hover:text-zinc-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {focusedTravelSubdistrict && onClearFocusedTravelSubdistrict && (
+                <div className="flex flex-col gap-1 rounded-lg border border-amber-200 bg-amber-50/85 px-2 py-1 text-[11px] text-amber-950">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 truncate">
+                      <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500 ring-2 ring-amber-200" />
+                      <span className="truncate">
+                        โฟกัส: <strong>{focusedTravelSubdistrict}</strong>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onClearFocusedTravelSubdistrict}
+                      aria-label="ล้างการโฟกัสตำบล"
+                      className="shrink-0 rounded px-1.5 py-0.5 font-semibold text-amber-900 transition-colors hover:bg-amber-200/70"
+                    >
+                      × ล้าง
+                    </button>
+                  </div>
+                  {onFocusedTravelDirectionChange && (
+                    <div className="grid grid-cols-3 gap-1 rounded-md bg-amber-100/90 p-0.5">
+                      {(
+                        [
+                          { value: 'all', label: 'เข้า–ออก' },
+                          { value: 'in', label: 'ขาเข้า' },
+                          { value: 'out', label: 'ขาออก' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = focusedTravelDirection === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              onFocusedTravelDirectionChange(opt.value)
+                            }
+                            className={`rounded py-0.5 text-[10px] font-semibold transition-colors ${
+                              active
+                                ? 'bg-amber-800 text-white shadow-xs'
+                                : 'text-amber-950 hover:bg-amber-200/70'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {activeTab === 'density' &&
@@ -335,6 +448,32 @@ const FilterPanel = memo(function FilterPanel({
               </div>
             )
           ) : activeDistricts.length > 0 ? (
+            activeTab === 'entry-exit' && mobilitySlice.entryExitMode === 'net' ? (
+              <div
+                className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
+                  }`}
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-[10px] text-zinc-500">
+                    {isDemographicFiltered
+                      ? 'สุทธิเข้า–ออกทั้งจังหวัด (ตามตัวกรอง)'
+                      : 'สุทธิ (เข้า − ออก) ทั้งจังหวัด'}
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold text-zinc-900 tabular-nums">
+                    <span>
+                      {provinceNetFlow > 0 ? '+' : ''}
+                      {provinceNetFlow.toLocaleString()} คน
+                    </span>
+                    <span className="text-[10px] font-normal text-zinc-500">
+                      (เข้า–ออกรวม {provinceTotalEntryExit.toLocaleString()})
+                    </span>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
+                  {activeDistricts.length} ตำบล
+                </span>
+              </div>
+            ) : (
             <div
               className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
                 }`}
@@ -362,6 +501,7 @@ const FilterPanel = memo(function FilterPanel({
                 {activeDistricts.length.toLocaleString()} ตำบล
               </span>
             </div>
+            )
           ) : (
             !loadingProvince && (
               <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">

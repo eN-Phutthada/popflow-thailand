@@ -15,6 +15,8 @@ interface HotspotDetailCardProps {
   matchedDistrict: GeoServerDistrictProps | null;
   isDemographicFiltered: boolean;
   filter?: DemographicFilter;
+  minDensityThreshold?: number;
+  missingInSlice?: boolean;
   onClose: () => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
 }
@@ -24,6 +26,8 @@ export default function HotspotDetailCard({
   matchedDistrict,
   isDemographicFiltered,
   filter,
+  minDensityThreshold = 0,
+  missingInSlice = false,
   onClose,
   onSelectDistrict,
 }: HotspotDetailCardProps) {
@@ -116,6 +120,25 @@ export default function HotspotDetailCard({
             <div className="mt-1 text-[11px] text-zinc-500">
               ข้อมูลย่อยถูกปกปิดเพื่อความเป็นส่วนตัว (&lt; 30 คน)
             </div>
+          )}
+          {mergedCount > 1 && Number(hotspot.density) > 0 && (
+            <div className="mt-1 text-[11px] font-medium text-zinc-600">
+              เฉลี่ย ~{Math.round(Number(hotspot.density) / mergedCount).toLocaleString()} คน/จุด (จาก{' '}
+              {mergedCount.toLocaleString()} จุดพิกัด)
+            </div>
+          )}
+          {missingInSlice ? (
+            <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+              ไม่พบข้อมูลจุดพิกัดนี้ในชั่วโมงที่เลือก (แสดงข้อมูลล่าสุดก่อนหน้า)
+            </div>
+          ) : (
+            minDensityThreshold > 0 &&
+            Number(hotspot.density) < minDensityThreshold && (
+              <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                จุดนี้ถูกซ่อนจากแผนที่เนื่องจากต่ำกว่าเกณฑ์ขั้นต่ำ (
+                {minDensityThreshold.toLocaleString()} คน/ชม.)
+              </div>
+            )
           )}
         </div>
 
