@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import type { TravelRouteStats } from '../../types/geo';
 import CloseIcon from './CloseIcon';
@@ -10,6 +11,9 @@ interface RouteDetailCardProps {
   onSelectOverlappingRoute?: (
     route: TravelRouteStats & { filteredCommuters: number },
   ) => void;
+  onHoverOverlappingRoute?: (
+    route: (TravelRouteStats & { filteredCommuters: number }) | null,
+  ) => void;
   minCommutersThreshold?: number;
   onClose: () => void;
   onFocusSubdistrict?: (subdistrictName: string) => void;
@@ -19,6 +23,7 @@ export default function RouteDetailCard({
   route,
   overlappingRoutes = [],
   onSelectOverlappingRoute,
+  onHoverOverlappingRoute,
   minCommutersThreshold = 0,
   onClose,
   onFocusSubdistrict,
@@ -31,6 +36,23 @@ export default function RouteDetailCard({
     sheetTouchHandlers,
     handlePointerHandlers,
   } = useBottomSheetDrag({ onClose });
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [showBottomFade, setShowBottomFade] = useState(false);
+
+  const updateScrollFade = useCallback(() => {
+    const el = listRef.current;
+    if (!el) {
+      setShowBottomFade(false);
+      return;
+    }
+    setShowBottomFade(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(updateScrollFade);
+    return () => cancelAnimationFrame(frame);
+  }, [overlappingRoutes, updateScrollFade]);
 
   return (
     <div
@@ -87,33 +109,53 @@ export default function RouteDetailCard({
             <div className="mb-1.5 text-[11px] font-medium text-zinc-500">
               พบ {overlappingRoutes.length} เส้นทางซ้อนกัน (เลือกดูข้อมูล):
             </div>
-            <div className="thin-scrollbar flex max-h-28 flex-col gap-1 overflow-y-auto">
-              {overlappingRoutes.map((item, idx) => {
-                const active = item.id === route.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectOverlappingRoute(item)}
-                    className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
-                      active
-                        ? 'border-zinc-900 bg-zinc-900 font-semibold text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                    }`}
-                  >
-                    <span className="truncate">
-                      {idx + 1}. {item.fromName} → {item.toName}
-                    </span>
-                    <span
-                      className={`shrink-0 tabular-nums ${
-                        active ? 'text-zinc-200' : 'text-zinc-500'
+            <div
+              className="relative"
+              onMouseLeave={() => onHoverOverlappingRoute?.(null)}
+            >
+              <div
+                ref={listRef}
+                onScroll={updateScrollFade}
+                className="thin-scrollbar flex max-h-[118px] flex-col gap-1 overflow-y-auto pr-1 pb-2"
+              >
+                {overlappingRoutes.map((item, idx) => {
+                  const active = item.id === route.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectOverlappingRoute(item)}
+                      onMouseEnter={() =>
+                        onHoverOverlappingRoute?.(active ? null : item)
+                      }
+                      onFocus={() =>
+                        onHoverOverlappingRoute?.(active ? null : item)
+                      }
+                      className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
+                        active
+                          ? 'border-zinc-900 bg-zinc-900 font-semibold text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
                       }`}
                     >
-                      {item.filteredCommuters.toLocaleString()}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="truncate">
+                        {idx + 1}. {item.fromName} → {item.toName}
+                      </span>
+                      <span
+                        className={`shrink-0 tabular-nums ${
+                          active ? 'text-zinc-200' : 'text-zinc-500'
+                        }`}
+                      >
+                        {item.filteredCommuters.toLocaleString()}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                className={`pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-zinc-50 via-zinc-50/80 to-transparent transition-opacity duration-150 ${
+                  showBottomFade ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
             </div>
           </div>
         )}

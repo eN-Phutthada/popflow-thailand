@@ -15,6 +15,7 @@ import {
 } from '../utils/population';
 import type { MobilitySliceState } from '../utils/dataSources';
 import type { TravelFocusDirection } from '../utils/routeGeometry';
+import FilterSummaryBox from './filters/FilterSummaryBox';
 import LocationSearchInput from './filters/LocationSearchInput';
 import MobilityControls from './filters/MobilityControls';
 import ProvinceSelector from './filters/ProvinceSelector';
@@ -412,123 +413,25 @@ const FilterPanel = memo(function FilterPanel({
               />
             )}
 
-          {activeTab === 'travel' ? (
-            <div
-              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
-                }`}
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[10px] text-zinc-500">
-                  {isDemographicFiltered || routeMinCommuters > 0
-                    ? 'เที่ยวเดินทางรวม (ตามตัวกรอง)'
-                    : 'เที่ยวเดินทางรวม (ชม.นี้)'}
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
-                  <span>{travelTotalTrips.toLocaleString()} เที่ยว</span>
-                </div>
-              </div>
-              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-                {travelRouteCount.toLocaleString()} เส้นทาง
-              </span>
-            </div>
-          ) : activeTab === 'density' && densityViewMode === 'circles' ? (
-            selectedProvinceCode !== '51' && (
-              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
-                <div>
-                  ข้อมูลระดับพิกัด (Lat/Lng) ปัจจุบันมีเฉพาะจังหวัด{' '}
-                  <span className="font-semibold">ลำพูน</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectProvince('51')}
-                  className="mt-1.5 rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
-                >
-                  ดูข้อมูลจังหวัดลำพูน →
-                </button>
-              </div>
-            )
-          ) : activeDistricts.length > 0 ? (
-            activeTab === 'entry-exit' && mobilitySlice.entryExitMode === 'net' ? (
-              <div
-                className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
-                  }`}
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[10px] text-zinc-500">
-                    {isDemographicFiltered
-                      ? 'สุทธิเข้า–ออกทั้งจังหวัด (ตามตัวกรอง)'
-                      : 'สุทธิ (เข้า − ออก) ทั้งจังหวัด'}
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold text-zinc-900 tabular-nums">
-                    <span>
-                      {provinceNetFlow > 0 ? '+' : ''}
-                      {provinceNetFlow.toLocaleString()} คน
-                    </span>
-                    <span className="text-[10px] font-normal text-zinc-500">
-                      (เข้า–ออกรวม {provinceTotalEntryExit.toLocaleString()})
-                    </span>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-                  {activeDistricts.length} ตำบล
-                </span>
-              </div>
-            ) : (
-            <div
-              className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${loadingProvince ? 'animate-pulse opacity-60' : ''
-                }`}
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[10px] text-zinc-500">
-                  {selectedProvinceCode === 'ALL'
-                    ? isDemographicFiltered
-                      ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
-                      : 'รวมทุกตำบลที่มีข้อมูล'
-                    : isDemographicFiltered
-                      ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
-                      : 'ยอดรวมทั้งจังหวัด'}
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
-                  <span>{provinceFilteredPop.toLocaleString()} คน</span>
-                  {isDemographicFiltered && (
-                    <span className="text-[10px] font-normal text-zinc-500">
-                      / {provinceTotalPop.toLocaleString()}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-                {activeDistricts.length.toLocaleString()} ตำบล
-              </span>
-            </div>
-            )
-          ) : (
-            !loadingProvince && (
-              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
-                <div>ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้</div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {selectedProvinceCode === '51' && onSwitchToCircles && (
-                    <button
-                      type="button"
-                      onClick={onSwitchToCircles}
-                      className="rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
-                    >
-                      โหมดวงกลม Lat/Lng →
-                    </button>
-                  )}
-                  {onSwitchToTravel && (
-                    <button
-                      type="button"
-                      onClick={onSwitchToTravel}
-                      className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
-                    >
-                      ไปที่ การเดินทาง →
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          )}
+          <FilterSummaryBox
+            activeTab={activeTab}
+            densityViewMode={densityViewMode}
+            selectedProvinceCode={selectedProvinceCode}
+            entryExitMode={mobilitySlice.entryExitMode}
+            loadingProvince={loadingProvince}
+            isDemographicFiltered={isDemographicFiltered}
+            routeMinCommuters={routeMinCommuters}
+            travelTotalTrips={travelTotalTrips}
+            travelRouteCount={travelRouteCount}
+            activeDistrictCount={activeDistricts.length}
+            provinceTotalPop={provinceTotalPop}
+            provinceFilteredPop={provinceFilteredPop}
+            provinceNetFlow={provinceNetFlow}
+            provinceTotalEntryExit={provinceTotalEntryExit}
+            onSelectProvince={onSelectProvince}
+            onSwitchToCircles={onSwitchToCircles}
+            onSwitchToTravel={onSwitchToTravel}
+          />
         </div>
       )}
     </div>

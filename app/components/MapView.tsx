@@ -32,7 +32,6 @@ import {
   createRouteArrowImage,
   extractFocusedSubdistrictPoint,
   extractRouteEndpoints,
-  selectTopRouteIds,
   type TravelFocusDirection,
 } from '../utils/routeGeometry';
 import {
@@ -43,9 +42,7 @@ import {
   buildHotspotsWmsUrl,
   buildLabelsTileUrl,
   buildProvinceFeatureInfoUrl,
-  buildTopHotspotsWfsUrl,
   buildTravelCorridorsFeatureInfoUrl,
-  buildTravelCorridorsWfsUrl,
   computeCollectionBbox,
   easeOutCubic,
   fetchDistrictsCollection,
@@ -68,6 +65,8 @@ import {
   writeSessionCache,
 } from '../utils/geoserver';
 import { useDistrictHighlight } from '../hooks/useDistrictHighlight';
+import { useHotspotData } from '../hooks/useHotspotData';
+import { useTravelRoutes } from '../hooks/useTravelRoutes';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import {
   buildTravelLineColorExpr,
@@ -116,12 +115,6 @@ export default function MapView() {
   const mergeHotspotsRef = useRef<boolean>(true);
   const comparePrimaryRef = useRef<GeoServerDistrictProps | null>(null);
   const hoveredRouteIdRef = useRef<string | null>(null);
-  const travelRoutesCacheRef = useRef<Map<string, FeatureCollection<Geometry>>>(
-    new Map(),
-  );
-  const travelRoutesByIdRef = useRef<
-    Map<string, FeatureCollection<Geometry>['features'][number]>
-  >(new Map());
   const handleSelectProvinceRef = useRef<(proCode: string) => void>(() => { });
   const highlightDistrictByCodeRef = useRef<
     (tamCode: string, sourceId?: string) => Promise<void>
@@ -157,11 +150,6 @@ export default function MapView() {
     useState<GeoServerDistrictProps | null>(null);
   const [compareSecondary, setCompareSecondary] =
     useState<GeoServerDistrictProps | null>(null);
-  const [topHotspots, setTopHotspots] = useState<HotspotProps[]>([]);
-  const [loadingHotspotsRanking, setLoadingHotspotsRanking] = useState(false);
-  const [travelFeatures, setTravelFeatures] = useState<
-    FeatureCollection<Geometry>['features']
-  >([]);
 
   const [activeTab, setActiveTab] = useState<MenuTab>('density');
   const [densityViewMode, setDensityViewMode] = useState<'polygon' | 'circles'>(
@@ -179,17 +167,6 @@ export default function MapView() {
   > | null>(null);
   const [selectedDistrict, setSelectedDistrict] =
     useState<GeoServerDistrictProps | null>(null);
-  const [selectedHotspot, setSelectedHotspot] = useState<HotspotProps | null>(
-    null,
-  );
-  const [hotspotMissingInSlice, setHotspotMissingInSlice] =
-    useState<boolean>(false);
-  const hotspotLastSliceKeyRef = useRef<string>('');
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
-  const [selectedRouteBase, setSelectedRouteBase] =
-    useState<TravelRouteStats | null>(null);
-  const [overlappingRouteIds, setOverlappingRouteIds] = useState<string[]>([]);
-  const routeFilterMultiplierRef = useRef<number>(1);
   const endpointMarkersRef = useRef<Marker[]>([]);
 
   const districts = useMemo(
@@ -244,116 +221,55 @@ export default function MapView() {
     );
   }, [selectedDistrict, districts]);
 
-  const activeSelectedHotspot = useMemo(() => {
-    if (!selectedHotspot) return null;
-    const rawDensity = Number(
-      selectedHotspot.raw_density ?? selectedHotspot.density ?? 0,
-    );
-    return {
-      ...selectedHotspot,
-      raw_density: rawDensity,
-      density: computeFilteredCountFromBreakdown(
-        rawDensity,
-        selectedHotspot,
-        filter,
-      ),
-    };
-  }, [selectedHotspot, filter]);
+  const {
+    setSelectedHotspot,
+    activeSelectedHotspot,
+    hotspotMissingInSlice,
+    topHotspots,
+    loadingHotspotsRanking,
+    markHotspotSliceSynced,
+    clearHotspotSelection,
+  } = useHotspotData({
+    mapRef,
+    filterRef,
+    activeTab,
+    densityViewMode,
+    selectedProvinceCode,
+    showRanking,
+    hotspotMinDensity,
+    hotspotEnvScale,
+    mobilitySlice,
+    filter,
+    mergeHotspots,
+  });
 
-  const routeFilterMultiplier = useMemo(() => {
-    const active = districts.filter((d) => d.has_data);
-    if (active.length === 0) return 1;
-    const totalAll = active.reduce((s, d) => s + Number(d.population), 0);
-    if (totalAll <= 0) return 1;
-    const totalFiltered = active.reduce(
-      (s, d) => s + computeFilteredPopulation(d, filter),
-      0,
-    );
-    return totalFiltered / totalAll;
-  }, [districts, filter]);
-
-  const allTravelRoutes = useMemo<
-    Array<TravelRouteStats & { filteredCommuters: number }>
-  >(() => {
-    const out: Array<TravelRouteStats & { filteredCommuters: number }> = [];
-    for (const f of travelFeatures) {
-      const p = (f.properties ?? {}) as Record<string, unknown>;
-      const id = String(p.id ?? f.id ?? '');
-      if (!id) continue;
-      const commuters = Number(p.commuters ?? 0);
-      const filteredCommuters = computeFilteredCountFromBreakdown(
-        commuters,
-        p,
-        filter,
-      );
-      const hourNum = Number(p.hour ?? mobilitySlice.hour);
-      const provEn = String(p.province ?? '');
-      let coordinates: [number, number][] = [];
-      if (f.geometry?.type === 'LineString') {
-        coordinates = f.geometry.coordinates as [number, number][];
-      } else if (f.geometry?.type === 'MultiLineString') {
-        coordinates = (f.geometry.coordinates[0] ?? []) as [number, number][];
-      }
-      out.push({
-        id,
-        proCode:
-          String(p.pro_code ?? '') ||
-          MOBILITY_PROVINCE_CODE_BY_EN[provEn] ||
-          '',
-        city: String(p.pro_th ?? '') || formatMobilityProvinceTh(provEn),
-        fromName: String(p.from_th || p.from_name || ''),
-        toName: String(p.to_th || p.to_name || ''),
-        commuters,
-        filteredCommuters,
-        peakHour: formatHourRange(hourNum),
-        hour: hourNum,
-        distanceKm: Number(p.distance_km ?? 0),
-        durationMin: Number(p.duration_min ?? 0),
-        coordinates,
-      });
-    }
-    return out;
-  }, [travelFeatures, filter, mobilitySlice.hour]);
-
-  const allTravelRoutesById = useMemo(() => {
-    const mapById = new Map<
-      string,
-      TravelRouteStats & { filteredCommuters: number }
-    >();
-    for (const r of allTravelRoutes) {
-      mapById.set(r.id, r);
-    }
-    return mapById;
-  }, [allTravelRoutes]);
-
-  const selectedRoute = useMemo(() => {
-    if (!selectedRouteId) return null;
-    const live = allTravelRoutesById.get(selectedRouteId);
-    if (live) return live;
-    if (!selectedRouteBase) return null;
-    return {
-      ...selectedRouteBase,
-      filteredCommuters: Math.round(
-        selectedRouteBase.commuters * routeFilterMultiplier,
-      ),
-    };
-  }, [
-    selectedRouteId,
-    allTravelRoutesById,
-    selectedRouteBase,
+  const {
+    travelFeatures,
+    travelRoutesByIdRef,
     routeFilterMultiplier,
-  ]);
-
-  const overlappingRoutes = useMemo(() => {
-    if (overlappingRouteIds.length <= 1) return [];
-    const list: Array<TravelRouteStats & { filteredCommuters: number }> = [];
-    for (const id of overlappingRouteIds) {
-      const live = allTravelRoutesById.get(id);
-      if (live) list.push(live);
-    }
-    list.sort((a, b) => b.filteredCommuters - a.filteredCommuters);
-    return list;
-  }, [overlappingRouteIds, allTravelRoutesById]);
+    routeFilterMultiplierRef,
+    selectedRouteId,
+    setSelectedRouteId,
+    setSelectedRouteBase,
+    setOverlappingRouteIds,
+    selectedRoute,
+    overlappingRoutes,
+    filteredTravelRoutes,
+    clearRouteSelection,
+  } = useTravelRoutes({
+    mapRef,
+    hoveredRouteIdRef,
+    activeTab,
+    selectedProvinceCode,
+    mobilitySlice,
+    districts,
+    filter,
+    routeMinCommuters,
+    routeTopLimit,
+    focusedTravelSubdistrict,
+    focusedTravelDirection,
+    onGeoserverError: setGeoserverError,
+  });
 
   const legendStops = useMemo(() => {
     if (activeTab === 'travel') return FIXED_TRAVEL_STOPS;
@@ -1439,8 +1355,11 @@ export default function MapView() {
                     | undefined
                   )?.setData({ type: 'FeatureCollection', features: [] });
                   setSelectedDistrict(null);
-                  hotspotLastSliceKeyRef.current = `${mobilitySliceRef.current.densityMonth}:${mobilitySliceRef.current.hour}:${mergeHotspotsRef.current}`;
-                  setHotspotMissingInSlice(false);
+                  markHotspotSliceSynced(
+                    mobilitySliceRef.current.densityMonth,
+                    mobilitySliceRef.current.hour,
+                    mergeHotspotsRef.current,
+                  );
                   setSelectedHotspot(hotspotData);
                   setMobileFilterOpen(false);
                   popup.remove();
@@ -1632,7 +1551,15 @@ export default function MapView() {
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [
+    markHotspotSliceSynced,
+    routeFilterMultiplierRef,
+    setOverlappingRouteIds,
+    setSelectedHotspot,
+    setSelectedRouteBase,
+    setSelectedRouteId,
+    travelRoutesByIdRef,
+  ]);
 
   const handleTabChange = useCallback((tab: MenuTab) => {
     setActiveTab(tab);
@@ -1647,7 +1574,7 @@ export default function MapView() {
       setSelectedRouteId(null);
       setSelectedRouteBase(null);
     }
-  }, []);
+  }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
 
   useEffect(() => {
     districtsByCodeRef.current = new Map(
@@ -1679,6 +1606,7 @@ export default function MapView() {
     activeTab,
     densityViewMode,
     routeFilterMultiplier,
+    routeFilterMultiplierRef,
     hotspotMinDensity,
     isHotspotZoomedOut,
     mergeHotspots,
@@ -1686,214 +1614,6 @@ export default function MapView() {
   ]);
 
   // Keep primary/selected district highlight synced across province switches and compare mode
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.getLayer('travel-routes-line')) return;
-
-    const visible = activeTab === 'travel' ? 'visible' : 'none';
-    for (const layerId of [
-      'travel-routes-casing',
-      'travel-routes-line',
-      'travel-routes-arrows',
-      'travel-routes-selected',
-      'travel-routes-selected-arrows',
-      'travel-route-endpoints-circle',
-      'travel-routes-hover',
-      'travel-routes-hit',
-    ]) {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, 'visibility', visible);
-      }
-    }
-
-    if (activeTab !== 'travel') {
-      hoveredRouteIdRef.current = null;
-      (
-        map.getSource('selected-route-highlight') as GeoJSONSource | undefined
-      )?.setData({ type: 'FeatureCollection', features: [] });
-      (
-        map.getSource('hovered-route-highlight') as GeoJSONSource | undefined
-      )?.setData({ type: 'FeatureCollection', features: [] });
-      return;
-    }
-
-    let cancelled = false;
-    const applyTravelHitGeoJson = (fc: FeatureCollection<Geometry>) => {
-      const enrichedFeatures = fc.features.map((f) => {
-        const p = (f.properties ?? {}) as Record<string, unknown>;
-        return {
-          ...f,
-          properties: {
-            ...p,
-            lane_index: Number(p.lane_index ?? 1) || 1,
-          },
-        };
-      });
-      const enrichedFc: FeatureCollection<Geometry> = {
-        ...fc,
-        features: enrichedFeatures,
-      };
-      const byId = new Map<
-        string,
-        FeatureCollection<Geometry>['features'][number]
-      >();
-      for (const f of enrichedFeatures) {
-        const rid = String(
-          (f.properties as { id?: string } | null)?.id ?? f.id ?? '',
-        );
-        if (rid) byId.set(rid, f);
-      }
-      travelRoutesByIdRef.current = byId;
-      setTravelFeatures(enrichedFeatures);
-      (
-        map.getSource('travel-routes-hit-source') as GeoJSONSource | undefined
-      )?.setData(enrichedFc);
-    };
-
-    const cacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
-
-    const cached = travelRoutesCacheRef.current.get(cacheKey);
-    if (cached) {
-      applyTravelHitGeoJson(cached);
-      return;
-    }
-
-    (async () => {
-      try {
-        const wfsUrl = buildTravelCorridorsWfsUrl(
-          selectedProvinceCode,
-          mobilitySlice,
-        );
-        const res = await fetchWithRetry(wfsUrl);
-        if (!res.ok) {
-          if (!cancelled) {
-            setGeoserverError(
-              'ไม่สามารถโหลดข้อมูลเส้นทางจาก GeoServer ได้ — ระบบจะลองใหม่อัตโนมัติ',
-            );
-          }
-          return;
-        }
-        if (cancelled) return;
-        const fc = (await res.json()) as FeatureCollection<Geometry>;
-        if (cancelled) return;
-        travelRoutesCacheRef.current.set(cacheKey, fc);
-        applyTravelHitGeoJson(fc);
-        setGeoserverError(null);
-      } catch (err) {
-        console.error('Error loading travel corridors WFS:', err);
-        if (!cancelled) {
-          setGeoserverError(
-            'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-          );
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    activeTab,
-    selectedProvinceCode,
-    mobilitySlice,
-  ]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || activeTab !== 'travel' || !map.getLayer('travel-routes-line')) {
-      return;
-    }
-    map.setPaintProperty(
-      'travel-routes-casing',
-      'line-width',
-      buildTravelLineWidthExpr(routeFilterMultiplier, true),
-    );
-    map.setPaintProperty(
-      'travel-routes-line',
-      'line-color',
-      buildTravelLineColorExpr(routeFilterMultiplier),
-    );
-    map.setPaintProperty(
-      'travel-routes-line',
-      'line-width',
-      buildTravelLineWidthExpr(routeFilterMultiplier, false),
-    );
-
-    const isDimmed = Boolean(selectedRouteId);
-    map.setPaintProperty(
-      'travel-routes-casing',
-      'line-opacity',
-      isDimmed ? 0.08 : 0.83,
-    );
-    map.setPaintProperty(
-      'travel-routes-line',
-      'line-opacity',
-      isDimmed ? 0.14 : 0.94,
-    );
-    if (map.getLayer('travel-routes-arrows')) {
-      map.setPaintProperty(
-        'travel-routes-arrows',
-        'icon-opacity',
-        isDimmed ? 0.12 : 0.92,
-      );
-    }
-
-    const conditions: ExpressionSpecification[] = [];
-    if (routeMinCommuters > 0) {
-      conditions.push([
-        '>=',
-        ['*', ['coalesce', ['get', 'commuters'], 0], routeFilterMultiplier],
-        routeMinCommuters,
-      ] as unknown as ExpressionSpecification);
-    }
-    const allowedIds = selectTopRouteIds(
-      travelFeatures,
-      routeTopLimit,
-      routeFilterMultiplier,
-      routeMinCommuters,
-      focusedTravelSubdistrict,
-      focusedTravelDirection,
-    );
-    if (allowedIds !== null) {
-      if (allowedIds.size === 0) {
-        conditions.push([
-          '==',
-          ['to-string', ['coalesce', ['get', 'id'], '']],
-          '__none__',
-        ] as unknown as ExpressionSpecification);
-      } else {
-        conditions.push([
-          'in',
-          ['to-string', ['coalesce', ['get', 'id'], ['id']]],
-          ['literal', Array.from(allowedIds)],
-        ] as unknown as ExpressionSpecification);
-      }
-    }
-    const filterExpr =
-      conditions.length > 0
-        ? (['all', ...conditions] as unknown as ExpressionSpecification)
-        : null;
-    for (const layerId of [
-      'travel-routes-casing',
-      'travel-routes-line',
-      'travel-routes-hit',
-      'travel-routes-arrows',
-    ]) {
-      if (map.getLayer(layerId)) {
-        map.setFilter(layerId, filterExpr);
-      }
-    }
-  }, [
-    activeTab,
-    travelFeatures,
-    routeFilterMultiplier,
-    routeMinCommuters,
-    routeTopLimit,
-    focusedTravelSubdistrict,
-    focusedTravelDirection,
-    selectedRouteId,
-  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1973,6 +1693,7 @@ export default function MapView() {
     focusedTravelSubdistrict,
     travelFeatures,
     districts,
+    travelRoutesByIdRef,
   ]);
 
   const loadDistrictsForSlice = useCallback(
@@ -2069,7 +1790,7 @@ export default function MapView() {
         true,
       );
     },
-    [loadDistrictsForSlice],
+    [loadDistrictsForSlice, setSelectedHotspot, setSelectedRouteId],
   );
 
   useEffect(() => {
@@ -2163,7 +1884,7 @@ export default function MapView() {
         });
       }
     },
-    [highlightDistrictByCode],
+    [highlightDistrictByCode, setSelectedHotspot],
   );
 
   const handleCloseMobileFilter = useCallback(() => {
@@ -2181,123 +1902,30 @@ export default function MapView() {
         setCompareSecondary(null);
       }
     },
-    [],
+    [setSelectedHotspot],
   );
 
   const handleCloseDistrict = useCallback(() => setSelectedDistrict(null), []);
   const handleCloseRoute = useCallback(() => {
-    setSelectedRouteId(null);
-    setSelectedRouteBase(null);
-    setOverlappingRouteIds([]);
-  }, []);
+    clearRouteSelection();
+    (
+      mapRef.current?.getSource('hovered-route-highlight') as
+        | GeoJSONSource
+        | undefined
+    )?.setData({ type: 'FeatureCollection', features: [] });
+  }, [clearRouteSelection]);
   const handleCloseHotspot = useCallback(() => {
-    setSelectedHotspot(null);
-    setHotspotMissingInSlice(false);
+    clearHotspotSelection();
     popupRef.current?.remove();
-  }, []);
+  }, [clearHotspotSelection]);
   const handleSelectDistrictFromHotspot = useCallback(
     (district: GeoServerDistrictProps) => {
-      setSelectedHotspot(null);
-      setHotspotMissingInSlice(false);
+      clearHotspotSelection();
       setSelectedDistrict(district);
       void highlightDistrictByCode(district.tam_code);
     },
-    [highlightDistrictByCode],
+    [clearHotspotSelection, highlightDistrictByCode],
   );
-
-  useEffect(() => {
-    if (
-      activeTab !== 'density' ||
-      densityViewMode !== 'circles' ||
-      !selectedHotspot
-    ) {
-      return;
-    }
-    const sliceKey = `${mobilitySlice.densityMonth}:${mobilitySlice.hour}:${mergeHotspots}`;
-    if (hotspotLastSliceKeyRef.current === sliceKey) {
-      return;
-    }
-    const map = mapRef.current;
-    if (!map) return;
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const pt = map.project([selectedHotspot.lng, selectedHotspot.lat]);
-        const url = buildHotspotsFeatureInfoUrl(
-          map,
-          pt,
-          selectedProvinceCode,
-          hotspotEnvScale,
-          0,
-          mobilitySlice,
-          false,
-          mergeHotspots,
-        );
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok || controller.signal.aborted) return;
-        const info = (await res.json()) as FeatureCollection<
-          Geometry,
-          HotspotProps
-        >;
-        if (controller.signal.aborted) return;
-        hotspotLastSliceKeyRef.current = sliceKey;
-        const parsed = parseHotspotFeatureInfo(
-          info,
-          { lng: selectedHotspot.lng, lat: selectedHotspot.lat },
-          filterRef.current,
-        );
-        if (parsed) {
-          setHotspotMissingInSlice(false);
-          setSelectedHotspot(parsed.hotspotData);
-        } else {
-          setHotspotMissingInSlice(true);
-        }
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }, 120);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    activeTab,
-    densityViewMode,
-    selectedHotspot,
-    selectedProvinceCode,
-    hotspotEnvScale,
-    mobilitySlice,
-    mergeHotspots,
-  ]);
-
-  const filteredTravelRoutes = useMemo<TravelRouteStats[]>(() => {
-    const focus = focusedTravelSubdistrict?.trim() || null;
-    const out = allTravelRoutes.filter((r) => {
-      if (focus) {
-        const matches =
-          focusedTravelDirection === 'in'
-            ? r.toName === focus
-            : focusedTravelDirection === 'out'
-              ? r.fromName === focus
-              : r.fromName === focus || r.toName === focus;
-        if (!matches) return false;
-      }
-      if (routeMinCommuters > 0 && r.filteredCommuters < routeMinCommuters) {
-        return false;
-      }
-      return true;
-    });
-    out.sort((a, b) => b.filteredCommuters - a.filteredCommuters);
-    return routeTopLimit > 0 ? out.slice(0, routeTopLimit) : out;
-  }, [
-    allTravelRoutes,
-    routeMinCommuters,
-    routeTopLimit,
-    focusedTravelSubdistrict,
-    focusedTravelDirection,
-  ]);
 
   const selectedProvinceLabel = useMemo(() => {
     if (selectedProvinceCode === 'ALL') {
@@ -2347,71 +1975,11 @@ export default function MapView() {
     setOverlappingRouteIds([]);
     setShowRanking(false);
     setMobileFilterOpen(false);
-  }, []);
-
-  useEffect(() => {
-    if (
-      activeTab !== 'density' ||
-      densityViewMode !== 'circles' ||
-      selectedProvinceCode !== '51' ||
-      !showRanking
-    ) {
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setLoadingHotspotsRanking(true);
-      try {
-        const url = buildTopHotspotsWfsUrl(
-          selectedProvinceCode,
-          hotspotMinDensity,
-          mobilitySlice,
-          filter,
-          mergeHotspots,
-        );
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) return;
-        const fc = (await res.json()) as FeatureCollection<Geometry, HotspotProps>;
-        if (controller.signal.aborted) return;
-        const items = (fc.features ?? []).map((f) => {
-          const p = f.properties;
-          const coords =
-            f.geometry?.type === 'Point'
-              ? (f.geometry.coordinates as [number, number])
-              : null;
-          return {
-            ...p,
-            lng: Number(p.lng ?? coords?.[0] ?? 0),
-            lat: Number(p.lat ?? coords?.[1] ?? 0),
-            density: Number(p.density ?? 0),
-            raw_density: Number(p.raw_density ?? p.density ?? 0),
-          };
-        });
-        setTopHotspots(items);
-      } catch (err) {
-        if ((err as { name?: string })?.name !== 'AbortError') {
-          setTopHotspots([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoadingHotspotsRanking(false);
-        }
-      }
-    }, 150);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
   }, [
-    activeTab,
-    densityViewMode,
-    selectedProvinceCode,
-    showRanking,
-    hotspotMinDensity,
-    mobilitySlice,
-    filter,
-    mergeHotspots,
+    setOverlappingRouteIds,
+    setSelectedRouteBase,
+    setSelectedRouteId,
+    travelRoutesByIdRef,
   ]);
 
   const handleSelectHotspotFromRanking = useCallback((hotspot: HotspotProps) => {
@@ -2427,12 +1995,15 @@ export default function MapView() {
       popupRef.current?.remove();
     }
     setSelectedDistrict(null);
-    hotspotLastSliceKeyRef.current = `${mobilitySliceRef.current.densityMonth}:${mobilitySliceRef.current.hour}:${mergeHotspotsRef.current}`;
-    setHotspotMissingInSlice(false);
+    markHotspotSliceSynced(
+      mobilitySliceRef.current.densityMonth,
+      mobilitySliceRef.current.hour,
+      mergeHotspotsRef.current,
+    );
     setSelectedHotspot(hotspot);
     setShowRanking(false);
     setMobileFilterOpen(false);
-  }, []);
+  }, [markHotspotSliceSynced, setSelectedHotspot]);
 
   const handleStartCompare = useCallback((district: GeoServerDistrictProps) => {
     setComparePrimary(district);
@@ -2454,7 +2025,7 @@ export default function MapView() {
     setSelectedRouteBase(null);
     setMobileFilterOpen(false);
     popupRef.current?.remove();
-  }, []);
+  }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
 
@@ -2647,9 +2218,27 @@ export default function MapView() {
                 | GeoJSONSource
                 | undefined
               )?.setData({ type: 'FeatureCollection', features: [feature] });
+              (
+                map.getSource('hovered-route-highlight') as
+                | GeoJSONSource
+                | undefined
+              )?.setData({ type: 'FeatureCollection', features: [] });
             }
             setSelectedRouteId(route.id);
             setSelectedRouteBase(route);
+          }}
+          onHoverOverlappingRoute={(hovered) => {
+            const hoverSource = mapRef.current?.getSource(
+              'hovered-route-highlight',
+            ) as GeoJSONSource | undefined;
+            if (!hoverSource) return;
+            const feature = hovered
+              ? travelRoutesByIdRef.current.get(hovered.id)
+              : undefined;
+            hoverSource.setData({
+              type: 'FeatureCollection',
+              features: feature ? [feature] : [],
+            });
           }}
           activeSelectedHotspot={activeSelectedHotspot}
           districts={districts}

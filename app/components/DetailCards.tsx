@@ -24,6 +24,9 @@ interface DetailCardsProps {
   onSelectOverlappingRoute?: (
     route: TravelRouteStats & { filteredCommuters: number },
   ) => void;
+  onHoverOverlappingRoute?: (
+    route: (TravelRouteStats & { filteredCommuters: number }) | null,
+  ) => void;
   routeMinCommuters?: number;
   hotspotMinDensity?: number;
   hotspotMissingInSlice?: boolean;
@@ -49,6 +52,7 @@ const DetailCards = memo(function DetailCards({
   selectedRoute,
   overlappingRoutes = [],
   onSelectOverlappingRoute,
+  onHoverOverlappingRoute,
   routeMinCommuters = 0,
   hotspotMinDensity = 0,
   hotspotMissingInSlice = false,
@@ -107,6 +111,7 @@ const DetailCards = memo(function DetailCards({
           route={selectedRoute}
           overlappingRoutes={overlappingRoutes}
           onSelectOverlappingRoute={onSelectOverlappingRoute}
+          onHoverOverlappingRoute={onHoverOverlappingRoute}
           minCommutersThreshold={routeMinCommuters}
           onClose={onCloseRoute}
           onFocusSubdistrict={onFocusTravelSubdistrict}

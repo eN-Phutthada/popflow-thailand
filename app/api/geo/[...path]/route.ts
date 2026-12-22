@@ -1,0 +1,121 @@
+import { type NextRequest, NextResponse } from 'next/server';
+
+const ALLOWED_UPSTREAM_PATHS = new Set(['geonext/wms', 'geonext/ows']);
+const ALLOWED_WMS_REQUESTS = new Set(['getmap', 'getfeatureinfo']);
+const ALLOWED_OWS_REQUESTS = new Set(['getfeature']);
+
+const WFS_RATE_LIMIT_MAX = 120;
+const WFS_RATE_LIMIT_WINDOW_MS = 60_000;
+const wfsRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getUpstreamBaseUrl(): string {
+  const raw =
+    process.env.GEOSERVER_PROXY_TARGET ??
+    process.env.GEOSERVER_INTERNAL_URL ??
+    'http://localhost:8081/geoserver';
+  return raw.replace(/\/+$/, '');
+}
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    return forwarded.split(',')[0]?.trim() || 'unknown';
+  }
+  return req.headers.get('x-real-ip') ?? 'local';
+}
+
+function getParamCI(params: URLSearchParams, name: string): string {
+  const target = name.toLowerCase();
+  for (const [k, v] of params.entries()) {
+    if (k.toLowerCase() === target) return v;
+  }
+  return '';
+}
+
+function checkWfsRateLimit(ip: string): { allowed: boolean; retryAfter: number } {
+  const now = Date.now();
+  if (wfsRateBuckets.size > 500) {
+    for (const [key, bucket] of wfsRateBuckets.entries()) {
+      if (now >= bucket.resetAt) {
+        wfsRateBuckets.delete(key);
+      }
+    }
+  }
+  const existing = wfsRateBuckets.get(ip);
+  if (!existing || now >= existing.resetAt) {
+    wfsRateBuckets.set(ip, { count: 1, resetAt: now + WFS_RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfter: 0 };
+  }
+  if (existing.count >= WFS_RATE_LIMIT_MAX) {
+    return {
+      allowed: false,
+      retryAfter: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count += 1;
+  return { allowed: true, retryAfter: 0 };
+}
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ path: string[] }> },
+) {
+  const { path } = await context.params;
+  const upstreamPath = (path ?? []).join('/');
+  if (!ALLOWED_UPSTREAM_PATHS.has(upstreamPath)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
+  if (upstreamPath === 'geonext/wms' && !ALLOWED_WMS_REQUESTS.has(reqOp)) {
+    return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
+  }
+  if (upstreamPath === 'geonext/ows') {
+    if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
+      return NextResponse.json({ error: 'Forbidden OWS operation' }, { status: 403 });
+    }
+    const rate = checkWfsRateLimit(getClientIp(req));
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfter) } },
+      );
+    }
+  }
+
+  const query = req.nextUrl.searchParams.toString();
+  const targetUrl = `${getUpstreamBaseUrl()}/${upstreamPath}${query ? `?${query}` : ''}`;
+
+  try {
+    const upstreamRes = await fetch(targetUrl, {
+      method: 'GET',
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]),
+    });
+
+    const responseHeaders = new Headers();
+    const contentType = upstreamRes.headers.get('content-type');
+    if (contentType) responseHeaders.set('Content-Type', contentType);
+
+    const cacheControl = upstreamRes.headers.get('cache-control');
+    if (cacheControl) responseHeaders.set('Cache-Control', cacheControl);
+
+    const cacheStatus = upstreamRes.headers.get('x-cache-status');
+    if (cacheStatus) responseHeaders.set('X-Cache-Status', cacheStatus);
+
+    return new NextResponse(upstreamRes.body, {
+      status: upstreamRes.status,
+      headers: responseHeaders,
+    });
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') {
+      return new NextResponse(null, { status: 499 });
+    }
+    if ((err as { name?: string })?.name === 'TimeoutError') {
+      return NextResponse.json({ error: 'Upstream timeout' }, { status: 504 });
+    }
+    return NextResponse.json(
+      { error: 'Upstream spatial service unavailable' },
+      { status: 502 },
+    );
+  }
+}

@@ -6,11 +6,9 @@ import type {
   MenuTab,
   MigrationType,
   MobilitySliceState,
-  PeakHourBucket,
 } from '../types/geo';
 import {
   DEFAULT_MOBILITY_SLICE,
-  formatMobilityProvinceTh,
   proCodeToMobilityProvince,
 } from './dataSources';
 import {
@@ -101,7 +99,8 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network error');
 }
 
-export const GEOSERVER_BASE_URL = process.env.NEXT_PUBLIC_GEOSERVER_URL;
+export const GEOSERVER_BASE_URL =
+  process.env.NEXT_PUBLIC_GEOSERVER_PROXY_PATH ?? '/api/geo';
 export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL;
 
 export const LABELS_TILE_URL =
@@ -121,7 +120,6 @@ export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?se
 
 export const FIXED_POPULATION_STOPS = [0, 2000, 5000, 10000, 18000, 30000, 45000, 65000];
 export const FIXED_HOTSPOT_STOPS = [50, 150, 400, 1200, 4000, 15000, 50000];
-export const FIXED_CLUSTER_STOPS = [100, 300, 800, 2000, 5000, 12000, 25000];
 export const FIXED_ENTRY_EXIT_STOPS = [-6000, -3000, -1000, 0, 1000, 3000, 6000];
 export const FIXED_TRAVEL_STOPS = [0, 1000, 3000, 10000, 40000];
 
@@ -133,12 +131,6 @@ export function resolveEffectiveMigrationParam(
     return slice.entryExitMode === 'net' ? 'present' : slice.entryExitMode;
   }
   return 'present';
-}
-
-export function classifyHourBucket(hour: number): Exclude<PeakHourBucket, 'all'> {
-  if (hour >= 5 && hour <= 10) return 'morning';
-  if (hour >= 11 && hour <= 15) return 'midday';
-  return 'evening';
 }
 
 export function formatHourRange(hour: number): string {
@@ -191,28 +183,6 @@ function buildWmsFeatureInfoUrl(
     ...extra,
   });
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}`;
-}
-
-export const HOTSPOT_CLUSTER_SPLIT_ZOOM = 13.5;
-
-export function buildHotspotsClusterMvtUrl(
-  proCode: string,
-  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
-): string {
-  const province = proCodeToMobilityProvince(proCode);
-  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
-  const params = new URLSearchParams({
-    service: 'WMS',
-    version: '1.1.1',
-    request: 'GetMap',
-    layers: 'geonext:mobility_density_cluster',
-    srs: 'EPSG:3857',
-    width: '512',
-    height: '512',
-    format: 'application/vnd.mapbox-vector-tile',
-    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
-  });
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
 function buildDemographicEnvParts(filter: DemographicFilter): string[] {
@@ -390,28 +360,6 @@ export function parseHotspotFeatureInfo(
       density: liveDensity,
     },
   };
-}
-
-export function buildHotspotPopupHtml(hotspotData: HotspotProps): string {
-  const provinceTh = formatMobilityProvinceTh(
-    hotspotData.pro_th ?? hotspotData.province ?? 'LAMPHUN',
-  );
-  const locationLabel = hotspotData.amp_th
-    ? `<strong>${hotspotData.amp_th}</strong> <span style="color:#6b7280;">${provinceTh}</span>`
-    : Number(hotspotData.merged_count ?? 1) > 1
-      ? `<strong>กลุ่มความหนาแน่น (รวม ${Number(hotspotData.merged_count).toLocaleString()} จุด)</strong> <span style="color:#6b7280;">${provinceTh}</span>`
-      : `<strong>จุดพิกัด ${hotspotData.hotspot_id ?? ''}</strong> <span style="color:#6b7280;">${provinceTh}</span>`;
-
-  const densityText =
-    Number(hotspotData.raw_density ?? hotspotData.density) === 0
-      ? '&lt; 30'
-      : hotspotData.density.toLocaleString();
-
-  return `<div style="color:#111827;font-size:12px;">
-    ${locationLabel}<br/>
-    จำนวนผู้ใช้งาน: <strong>${densityText}</strong> คน/ชั่วโมง<br/>
-    <span style="color:#6b7280;">พิกัด: ${hotspotData.lat.toFixed(5)}, ${hotspotData.lng.toFixed(5)}</span>
-  </div>`;
 }
 
 export function buildTravelCorridorsFeatureInfoUrl(

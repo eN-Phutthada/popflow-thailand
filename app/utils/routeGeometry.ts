@@ -174,42 +174,6 @@ export function createRouteArrowImage(size = 24): {
 }
 
 /**
- * Build a 9-patch rounded-rectangle translucent dark pill background for MapLibre symbol labels.
- */
-export function createLabelPillImage(size = 24): {
-  width: number;
-  height: number;
-  data: Uint8Array;
-} {
-  const data = new Uint8Array(size * size * 4);
-  const r = 6;
-  const minC = r - 0.5;
-  const maxC = size - r - 0.5;
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const cx = Math.max(minC, Math.min(maxC, x));
-      const cy = Math.max(minC, Math.min(maxC, y));
-      const dist = Math.hypot(x - cx, y - cy);
-      const idx = (y * size + x) * 4;
-      if (dist <= r - 0.9) {
-        data[idx] = 15;
-        data[idx + 1] = 23;
-        data[idx + 2] = 42;
-        data[idx + 3] = 220;
-      } else if (dist <= r + 0.1) {
-        data[idx] = 255;
-        data[idx + 1] = 255;
-        data[idx + 2] = 255;
-        data[idx + 3] = 110;
-      }
-    }
-  }
-
-  return { width: size, height: size, data };
-}
-
-/**
  * Find a representative coordinate for a focused subdistrict from route endpoints.
  */
 export function extractFocusedSubdistrictPoint(

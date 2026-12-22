@@ -1,35 +1,3 @@
-export interface DataSourceMeta {
-  provider: string;
-  label: string;
-  isEstimated: boolean;
-}
-
-export const MOBILITY_DATA_SOURCES: Record<
-  'districts' | 'hotspots' | 'travel' | 'entryExit',
-  DataSourceMeta
-> = {
-  districts: {
-    provider: 'Mobility DB',
-    label: 'Mobility DB — การย้ายถิ่นและโครงสร้างประชากรรายตำบล',
-    isEstimated: false,
-  },
-  hotspots: {
-    provider: 'Mobility DB',
-    label: 'Mobility DB — ความหนาแน่นระดับ Grid รายชั่วโมง',
-    isEstimated: false,
-  },
-  travel: {
-    provider: 'Mobility DB',
-    label: 'Mobility DB — เส้นทางการเดินทาง Origin–Destination รายชั่วโมง',
-    isEstimated: false,
-  },
-  entryExit: {
-    provider: 'Mobility DB',
-    label: 'Mobility DB — เปรียบเทียบย้ายเข้า (migrate-in) กับย้ายออก (migrate-out) รายตำบล',
-    isEstimated: false,
-  },
-};
-
 export type MigrationType =
   | 'present'
   | 'migrate-in'
