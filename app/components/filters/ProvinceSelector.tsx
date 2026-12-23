@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MenuTab, ProvinceOption } from '../../types/geo';
+import { MOBILITY_LAYER_AVAILABILITY } from '../../utils/dataSources';
 
 interface ProvinceSelectorProps {
   provinces: ProvinceOption[];
@@ -18,11 +19,13 @@ function hasDataForProvince(
   activeTab: MenuTab,
   densityViewMode: 'polygon' | 'circles',
 ): boolean {
-  if (activeTab === 'travel') return true;
+  const avail = MOBILITY_LAYER_AVAILABILITY[proCode];
+  if (!avail) return false;
+  if (activeTab === 'travel') return avail.odTrips;
   if (activeTab === 'density' && densityViewMode === 'circles') {
-    return proCode === '51';
+    return avail.densityGrid;
   }
-  return proCode === '50' || proCode === '45';
+  return avail.migration;
 }
 
 const QUICK_PROVINCES = [
@@ -102,9 +105,7 @@ export default function ProvinceSelector({
               className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-center text-[11px] font-semibold transition-colors ${
                 isSelected
                   ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
-                  : hasData
-                    ? 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                    : 'border-zinc-200/80 bg-zinc-50/60 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900'
               }`}
             >
               <span

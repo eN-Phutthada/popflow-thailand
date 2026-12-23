@@ -165,7 +165,7 @@ export default function DemographicBreakdownSection({
           <div className="mb-1 flex items-center justify-between font-semibold text-zinc-700">
             <span>สัดส่วนเพศ</span>
           </div>
-          <div className="mb-1.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-200">
+          <div className="mb-1 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-200">
             <div
               className="h-full bg-sky-600 transition-all duration-300"
               style={{ width: `${Math.min(100, Math.max(0, malePct))}%` }}
@@ -176,7 +176,7 @@ export default function DemographicBreakdownSection({
             />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5 text-zinc-900 ring-1 ring-zinc-200/70">
+            <div className="rounded-lg bg-zinc-50 px-2.5 py-1 text-zinc-900 ring-1 ring-zinc-200/70">
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-sky-600" />
@@ -190,7 +190,7 @@ export default function DemographicBreakdownSection({
                 {maleCount.toLocaleString()} คน
               </div>
             </div>
-            <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5 text-zinc-900 ring-1 ring-zinc-200/70">
+            <div className="rounded-lg bg-zinc-50 px-2.5 py-1 text-zinc-900 ring-1 ring-zinc-200/70">
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-rose-400" />
@@ -219,7 +219,7 @@ export default function DemographicBreakdownSection({
               return (
                 <div
                   key={age.label}
-                  className={`rounded-lg border px-2 py-1.5 ${
+                  className={`rounded-lg border px-2 py-1 ${
                     isTop
                       ? 'border-violet-300 bg-violet-50/50'
                       : 'border-zinc-200/80 bg-zinc-50/50'
@@ -266,7 +266,7 @@ export default function DemographicBreakdownSection({
               return (
                 <div
                   key={aff.label}
-                  className={`rounded-lg px-2 py-1.5 text-xs ring-1 ${
+                  className={`rounded-lg px-2 py-1 text-xs ring-1 ${
                     isTop
                       ? 'bg-violet-50/50 ring-violet-300'
                       : 'bg-zinc-50 ring-zinc-200/70'

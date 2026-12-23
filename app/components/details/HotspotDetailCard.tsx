@@ -1,6 +1,7 @@
 'use client';
 
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
+import { useHourlyTrend } from '../../hooks/useHourlyTrend';
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import {
   formatMobilityMonthTh,
@@ -9,6 +10,7 @@ import {
 import type { HotspotProps } from '../../utils/geoserver';
 import CloseIcon from './CloseIcon';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
+import HourlySparkline from './HourlySparkline';
 
 interface HotspotDetailCardProps {
   hotspot: HotspotProps;
@@ -17,6 +19,9 @@ interface HotspotDetailCardProps {
   filter?: DemographicFilter;
   minDensityThreshold?: number;
   missingInSlice?: boolean;
+  currentHour?: number;
+  mergeHotspots?: boolean;
+  onSelectHour?: (hour: number) => void;
   onClose: () => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
 }
@@ -28,6 +33,9 @@ export default function HotspotDetailCard({
   filter,
   minDensityThreshold = 0,
   missingInSlice = false,
+  currentHour = hotspot.hour ?? 8,
+  mergeHotspots = true,
+  onSelectHour,
   onClose,
   onSelectDistrict,
 }: HotspotDetailCardProps) {
@@ -49,12 +57,20 @@ export default function HotspotDetailCard({
   const provinceText = formatMobilityProvinceTh(
     hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN',
   );
+  const hourlyTrend = useHourlyTrend({
+    kind: 'hotspot',
+    proCode: hotspot.pro_code ?? '51',
+    targetId: hotspot.hotspot_id,
+    sliceKey: hotspot.month ?? '202510',
+    mergeHotspots,
+    filter,
+  });
 
   return (
     <div
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
@@ -73,12 +89,12 @@ export default function HotspotDetailCard({
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
       </div>
-      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
+      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2">
         <div>
-          <h2 className="text-base font-bold text-zinc-900 md:text-lg">
+          <h2 className="text-base font-bold text-zinc-900">
             {title}
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             {provinceText} • ความหนาแน่นระดับ Grid รายชั่วโมง
           </p>
           {mergedCount > 1 && (
@@ -97,12 +113,17 @@ export default function HotspotDetailCard({
         </button>
       </div>
 
-      <div className="mt-2.5 space-y-2.5 text-xs">
-        <div className="rounded-lg bg-zinc-50 px-2.5 py-2">
-          <div className="text-[11px] text-zinc-500">
-            {isDemographicFiltered
-              ? 'จำนวนผู้ใช้งานระดับพิกัด (ตามตัวกรอง)'
-              : 'จำนวนผู้ใช้งานระดับพิกัด'}
+      <div className="mt-2 space-y-1.5 text-xs">
+        <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+            <span>
+              {isDemographicFiltered
+                ? 'จำนวนผู้ใช้งาน (ตามตัวกรอง)'
+                : 'จำนวนผู้ใช้งานระดับพิกัด'}
+            </span>
+            <span className="font-mono text-[10px] font-medium text-zinc-500">
+              {Number(hotspot.lat).toFixed(5)}, {Number(hotspot.lng).toFixed(5)}
+            </span>
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
             {Number(hotspot.raw_density ?? hotspot.density) === 0
@@ -142,12 +163,16 @@ export default function HotspotDetailCard({
           )}
         </div>
 
-        <div className="flex justify-between text-xs text-zinc-600">
-          <span>พิกัด (Lat, Lng)</span>
-          <span className="font-mono font-semibold text-zinc-900">
-            {Number(hotspot.lat).toFixed(5)}, {Number(hotspot.lng).toFixed(5)}
-          </span>
-        </div>
+        <HourlySparkline
+          bars={hourlyTrend.bars}
+          currentHour={currentHour}
+          peakHour={hourlyTrend.peakHour}
+          peakValue={hourlyTrend.peakValue}
+          maxValue={hourlyTrend.maxValue}
+          unit="คน/ชม."
+          loading={hourlyTrend.loading}
+          onSelectHour={onSelectHour}
+        />
 
         <DemographicBreakdownSection data={hotspot} filter={filter} />
 
@@ -161,7 +186,7 @@ export default function HotspotDetailCard({
           </button>
         )}
 
-        <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-400">
+        <p className="border-t border-zinc-200 pt-1.5 text-[11px] text-zinc-400">
           ที่มา: ข้อมูลความหนาแน่นระดับพิกัด •{' '}
           {formatMobilityMonthTh(hotspot.month ?? '202510')}
         </p>

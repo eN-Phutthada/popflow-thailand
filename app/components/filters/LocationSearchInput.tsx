@@ -176,8 +176,11 @@ export default function LocationSearchInput({
   return (
     <div ref={wrapperRef} className="relative">
       <input
+        id="filter-location-search"
+        name="locationSearch"
         type="text"
         role="combobox"
+        aria-label="ค้นหาจังหวัด อำเภอ หรือตำบล"
         aria-controls="filter-search-listbox"
         aria-expanded={showSuggestions && searchLower.length > 0}
         aria-activedescendant={

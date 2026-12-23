@@ -191,10 +191,15 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       </div>
 
       <div className="mt-3">
-        <label className="mb-1 block text-xs font-medium text-zinc-600">
+        <label
+          htmlFor="compare-secondary-district"
+          className="mb-1 block text-xs font-medium text-zinc-600"
+        >
           เลือกตำบลที่ 2 เพื่อเปรียบเทียบกับ ต.{primary.tam_th}
         </label>
         <select
+          id="compare-secondary-district"
+          name="secondaryDistrict"
           value={secondary?.tam_code ?? ''}
           onChange={(e) => {
             const found = options.find((d) => d.tam_code === e.target.value);

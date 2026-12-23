@@ -30,6 +30,10 @@ interface DetailCardsProps {
   routeMinCommuters?: number;
   hotspotMinDensity?: number;
   hotspotMissingInSlice?: boolean;
+  currentHour?: number;
+  tripDate?: string;
+  mergeHotspots?: boolean;
+  onSelectHour?: (hour: number) => void;
   activeSelectedHotspot: HotspotProps | null;
   districts: GeoServerDistrictProps[];
   isDemographicFiltered: boolean;
@@ -40,7 +44,9 @@ interface DetailCardsProps {
   onCloseRoute: () => void;
   onCloseHotspot: () => void;
   onSelectDistrictFromHotspot: (district: GeoServerDistrictProps) => void;
+  onSelectMonth?: (month: string) => void;
   onStartCompare?: (district: GeoServerDistrictProps) => void;
+  onStartCompareMonths?: (district: GeoServerDistrictProps) => void;
   onFocusTravelSubdistrict?: (subdistrictName: string) => void;
 }
 
@@ -56,6 +62,10 @@ const DetailCards = memo(function DetailCards({
   routeMinCommuters = 0,
   hotspotMinDensity = 0,
   hotspotMissingInSlice = false,
+  currentHour,
+  tripDate,
+  mergeHotspots = true,
+  onSelectHour,
   activeSelectedHotspot,
   districts,
   isDemographicFiltered,
@@ -66,7 +76,9 @@ const DetailCards = memo(function DetailCards({
   onCloseRoute,
   onCloseHotspot,
   onSelectDistrictFromHotspot,
+  onSelectMonth,
   onStartCompare,
+  onStartCompareMonths,
   onFocusTravelSubdistrict,
 }: DetailCardsProps) {
   const matchedHotspotDistrict = useMemo(
@@ -101,8 +113,10 @@ const DetailCards = memo(function DetailCards({
           filter={filter}
           filteredPop={selectedFilteredPop}
           entryExit={selectedEntryExit}
+          onSelectMonth={onSelectMonth}
           onClose={onCloseDistrict}
           onStartCompare={onStartCompare}
+          onStartCompareMonths={onStartCompareMonths}
         />
       )}
 
@@ -113,6 +127,9 @@ const DetailCards = memo(function DetailCards({
           onSelectOverlappingRoute={onSelectOverlappingRoute}
           onHoverOverlappingRoute={onHoverOverlappingRoute}
           minCommutersThreshold={routeMinCommuters}
+          tripDate={tripDate}
+          filter={filter}
+          onSelectHour={onSelectHour}
           onClose={onCloseRoute}
           onFocusSubdistrict={onFocusTravelSubdistrict}
         />
@@ -129,6 +146,9 @@ const DetailCards = memo(function DetailCards({
             filter={filter}
             minDensityThreshold={hotspotMinDensity}
             missingInSlice={hotspotMissingInSlice}
+            currentHour={currentHour}
+            mergeHotspots={mergeHotspots}
+            onSelectHour={onSelectHour}
             onClose={onCloseHotspot}
             onSelectDistrict={onSelectDistrictFromHotspot}
           />

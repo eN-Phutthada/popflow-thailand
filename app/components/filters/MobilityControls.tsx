@@ -33,10 +33,6 @@ export default function MobilityControls({
     MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode] ??
     MOBILITY_LAYER_AVAILABILITY.ALL;
 
-  const showHour =
-    activeTab === 'travel' ||
-    (activeTab === 'density' && densityViewMode === 'circles');
-
   const showMigrationMissingBanner =
     (activeTab === 'entry-exit' ||
       (activeTab === 'density' && densityViewMode === 'polygon')) &&
@@ -51,10 +47,15 @@ export default function MobilityControls({
     <div className="space-y-2 border-t border-zinc-200 pt-2">
       {activeTab === 'travel' && (
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+          <label
+            htmlFor="filter-trip-date"
+            className="mb-1 block text-[11px] font-semibold text-zinc-700"
+          >
             วันที่เดินทาง (ก.ย. 68)
           </label>
           <select
+            id="filter-trip-date"
+            name="tripDate"
             value={mobilitySlice.tripDate}
             onChange={(e) =>
               update({ tripDate: e.target.value || '2025-09-01' })
@@ -74,26 +75,6 @@ export default function MobilityControls({
         </div>
       )}
 
-      {showHour && (
-        <div>
-          <div className="mb-1 flex items-center justify-between text-xs font-semibold text-zinc-700">
-            <span>ชั่วโมงข้อมูล</span>
-            <span className="font-mono font-bold text-zinc-900 tabular-nums">
-              {String(mobilitySlice.hour).padStart(2, '0')}:00 น.
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={23}
-            step={1}
-            value={mobilitySlice.hour}
-            onChange={(e) => update({ hour: Number(e.target.value) })}
-            className="modern-range w-full cursor-pointer"
-          />
-        </div>
-      )}
-
       {activeTab !== 'travel' &&
         !(activeTab === 'density' && densityViewMode === 'circles') && (
           <div
@@ -102,10 +83,15 @@ export default function MobilityControls({
             }`}
           >
             <div>
-              <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+              <label
+                htmlFor="filter-migration-month"
+                className="mb-1 block text-[11px] font-semibold text-zinc-700"
+              >
                 เดือนข้อมูล
               </label>
               <select
+                id="filter-migration-month"
+                name="migrationMonth"
                 value={mobilitySlice.migrationMonth}
                 onChange={(e) => update({ migrationMonth: e.target.value })}
                 className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
@@ -119,10 +105,15 @@ export default function MobilityControls({
             </div>
             {activeTab === 'entry-exit' && (
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+                <label
+                  htmlFor="filter-entry-exit-mode"
+                  className="mb-1 block text-[11px] font-semibold text-zinc-700"
+                >
                   ประเภทการย้ายถิ่น
                 </label>
                 <select
+                  id="filter-entry-exit-mode"
+                  name="entryExitMode"
                   value={mobilitySlice.entryExitMode}
                   onChange={(e) =>
                     update({

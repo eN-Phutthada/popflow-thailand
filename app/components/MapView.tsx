@@ -1,9 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
+  addProtocol,
   type ExpressionSpecification,
   type GeoJSONSource,
+  type IControl,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
@@ -11,8 +14,16 @@ import {
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
 import type { FeatureCollection, Geometry } from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import {
+  BASEMAP_PMTILES_URL,
+  BASEMAP_VECTOR_SOURCE_ID,
+  buildBasemapVectorLayers,
+  DARK_VECTOR_LAYER_IDS,
+  LIGHT_VECTOR_LAYER_IDS,
+} from '../utils/basemapStyles';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -35,6 +46,7 @@ import {
   type TravelFocusDirection,
 } from '../utils/routeGeometry';
 import {
+  type BasemapMode,
   buildDistrictsFeatureInfoUrl,
   buildDistrictsWfsUrl,
   buildDistrictsWmsUrl,
@@ -60,6 +72,7 @@ import {
   parseHotspotFeatureInfo,
   readSessionCache,
   resolveEffectiveMigrationParam,
+  SATELLITE_ATTRIBUTION,
   SATELLITE_TILE_URL,
   SCOPED_PROVINCE_CODES,
   writeSessionCache,
@@ -79,15 +92,28 @@ import {
   MOBILITY_PROVINCE_CODE_BY_EN,
   type MobilitySliceState,
 } from '../utils/dataSources';
-import CompareDistrictsCard from './CompareDistrictsCard';
 import DetailCards from './DetailCards';
 import FilterPanel from './FilterPanel';
 import MapLegend from './MapLegend';
 import MapBanners from './MapBanners';
-import MapContextMenu, { type MapContextMenuState } from './MapContextMenu';
-import RankingPanel from './RankingPanel';
-import SecondaryFilterPanel from './SecondaryFilterPanel';
+import type { MapContextMenuState } from './MapContextMenu';
 import SidebarPanel from './SidebarPanel';
+
+const CompareDistrictsCard = dynamic(() => import('./CompareDistrictsCard'), {
+  ssr: false,
+});
+const CompareMonthsCard = dynamic(() => import('./CompareMonthsCard'), {
+  ssr: false,
+});
+const RankingPanel = dynamic(() => import('./RankingPanel'), {
+  ssr: false,
+});
+const SecondaryFilterPanel = dynamic(() => import('./SecondaryFilterPanel'), {
+  ssr: false,
+});
+const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
+  ssr: false,
+});
 
 export default function MapView() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +129,10 @@ export default function MapView() {
   const districtsByCodeRef = useRef<Map<string, GeoServerDistrictProps>>(
     new Map(),
   );
+  const rawGeoJsonRef = useRef<FeatureCollection<
+    Geometry,
+    GeoServerDistrictProps
+  > | null>(null);
   const filterRef = useRef<DemographicFilter>(DEFAULT_DEMOGRAPHIC_FILTER);
   const activeTabRef = useRef<MenuTab>('density');
   const densityViewModeRef = useRef<'polygon' | 'circles'>('polygon');
@@ -126,6 +156,9 @@ export default function MapView() {
   });
   const failedWmsSourcesRef = useRef<Set<string>>(new Set());
 
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>(
+    SATELLITE_TILE_URL ? 'satellite' : 'light',
+  );
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [secondaryFilterOpen, setSecondaryFilterOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<MapContextMenuState | null>(
@@ -141,6 +174,8 @@ export default function MapView() {
   const [mobilitySlice, setMobilitySlice] = useState<MobilitySliceState>(
     DEFAULT_MOBILITY_SLICE,
   );
+  const [isTimelapsePlaying, setIsTimelapsePlaying] = useState<boolean>(false);
+  const [timelapseSpeed, setTimelapseSpeed] = useState<1 | 2>(1);
   const [routeMinCommuters, setRouteMinCommuters] = useState<number>(0);
   const [routeTopLimit, setRouteTopLimit] = useState<number>(30);
   const [focusedTravelSubdistrict, setFocusedTravelSubdistrict] = useState<string | null>(null);
@@ -149,6 +184,8 @@ export default function MapView() {
   const [comparePrimary, setComparePrimary] =
     useState<GeoServerDistrictProps | null>(null);
   const [compareSecondary, setCompareSecondary] =
+    useState<GeoServerDistrictProps | null>(null);
+  const [compareMonthsDistrict, setCompareMonthsDistrict] =
     useState<GeoServerDistrictProps | null>(null);
 
   const [activeTab, setActiveTab] = useState<MenuTab>('density');
@@ -245,6 +282,7 @@ export default function MapView() {
 
   const {
     travelFeatures,
+    loadingTravelRoutes,
     travelRoutesByIdRef,
     routeFilterMultiplier,
     routeFilterMultiplierRef,
@@ -287,6 +325,15 @@ export default function MapView() {
 
     setWorkerUrl('/maplibre-gl-worker.mjs');
 
+    if (
+      BASEMAP_PMTILES_URL &&
+      !(globalThis as { __pmtilesReady?: boolean }).__pmtilesReady
+    ) {
+      const protocol = new Protocol();
+      addProtocol('pmtiles', protocol.tile);
+      (globalThis as { __pmtilesReady?: boolean }).__pmtilesReady = true;
+    }
+
     const softwareWebGL = isSoftwareWebGL();
 
     const map = new MapLibreMap({
@@ -311,13 +358,25 @@ export default function MapView() {
       style: {
         version: 8,
         sources: {
+          ...(BASEMAP_PMTILES_URL
+            ? {
+              [BASEMAP_VECTOR_SOURCE_ID]: {
+                type: 'vector' as const,
+                url: `pmtiles://${BASEMAP_PMTILES_URL}`,
+                attribution: '© OpenStreetMap contributors',
+              },
+            }
+            : {}),
           ...(SATELLITE_TILE_URL
             ? {
               satellite: {
                 type: 'raster' as const,
                 tiles: [SATELLITE_TILE_URL],
                 tileSize: 256,
-                maxzoom: 19,
+                maxzoom: SATELLITE_TILE_URL.includes('eox.at') ? 14 : 18,
+                ...(SATELLITE_ATTRIBUTION
+                  ? { attribution: SATELLITE_ATTRIBUTION }
+                  : {}),
               },
             }
             : {}),
@@ -343,17 +402,27 @@ export default function MapView() {
             id: 'background-layer',
             type: 'background',
             paint: {
-              'background-color': '#1e293b',
+              'background-color': SATELLITE_TILE_URL ? '#1e293b' : '#f4f4f5',
             },
             layout: {
               visibility: 'visible',
             },
           },
-          {
-            id: 'satellite-layer',
-            type: 'raster',
-            source: 'satellite',
-          },
+          ...(BASEMAP_PMTILES_URL
+            ? buildBasemapVectorLayers('light')
+            : []),
+          ...(SATELLITE_TILE_URL
+            ? [
+              {
+                id: 'satellite-layer',
+                type: 'raster' as const,
+                source: 'satellite',
+                layout: {
+                  visibility: 'visible' as const,
+                },
+              },
+            ]
+            : []),
           ...(LABELS_TILE_URL
             ? [
               {
@@ -377,6 +446,41 @@ export default function MapView() {
 
     map.scrollZoom.setWheelZoomRate(1 / 600);
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    const fitProvinceControl: IControl = {
+      onAdd(m) {
+        const container = document.createElement('div');
+        container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = 'ซูมกลับพอดีจังหวัด';
+        btn.setAttribute('aria-label', 'ซูมกลับพอดีจังหวัด');
+        btn.style.display = 'flex';
+        btn.style.alignItems = 'center';
+        btn.style.justifyContent = 'center';
+        btn.innerHTML =
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
+        btn.onclick = () => {
+          const fc = rawGeoJsonRef.current;
+          const bbox = fc ? computeCollectionBbox(fc) : null;
+          if (bbox) {
+            m.fitBounds(bbox, {
+              padding: getResponsiveMapPadding(),
+              maxZoom: 12.2,
+              duration: 750,
+              bearing: 0,
+              pitch: 0,
+              easing: easeOutCubic,
+            });
+          } else {
+            m.easeTo({ bearing: 0, pitch: 0, duration: 500 });
+          }
+        };
+        container.appendChild(btn);
+        return container;
+      },
+      onRemove() { },
+    };
+    map.addControl(fitProvinceControl, 'top-right');
     // map.addControl(new AttributionControl(), 'bottom-left');
     map.addControl(new ScaleControl(), 'bottom-left');
 
@@ -561,6 +665,37 @@ export default function MapView() {
           paint: {
             'raster-opacity': 1,
             'raster-fade-duration': 150,
+          },
+        });
+
+        map.addSource('selected-hotspot-highlight', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+
+        map.addLayer({
+          id: 'hotspots-selected-halo',
+          type: 'circle',
+          source: 'selected-hotspot-highlight',
+          paint: {
+            'circle-radius': 15,
+            'circle-color': 'transparent',
+            'circle-stroke-color': '#0f172a',
+            'circle-stroke-width': 5,
+            'circle-stroke-opacity': 0.75,
+          },
+        });
+
+        map.addLayer({
+          id: 'hotspots-selected-ring',
+          type: 'circle',
+          source: 'selected-hotspot-highlight',
+          paint: {
+            'circle-radius': 15,
+            'circle-color': 'transparent',
+            'circle-stroke-color': '#facc15',
+            'circle-stroke-width': 2.5,
+            'circle-stroke-opacity': 1,
           },
         });
 
@@ -1567,20 +1702,23 @@ export default function MapView() {
     setSelectedHotspot(null);
     setComparePrimary(null);
     setCompareSecondary(null);
+    setCompareMonthsDistrict(null);
     popupRef.current?.remove();
     if (tab === 'travel') {
       setSelectedDistrict(null);
     } else {
+      setIsTimelapsePlaying(false);
       setSelectedRouteId(null);
       setSelectedRouteBase(null);
     }
   }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
 
   useEffect(() => {
+    rawGeoJsonRef.current = rawGeoJson;
     districtsByCodeRef.current = new Map(
       districts.map((d) => [d.tam_code, d]),
     );
-  }, [districts]);
+  }, [rawGeoJson, districts]);
 
   useEffect(() => {
     selectedTamCodeRef.current = selectedDistrict?.tam_code ?? null;
@@ -1617,6 +1755,89 @@ export default function MapView() {
 
   useEffect(() => {
     const map = mapRef.current;
+    const src = map?.getSource('selected-hotspot-highlight') as
+      | GeoJSONSource
+      | undefined;
+    if (!map || !src) return;
+    if (
+      activeTab === 'density' &&
+      densityViewMode === 'circles' &&
+      activeSelectedHotspot &&
+      Number.isFinite(activeSelectedHotspot.lng) &&
+      Number.isFinite(activeSelectedHotspot.lat)
+    ) {
+      const d = Math.max(0, Number(activeSelectedHotspot.density ?? 0));
+      const stops = [50, 150, 400, 1200, 4000, 15000, 50000];
+      const interpPx = (sizes: number[]) => {
+        if (d >= stops[stops.length - 1]) return sizes[sizes.length - 1];
+        if (d <= stops[0]) return sizes[0];
+        for (let i = 0; i < stops.length - 1; i++) {
+          if (d >= stops[i] && d <= stops[i + 1]) {
+            const t = (d - stops[i]) / (stops[i + 1] - stops[i]);
+            return sizes[i] + t * (sizes[i + 1] - sizes[i]);
+          }
+        }
+        return sizes[0];
+      };
+      const rFar = interpPx([1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0]) / 2 + 2;
+      const rMid = interpPx([1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4]) / 2 + 2;
+
+      const radiusMeters = Math.max(6, 3 * Math.sqrt(d / 50));
+      const cosLat = Math.cos((activeSelectedHotspot.lat * Math.PI) / 180);
+      // Match GeoServer SLD ScaleDenominator breakpoints (0.00028 m/px, 512px MapLibre tiles)
+      const mPerPxZoom0 = 78271.51696 * cosLat;
+      const zMid = Math.log2(mPerPxZoom0 / (60000 * 0.00028));
+      const zMeter = Math.log2(mPerPxZoom0 / (35000 * 0.00028));
+      const rAtMeter = radiusMeters / (mPerPxZoom0 / Math.pow(2, zMeter));
+      const rAt18 = radiusMeters / (mPerPxZoom0 / Math.pow(2, 18));
+
+      const radiusExpr = [
+        'interpolate',
+        ['exponential', 2],
+        ['zoom'],
+        10,
+        rFar,
+        zMid - 0.01,
+        rFar,
+        zMid,
+        rMid,
+        zMeter - 0.01,
+        rMid,
+        zMeter,
+        rAtMeter + 1.5,
+        18,
+        rAt18 + 1.5,
+      ] as unknown as ExpressionSpecification;
+
+      for (const layerId of ['hotspots-selected-halo', 'hotspots-selected-ring']) {
+        if (map.getLayer(layerId)) {
+          map.setPaintProperty(layerId, 'circle-radius', radiusExpr);
+        }
+      }
+
+      src.setData({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [
+                activeSelectedHotspot.lng,
+                activeSelectedHotspot.lat,
+              ],
+            },
+            properties: {},
+          },
+        ],
+      });
+    } else {
+      src.setData({ type: 'FeatureCollection', features: [] });
+    }
+  }, [activeTab, densityViewMode, activeSelectedHotspot]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map) return;
 
     for (const marker of endpointMarkersRef.current) {
@@ -1639,16 +1860,16 @@ export default function MapView() {
       (() => {
         const matched = focusedTravelSubdistrict
           ? districts.find(
-              (d) =>
-                d.tam_th === focusedTravelSubdistrict ||
-                d.tam_en === focusedTravelSubdistrict,
-            )
+            (d) =>
+              d.tam_th === focusedTravelSubdistrict ||
+              d.tam_en === focusedTravelSubdistrict,
+          )
           : undefined;
         return matched && matched.center_lng && matched.center_lat
           ? ([Number(matched.center_lng), Number(matched.center_lat)] as [
-              number,
-              number,
-            ])
+            number,
+            number,
+          ])
           : null;
       })(),
     );
@@ -1895,6 +2116,7 @@ export default function MapView() {
     (mode: 'polygon' | 'circles') => {
       setDensityViewMode(mode);
       if (mode === 'polygon') {
+        setIsTimelapsePlaying(false);
         setSelectedHotspot(null);
       } else {
         setSelectedDistrict(null);
@@ -1910,8 +2132,8 @@ export default function MapView() {
     clearRouteSelection();
     (
       mapRef.current?.getSource('hovered-route-highlight') as
-        | GeoJSONSource
-        | undefined
+      | GeoJSONSource
+      | undefined
     )?.setData({ type: 'FeatureCollection', features: [] });
   }, [clearRouteSelection]);
   const handleCloseHotspot = useCallback(() => {
@@ -2008,16 +2230,61 @@ export default function MapView() {
   const handleStartCompare = useCallback((district: GeoServerDistrictProps) => {
     setComparePrimary(district);
     setCompareSecondary(null);
+    setCompareMonthsDistrict(null);
     setShowRanking(false);
   }, []);
+
+  const handleStartCompareMonths = useCallback(
+    (district: GeoServerDistrictProps) => {
+      setCompareMonthsDistrict(district);
+      setComparePrimary(null);
+      setCompareSecondary(null);
+      setShowRanking(false);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const usesHour =
+      activeTab === 'travel' ||
+      (activeTab === 'density' && densityViewMode === 'circles');
+    if (!isTimelapsePlaying || !usesHour) return;
+
+    const isWaitingForData =
+      (activeTab === 'travel' && loadingTravelRoutes) ||
+      (activeTab === 'density' &&
+        densityViewMode === 'circles' &&
+        loadingHotspots);
+    if (isWaitingForData) return;
+
+    const delayMs = timelapseSpeed === 2 ? 750 : 1400;
+    const timer = setTimeout(() => {
+      setMobilitySlice((prev) => ({
+        ...prev,
+        hour: (prev.hour + 1) % 24,
+      }));
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [
+    isTimelapsePlaying,
+    timelapseSpeed,
+    activeTab,
+    densityViewMode,
+    loadingTravelRoutes,
+    loadingHotspots,
+    mobilitySlice.hour,
+  ]);
 
   const handleResetAll = useCallback(() => {
     setFilter(DEFAULT_DEMOGRAPHIC_FILTER);
     setHotspotMinDensity(0);
     setRouteMinCommuters(0);
+    setIsTimelapsePlaying(false);
     setMobilitySlice(DEFAULT_MOBILITY_SLICE);
     setComparePrimary(null);
     setCompareSecondary(null);
+    setCompareMonthsDistrict(null);
     setShowRanking(false);
     setSelectedDistrict(null);
     setSelectedHotspot(null);
@@ -2026,6 +2293,210 @@ export default function MapView() {
     setMobileFilterOpen(false);
     popupRef.current?.remove();
   }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
+
+  const travelTotalTrips = useMemo(
+    () => filteredTravelRoutes.reduce((sum, r) => sum + r.filteredCommuters, 0),
+    [filteredTravelRoutes],
+  );
+
+  const handleToggleMobileFilter = useCallback(() => {
+    setMobileFilterOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setSelectedDistrict(null);
+        setSelectedHotspot(null);
+        setSelectedRouteId(null);
+        setSelectedRouteBase(null);
+        popupRef.current?.remove();
+      }
+      return next;
+    });
+  }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
+
+  const handleToggleRanking = useCallback(() => {
+    setShowRanking((prev) => {
+      const next = !prev;
+      if (next) {
+        setComparePrimary(null);
+        setCompareSecondary(null);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleClearFocusedTravelSubdistrict = useCallback(() => {
+    setFocusedTravelSubdistrict(null);
+    setFocusedTravelDirection('all');
+  }, []);
+
+  const handleToggleSecondary = useCallback(() => {
+    setSecondaryFilterOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseSecondary = useCallback(() => {
+    setSecondaryFilterOpen(false);
+  }, []);
+
+  const handleSwitchToCircles = useCallback(() => {
+    handleTabChange('density');
+    handleDensityViewModeChange('circles');
+  }, [handleDensityViewModeChange, handleTabChange]);
+
+  const handleSwitchToTravel = useCallback(() => {
+    handleTabChange('travel');
+  }, [handleTabChange]);
+
+  const handleRetryGeoserver = useCallback(() => {
+    void retryGeoserverConnection();
+  }, [retryGeoserverConnection]);
+
+  const handleDismissGeoserverError = useCallback(() => {
+    setGeoserverError(null);
+  }, [setGeoserverError]);
+
+  const handleDismissSoftwareNotice = useCallback(() => {
+    setSoftwareRendererNotice(false);
+  }, []);
+
+  const handleHourChange = useCallback((hour: number) => {
+    setMobilitySlice((prev) => ({ ...prev, hour }));
+  }, []);
+
+  const handleSelectMonth = useCallback((month: string) => {
+    setMobilitySlice((prev) => ({ ...prev, migrationMonth: month }));
+  }, []);
+
+  const handleToggleTimelapse = useCallback(() => {
+    setIsTimelapsePlaying((prev) => !prev);
+  }, []);
+
+  const handleStopTimelapse = useCallback(() => {
+    setIsTimelapsePlaying(false);
+  }, []);
+
+  const handleMergeHotspotsChange = useCallback(
+    (merged: boolean) => {
+      setMergeHotspots(merged);
+      setSelectedHotspot(null);
+      popupRef.current?.remove();
+    },
+    [setSelectedHotspot],
+  );
+
+  const handleSelectDistrictFromRanking = useCallback(
+    (d: GeoServerDistrictProps) => {
+      setShowRanking(false);
+      handleSelectDistrict(d);
+    },
+    [handleSelectDistrict],
+  );
+
+  const handleCloseRanking = useCallback(() => {
+    setShowRanking(false);
+  }, []);
+
+  const handleCloseCompareMonths = useCallback(() => {
+    setCompareMonthsDistrict(null);
+  }, []);
+
+  const handleCloseCompareDistricts = useCallback(() => {
+    setComparePrimary(null);
+    setCompareSecondary(null);
+  }, []);
+
+  const handleSelectOverlappingRoute = useCallback(
+    (route: TravelRouteStats) => {
+      const feature = travelRoutesByIdRef.current.get(route.id);
+      const map = mapRef.current;
+      if (map && feature) {
+        (
+          map.getSource('selected-route-highlight') as
+          | GeoJSONSource
+          | undefined
+        )?.setData({ type: 'FeatureCollection', features: [feature] });
+        (
+          map.getSource('hovered-route-highlight') as
+          | GeoJSONSource
+          | undefined
+        )?.setData({ type: 'FeatureCollection', features: [] });
+      }
+      setSelectedRouteId(route.id);
+      setSelectedRouteBase(route);
+    },
+    [setSelectedRouteBase, setSelectedRouteId, travelRoutesByIdRef],
+  );
+
+  const handleHoverOverlappingRoute = useCallback(
+    (hovered: TravelRouteStats | null) => {
+      const hoverSource = mapRef.current?.getSource(
+        'hovered-route-highlight',
+      ) as GeoJSONSource | undefined;
+      if (!hoverSource) return;
+      const feature = hovered
+        ? travelRoutesByIdRef.current.get(hovered.id)
+        : undefined;
+      hoverSource.setData({
+        type: 'FeatureCollection',
+        features: feature ? [feature] : [],
+      });
+    },
+    [travelRoutesByIdRef],
+  );
+
+  const handleFocusTravelSubdistrict = useCallback(
+    (name: string) => {
+      setFocusedTravelSubdistrict(name);
+      setFocusedTravelDirection('all');
+      setSelectedRouteId(null);
+      setSelectedRouteBase(null);
+      setOverlappingRouteIds([]);
+    },
+    [setOverlappingRouteIds, setSelectedRouteBase, setSelectedRouteId],
+  );
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const applyBasemap = () => {
+      if (map.getLayer('background-layer')) {
+        map.setPaintProperty(
+          'background-layer',
+          'background-color',
+          basemapMode === 'light'
+            ? '#f4f4f5'
+            : basemapMode === 'dark'
+              ? '#0f172a'
+              : '#1e293b',
+        );
+      }
+      const setLayerVisibility = (layerId: string, visible: boolean) => {
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(
+            layerId,
+            'visibility',
+            visible ? 'visible' : 'none',
+          );
+        }
+      };
+
+      for (const layerId of LIGHT_VECTOR_LAYER_IDS) {
+        setLayerVisibility(layerId, basemapMode === 'light');
+      }
+      for (const layerId of DARK_VECTOR_LAYER_IDS) {
+        setLayerVisibility(layerId, basemapMode === 'dark');
+      }
+      setLayerVisibility('basemap-light-layer', basemapMode === 'light');
+      setLayerVisibility('basemap-dark-layer', basemapMode === 'dark');
+      setLayerVisibility('satellite-layer', basemapMode === 'satellite');
+    };
+
+    if (map.isStyleLoaded()) {
+      applyBasemap();
+    } else {
+      map.once('styledata', applyBasemap);
+    }
+  }, [basemapMode]);
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
 
@@ -2050,31 +2521,10 @@ export default function MapView() {
             activeTab={activeTab}
             onTabChange={handleTabChange}
             mobileFilterOpen={mobileFilterOpen}
-            onToggleMobileFilter={() => {
-              setMobileFilterOpen((prev) => {
-                const next = !prev;
-                if (next) {
-                  setSelectedDistrict(null);
-                  setSelectedHotspot(null);
-                  setSelectedRouteId(null);
-                  setSelectedRouteBase(null);
-                  popupRef.current?.remove();
-                }
-                return next;
-              });
-            }}
+            onToggleMobileFilter={handleToggleMobileFilter}
             hasActiveFilter={isDemographicFiltered}
             showRanking={showRanking}
-            onToggleRanking={() => {
-              setShowRanking((prev) => {
-                const next = !prev;
-                if (next) {
-                  setComparePrimary(null);
-                  setCompareSecondary(null);
-                }
-                return next;
-              });
-            }}
+            onToggleRanking={handleToggleRanking}
           />
         </div>
 
@@ -2104,25 +2554,18 @@ export default function MapView() {
               focusedTravelSubdistrict={focusedTravelSubdistrict}
               focusedTravelDirection={focusedTravelDirection}
               onFocusedTravelDirectionChange={setFocusedTravelDirection}
-              onClearFocusedTravelSubdistrict={() => {
-                setFocusedTravelSubdistrict(null);
-                setFocusedTravelDirection('all');
-              }}
+              onClearFocusedTravelSubdistrict={
+                handleClearFocusedTravelSubdistrict
+              }
               onResetAll={handleResetAll}
               mobilitySlice={mobilitySlice}
               onMobilitySliceChange={setMobilitySlice}
               secondaryOpen={secondaryFilterOpen}
-              onToggleSecondary={() => setSecondaryFilterOpen((prev) => !prev)}
+              onToggleSecondary={handleToggleSecondary}
               travelRouteCount={filteredTravelRoutes.length}
-              travelTotalTrips={filteredTravelRoutes.reduce(
-                (sum, r) => sum + r.filteredCommuters,
-                0,
-              )}
-              onSwitchToCircles={() => {
-                handleTabChange('density');
-                handleDensityViewModeChange('circles');
-              }}
-              onSwitchToTravel={() => handleTabChange('travel')}
+              travelTotalTrips={travelTotalTrips}
+              onSwitchToCircles={handleSwitchToCircles}
+              onSwitchToTravel={handleSwitchToTravel}
             />
           </div>
           {secondaryFilterOpen && (
@@ -2130,7 +2573,7 @@ export default function MapView() {
               <SecondaryFilterPanel
                 filter={filter}
                 onFilterChange={setFilter}
-                onClose={() => setSecondaryFilterOpen(false)}
+                onClose={handleCloseSecondary}
               />
             </div>
           )}
@@ -2140,10 +2583,10 @@ export default function MapView() {
       <MapBanners
         geoserverError={geoserverError}
         retryingGeoserver={retryingGeoserver}
-        onRetryGeoserver={() => void retryGeoserverConnection()}
-        onDismissGeoserverError={() => setGeoserverError(null)}
+        onRetryGeoserver={handleRetryGeoserver}
+        onDismissGeoserverError={handleDismissGeoserverError}
         softwareRendererNotice={softwareRendererNotice}
-        onDismissSoftwareNotice={() => setSoftwareRendererNotice(false)}
+        onDismissSoftwareNotice={handleDismissSoftwareNotice}
         loadingProvince={loadingProvince}
         loadingHotspots={loadingHotspots && activeTab === 'density' && densityViewMode === 'circles'}
         selectedProvinceCode={selectedProvinceCode}
@@ -2152,15 +2595,21 @@ export default function MapView() {
       <MapLegend
         activeTab={activeTab}
         densityViewMode={densityViewMode}
+        basemapMode={basemapMode}
+        hasSatelliteBasemap={Boolean(SATELLITE_TILE_URL)}
         mergeHotspots={mergeHotspots}
         entryExitMode={mobilitySlice.entryExitMode}
         legendStops={legendStops}
+        hour={mobilitySlice.hour}
+        isTimelapsePlaying={isTimelapsePlaying}
+        timelapseSpeed={timelapseSpeed}
+        onHourChange={handleHourChange}
+        onToggleTimelapse={handleToggleTimelapse}
+        onTimelapseSpeedChange={setTimelapseSpeed}
+        onStopTimelapse={handleStopTimelapse}
         onDensityViewModeChange={handleDensityViewModeChange}
-        onMergeHotspotsChange={(merged) => {
-          setMergeHotspots(merged);
-          setSelectedHotspot(null);
-          popupRef.current?.remove();
-        }}
+        onBasemapModeChange={setBasemapMode}
+        onMergeHotspotsChange={handleMergeHotspotsChange}
       />
 
       {showRanking ? (
@@ -2175,13 +2624,25 @@ export default function MapView() {
             topHotspots={topHotspots}
             loadingHotspotsRanking={loadingHotspotsRanking}
             selectedProvinceLabel={selectedProvinceLabel}
-            onSelectDistrict={(d) => {
-              setShowRanking(false);
-              handleSelectDistrict(d);
-            }}
+            onSelectDistrict={handleSelectDistrictFromRanking}
             onSelectRoute={handleSelectRouteFromRanking}
             onSelectHotspot={handleSelectHotspotFromRanking}
-            onClose={() => setShowRanking(false)}
+            onClose={handleCloseRanking}
+          />
+        </div>
+      ) : compareMonthsDistrict ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
+          <CompareMonthsCard
+            district={compareMonthsDistrict}
+            initialMonthA={mobilitySlice.migrationMonth}
+            activeMapMonth={mobilitySlice.migrationMonth}
+            migrationParam={resolveEffectiveMigrationParam(
+              activeTab,
+              mobilitySlice,
+            )}
+            filter={filter}
+            onSelectMapMonth={handleSelectMonth}
+            onClose={handleCloseCompareMonths}
           />
         </div>
       ) : comparePrimary ? (
@@ -2192,10 +2653,7 @@ export default function MapView() {
             districts={districts}
             filter={filter}
             onSelectSecondary={setCompareSecondary}
-            onClose={() => {
-              setComparePrimary(null);
-              setCompareSecondary(null);
-            }}
+            onClose={handleCloseCompareDistricts}
           />
         </div>
       ) : (
@@ -2209,37 +2667,12 @@ export default function MapView() {
           routeMinCommuters={routeMinCommuters}
           hotspotMinDensity={hotspotMinDensity}
           hotspotMissingInSlice={hotspotMissingInSlice}
-          onSelectOverlappingRoute={(route) => {
-            const feature = travelRoutesByIdRef.current.get(route.id);
-            const map = mapRef.current;
-            if (map && feature) {
-              (
-                map.getSource('selected-route-highlight') as
-                | GeoJSONSource
-                | undefined
-              )?.setData({ type: 'FeatureCollection', features: [feature] });
-              (
-                map.getSource('hovered-route-highlight') as
-                | GeoJSONSource
-                | undefined
-              )?.setData({ type: 'FeatureCollection', features: [] });
-            }
-            setSelectedRouteId(route.id);
-            setSelectedRouteBase(route);
-          }}
-          onHoverOverlappingRoute={(hovered) => {
-            const hoverSource = mapRef.current?.getSource(
-              'hovered-route-highlight',
-            ) as GeoJSONSource | undefined;
-            if (!hoverSource) return;
-            const feature = hovered
-              ? travelRoutesByIdRef.current.get(hovered.id)
-              : undefined;
-            hoverSource.setData({
-              type: 'FeatureCollection',
-              features: feature ? [feature] : [],
-            });
-          }}
+          currentHour={mobilitySlice.hour}
+          tripDate={mobilitySlice.tripDate}
+          mergeHotspots={mergeHotspots}
+          onSelectHour={handleHourChange}
+          onSelectOverlappingRoute={handleSelectOverlappingRoute}
+          onHoverOverlappingRoute={handleHoverOverlappingRoute}
           activeSelectedHotspot={activeSelectedHotspot}
           districts={districts}
           isDemographicFiltered={isDemographicFiltered}
@@ -2250,14 +2683,10 @@ export default function MapView() {
           onCloseRoute={handleCloseRoute}
           onCloseHotspot={handleCloseHotspot}
           onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
+          onSelectMonth={handleSelectMonth}
           onStartCompare={handleStartCompare}
-          onFocusTravelSubdistrict={(name) => {
-            setFocusedTravelSubdistrict(name);
-            setFocusedTravelDirection('all');
-            setSelectedRouteId(null);
-            setSelectedRouteBase(null);
-            setOverlappingRouteIds([]);
-          }}
+          onStartCompareMonths={handleStartCompareMonths}
+          onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
         />
       )}
 

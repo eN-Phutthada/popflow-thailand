@@ -56,6 +56,7 @@ export function useHotspotData({
   const [loadingHotspotsRanking, setLoadingHotspotsRanking] = useState(false);
 
   const hotspotLastSliceKeyRef = useRef<string>('');
+  const topHotspotsCacheRef = useRef<Map<string, HotspotProps[]>>(new Map());
 
   const activeSelectedHotspot = useMemo(() => {
     if (!selectedHotspot) return null;
@@ -164,17 +165,26 @@ export function useHotspotData({
     ) {
       return;
     }
+    const url = buildTopHotspotsWfsUrl(
+      selectedProvinceCode,
+      hotspotMinDensity,
+      mobilitySlice,
+      filter,
+      mergeHotspots,
+    );
+    const cached = topHotspotsCacheRef.current.get(url);
+    if (cached) {
+      const frame = requestAnimationFrame(() => {
+        setTopHotspots(cached);
+        setLoadingHotspotsRanking(false);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoadingHotspotsRanking(true);
       try {
-        const url = buildTopHotspotsWfsUrl(
-          selectedProvinceCode,
-          hotspotMinDensity,
-          mobilitySlice,
-          filter,
-          mergeHotspots,
-        );
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) return;
         const fc = (await res.json()) as FeatureCollection<
@@ -196,6 +206,7 @@ export function useHotspotData({
             raw_density: Number(p.raw_density ?? p.density ?? 0),
           };
         });
+        topHotspotsCacheRef.current.set(url, items);
         setTopHotspots(items);
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {

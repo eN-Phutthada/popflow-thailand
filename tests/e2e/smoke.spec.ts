@@ -195,7 +195,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       .getByRole('heading', { name: 'ต.สุเทพ' })
       .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]');
     await expect(detailCard).toBeVisible();
-    await expect(detailCard.getByText(/ต\.ค\. 68/)).toBeVisible();
+    await expect(detailCard.getByText(/ที่มา:.*ต\.ค\. 68/)).toBeVisible();
 
     await page
       .getByRole('button', { name: 'ตัวกรองเพิ่มเติม', exact: true })

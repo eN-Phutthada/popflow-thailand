@@ -99,9 +99,14 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network error');
 }
 
+export type BasemapMode = 'light' | 'dark' | 'satellite';
+
 export const GEOSERVER_BASE_URL =
   process.env.NEXT_PUBLIC_GEOSERVER_PROXY_PATH ?? '/api/geo';
-export const SATELLITE_TILE_URL = process.env.NEXT_PUBLIC_SATELLITE_TILE_URL;
+export const SATELLITE_TILE_URL =
+  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ?? '';
+export const SATELLITE_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_SATELLITE_ATTRIBUTION ?? '';
 
 export const LABELS_TILE_URL =
   process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
@@ -246,9 +251,9 @@ export function buildHotspotsWmsUrl(
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'image/png',
+    format: 'image/png8',
     transparent: 'true',
-    buffer: isZoomedOut ? '48' : '160',
+    buffer: isZoomedOut ? '128' : '256',
     format_options: 'antialiasing:on',
     viewparams: viewparamParts.join(';'),
   });
@@ -259,6 +264,7 @@ export function buildHotspotsWmsUrl(
   if (!filter && Math.abs(envScale - 1) > 0.005) {
     params.set('env', `scale:${envScale.toFixed(2)}`);
   }
+  params.set('v', 'c10');
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
@@ -292,6 +298,46 @@ export function buildTopHotspotsWfsUrl(
   if (cql) {
     params.set('cql_filter', cql);
   }
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
+export interface HourlyTrendRawPoint extends MobilityRawBreakdown {
+  hour: number;
+  rawCount: number;
+}
+
+export function buildHotspotHourlyWfsUrl(
+  proCode: string,
+  gridId: string,
+  month: string,
+  mergeHotspots = true,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_grid_hourly',
+    outputFormat: 'application/json',
+    viewparams: `province:${province};month:${month};grid_id:${gridId};merge:${mergeHotspots ? 1 : 0}`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
+export function buildRouteHourlyWfsUrl(
+  proCode: string,
+  routeId: string,
+  tripDate: string,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_od_hourly',
+    outputFormat: 'application/json',
+    viewparams: `province:${province};trip_date:${tripDate};route_id:${routeId}`,
+  });
   return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
 
@@ -438,7 +484,7 @@ export function buildDistrictsWmsUrl(
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'image/png',
+    format: 'image/png8',
     transparent: 'true',
     format_options: 'antialiasing:on',
     env: envParts.join(';'),
@@ -647,6 +693,21 @@ export function buildSingleSubdistrictHighlightWfsUrl(
     outputFormat: 'application/json',
     viewparams: `province:ALL;month:${slice.migrationMonth};migration:${migrationParam}`,
     cql_filter: `tam_code='${tamCode}'`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
+export function buildDistrictMonthlyWfsUrl(
+  tamCode: string,
+  migrationParam: MigrationType = 'present',
+): string {
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_migration_monthly',
+    outputFormat: 'application/json',
+    viewparams: `tam_code:${tamCode};migration:${migrationParam}`,
   });
   return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }

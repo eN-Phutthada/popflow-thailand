@@ -75,6 +75,7 @@ export function useTravelRoutes({
   const [travelFeatures, setTravelFeatures] = useState<
     FeatureCollection<Geometry>['features']
   >([]);
+  const [loadedCacheKey, setLoadedCacheKey] = useState<string>('');
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedRouteBase, setSelectedRouteBase] =
     useState<TravelRouteStats | null>(null);
@@ -287,8 +288,16 @@ export function useTravelRoutes({
     const cacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
     const cached = travelRoutesCacheRef.current.get(cacheKey);
     if (cached) {
-      applyTravelHitGeoJson(cached);
-      return;
+      const frame = requestAnimationFrame(() => {
+        if (!cancelled) {
+          applyTravelHitGeoJson(cached);
+          setLoadedCacheKey(cacheKey);
+        }
+      });
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+      };
     }
 
     (async () => {
@@ -300,6 +309,7 @@ export function useTravelRoutes({
         const res = await fetchWithRetry(wfsUrl);
         if (!res.ok) {
           if (!cancelled) {
+            setLoadedCacheKey(cacheKey);
             onGeoserverError(
               'ไม่สามารถโหลดข้อมูลเส้นทางจาก GeoServer ได้ — ระบบจะลองใหม่อัตโนมัติ',
             );
@@ -311,10 +321,12 @@ export function useTravelRoutes({
         if (cancelled) return;
         travelRoutesCacheRef.current.set(cacheKey, fc);
         applyTravelHitGeoJson(fc);
+        setLoadedCacheKey(cacheKey);
         onGeoserverError(null);
       } catch (err) {
         console.error('Error loading travel corridors WFS:', err);
         if (!cancelled) {
+          setLoadedCacheKey(cacheKey);
           onGeoserverError(
             'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
           );
@@ -431,8 +443,13 @@ export function useTravelRoutes({
     selectedRouteId,
   ]);
 
+  const currentCacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
+  const loadingTravelRoutes =
+    activeTab === 'travel' && loadedCacheKey !== currentCacheKey;
+
   return {
     travelFeatures,
+    loadingTravelRoutes,
     travelRoutesCacheRef,
     travelRoutesByIdRef,
     routeFilterMultiplier,

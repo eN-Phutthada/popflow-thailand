@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
-import type { TravelRouteStats } from '../../types/geo';
+import { useHourlyTrend } from '../../hooks/useHourlyTrend';
+import type { DemographicFilter, TravelRouteStats } from '../../types/geo';
 import CloseIcon from './CloseIcon';
+import HourlySparkline from './HourlySparkline';
 
 interface RouteDetailCardProps {
   route: TravelRouteStats & { filteredCommuters: number };
@@ -15,16 +17,26 @@ interface RouteDetailCardProps {
     route: (TravelRouteStats & { filteredCommuters: number }) | null,
   ) => void;
   minCommutersThreshold?: number;
+  tripDate?: string;
+  filter?: DemographicFilter;
+  onSelectHour?: (hour: number) => void;
   onClose: () => void;
   onFocusSubdistrict?: (subdistrictName: string) => void;
 }
 
-export default function RouteDetailCard({
+const EMPTY_OVERLAPPING_ROUTES: Array<
+  TravelRouteStats & { filteredCommuters: number }
+> = [];
+
+const RouteDetailCard = memo(function RouteDetailCard({
   route,
-  overlappingRoutes = [],
+  overlappingRoutes = EMPTY_OVERLAPPING_ROUTES,
   onSelectOverlappingRoute,
   onHoverOverlappingRoute,
   minCommutersThreshold = 0,
+  tripDate = '2025-09-01',
+  filter,
+  onSelectHour,
   onClose,
   onFocusSubdistrict,
 }: RouteDetailCardProps) {
@@ -39,6 +51,13 @@ export default function RouteDetailCard({
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const [showBottomFade, setShowBottomFade] = useState(false);
+  const hourlyTrend = useHourlyTrend({
+    kind: 'route',
+    proCode: route.proCode || '50',
+    targetId: route.id,
+    sliceKey: tripDate,
+    filter,
+  });
 
   const updateScrollFade = useCallback(() => {
     const el = listRef.current;
@@ -189,6 +208,16 @@ export default function RouteDetailCard({
           <span>ช่วงเวลา</span>
           <span className="font-semibold text-zinc-900">{route.peakHour}</span>
         </div>
+        <HourlySparkline
+          bars={hourlyTrend.bars}
+          currentHour={route.hour ?? 8}
+          peakHour={hourlyTrend.peakHour}
+          peakValue={hourlyTrend.peakValue}
+          maxValue={hourlyTrend.maxValue}
+          unit="เที่ยว/ชม."
+          loading={hourlyTrend.loading}
+          onSelectHour={onSelectHour}
+        />
         {onFocusSubdistrict && (
           <div className="flex flex-col gap-1.5 pt-1">
             <button
@@ -215,4 +244,6 @@ export default function RouteDetailCard({
       </div>
     </div>
   );
-}
+});
+
+export default RouteDetailCard;

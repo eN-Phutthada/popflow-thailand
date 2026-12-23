@@ -1,5 +1,7 @@
 'use client';
 
+import { memo, useEffect, useState } from 'react';
+
 interface MapBannersProps {
   geoserverError: string | null;
   retryingGeoserver: boolean;
@@ -12,7 +14,7 @@ interface MapBannersProps {
   selectedProvinceCode: string;
 }
 
-export default function MapBanners({
+const MapBanners = memo(function MapBanners({
   geoserverError,
   retryingGeoserver,
   onRetryGeoserver,
@@ -23,6 +25,17 @@ export default function MapBanners({
   loadingHotspots = false,
   selectedProvinceCode,
 }: MapBannersProps) {
+  const [showHotspotsLoader, setShowHotspotsLoader] = useState(false);
+
+  useEffect(() => {
+    if (!loadingHotspots) {
+      const frame = requestAnimationFrame(() => setShowHotspotsLoader(false));
+      return () => cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(() => setShowHotspotsLoader(true), 180);
+    return () => clearTimeout(timer);
+  }, [loadingHotspots]);
+
   return (
     <>
       {geoserverError && (
@@ -70,7 +83,7 @@ export default function MapBanners({
         </div>
       )}
 
-      {(loadingProvince || loadingHotspots) && !geoserverError && (
+      {(loadingProvince || showHotspotsLoader) && !geoserverError && (
         <div
           className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
         >
@@ -86,4 +99,6 @@ export default function MapBanners({
       )}
     </>
   );
-}
+});
+
+export default MapBanners;

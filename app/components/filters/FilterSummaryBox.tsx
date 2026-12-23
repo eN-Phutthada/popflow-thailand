@@ -9,6 +9,8 @@ interface FilterSummaryBoxProps {
   entryExitMode: EntryExitViewMode;
   loadingProvince: boolean;
   isDemographicFiltered: boolean;
+  hotspotHour?: number;
+  hotspotMinDensity?: number;
   routeMinCommuters: number;
   travelTotalTrips: number;
   travelRouteCount: number;
@@ -29,6 +31,8 @@ export default function FilterSummaryBox({
   entryExitMode,
   loadingProvince,
   isDemographicFiltered,
+  hotspotHour = 8,
+  hotspotMinDensity = 0,
   routeMinCommuters,
   travelTotalTrips,
   travelRouteCount,
@@ -66,7 +70,29 @@ export default function FilterSummaryBox({
   }
 
   if (activeTab === 'density' && densityViewMode === 'circles') {
-    if (selectedProvinceCode === '51') return null;
+    if (selectedProvinceCode === '51') {
+      return (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
+            loadingProvince ? 'animate-pulse opacity-60' : ''
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="truncate text-[10px] text-zinc-500">
+              ข้อมูลพิกัด Grid 100 ม. (ลำพูน)
+            </div>
+            <div className="text-xs font-bold text-zinc-900 tabular-nums">
+              เวลา {String(hotspotHour).padStart(2, '0')}:00 น.
+            </div>
+          </div>
+          <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80 tabular-nums">
+            {hotspotMinDensity > 0
+              ? `≥ ${hotspotMinDensity.toLocaleString()} คน`
+              : 'แสดงทุกจุด'}
+          </span>
+        </div>
+      );
+    }
     return (
       <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
         <div>

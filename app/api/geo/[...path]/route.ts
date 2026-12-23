@@ -1,8 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-const ALLOWED_UPSTREAM_PATHS = new Set(['geonext/wms', 'geonext/ows']);
+const ALLOWED_UPSTREAM_PATHS = new Set([
+  'geonext/wms',
+  'geonext/ows',
+  'geonext/gwc/service/wmts',
+]);
 const ALLOWED_WMS_REQUESTS = new Set(['getmap', 'getfeatureinfo']);
 const ALLOWED_OWS_REQUESTS = new Set(['getfeature']);
+const ALLOWED_WMTS_REQUESTS = new Set(['gettile', 'getcapabilities']);
 
 const WFS_RATE_LIMIT_MAX = 120;
 const WFS_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -70,6 +75,12 @@ export async function GET(
   if (upstreamPath === 'geonext/wms' && !ALLOWED_WMS_REQUESTS.has(reqOp)) {
     return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
   }
+  if (
+    upstreamPath === 'geonext/gwc/service/wmts' &&
+    !ALLOWED_WMTS_REQUESTS.has(reqOp)
+  ) {
+    return NextResponse.json({ error: 'Forbidden WMTS operation' }, { status: 403 });
+  }
   if (upstreamPath === 'geonext/ows') {
     if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
       return NextResponse.json({ error: 'Forbidden OWS operation' }, { status: 403 });
@@ -97,7 +108,14 @@ export async function GET(
     if (contentType) responseHeaders.set('Content-Type', contentType);
 
     const cacheControl = upstreamRes.headers.get('cache-control');
-    if (cacheControl) responseHeaders.set('Cache-Control', cacheControl);
+    if (cacheControl) {
+      responseHeaders.set('Cache-Control', cacheControl);
+    } else if (upstreamRes.ok) {
+      responseHeaders.set(
+        'Cache-Control',
+        'public, max-age=300, stale-while-revalidate=600',
+      );
+    }
 
     const cacheStatus = upstreamRes.headers.get('x-cache-status');
     if (cacheStatus) responseHeaders.set('X-Cache-Status', cacheStatus);

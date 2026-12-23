@@ -104,6 +104,8 @@ export default function DemographicFilters({
                   }`}
                 >
                   <input
+                    id={`demographic-gender-${key}`}
+                    name={`gender-${key}`}
                     type="checkbox"
                     checked={filter[key]}
                     onChange={() => toggle(key)}
@@ -135,6 +137,8 @@ export default function DemographicFilters({
                   }`}
                 >
                   <input
+                    id={`demographic-age-${key}`}
+                    name={`age-${key}`}
                     type="checkbox"
                     checked={filter[key]}
                     onChange={() => toggle(key)}
@@ -161,6 +165,8 @@ export default function DemographicFilters({
                   }`}
                 >
                   <input
+                    id={`demographic-aff-${key}`}
+                    name={`aff-${key}`}
                     type="checkbox"
                     checked={filter[key]}
                     onChange={() => toggle(key)}

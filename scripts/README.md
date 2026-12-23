@@ -36,3 +36,28 @@ node scripts/import-worldpop.mjs path\to\worldpop_th.csv --min-density=500
 ```powershell
 yarn sync:sld
 ```
+
+
+## 4. Self-host แผนที่ฐาน (Light / Dark PMTiles & Satellite COG)
+
+### ก. แผนที่ สว่าง / มืด (OpenStreetMap PMTiles)
+1. ดาวน์โหลด `pmtiles` CLI จาก [go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases) แล้วตัดเฉพาะพื้นที่ 3 จังหวัด (`เชียงใหม่, ลำพูน, ร้อยเอ็ด`) หรือทั้งประเทศไทยจาก Protomaps daily build:
+   ```powershell
+   pmtiles extract https://build.protomaps.com/<LATEST_DATE>.pmtiles public\tiles\basemap.pmtiles --bbox=97.3,15.5,104.5,20.5 --maxzoom=15
+   ```
+2. ตั้งค่าใน `.env.local` / `.env.production`:
+   ```env
+   NEXT_PUBLIC_BASEMAP_PMTILES_URL=/tiles/basemap.pmtiles
+   ```
+
+### ข. แผนที่ดาวเทียม (Sentinel-2 Cloudless COG via GeoServer)
+1. แปลงไฟล์ Sentinel-2 Cloudless GeoTIFF เป็น Cloud Optimized GeoTIFF (COG):
+   ```powershell
+   .\scripts\prepare-satellite-cog.ps1 -InputTif path\to\sentinel2_th.tif -OutputCogTif path\to\sentinel2_cog.tif
+   ```
+2. นำ `sentinel2_cog.tif` สร้าง Store + Layer ชื่อ `geonext:satellite_basemap` บน GeoServer และเปิด GeoWebCache (GWC)
+3. ตั้งค่าใน `.env.local` / `.env.production` (ผ่าน Next.js Proxy เพื่อซ่อน IP GeoServer):
+   ```env
+   NEXT_PUBLIC_SATELLITE_TILE_URL=/api/geo/geonext/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=geonext:satellite_basemap&STYLE=&TILEMATRIXSET=EPSG:900913&TILEMATRIX=EPSG:900913:{z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg
+   NEXT_PUBLIC_SATELLITE_ATTRIBUTION=Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data)
+   ```

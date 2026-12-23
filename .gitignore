@@ -51,3 +51,5 @@ boundaries
 
 .aiignore
 .geminiignore
+
+public/tiles/*.pmtiles

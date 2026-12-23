@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { MenuTab } from '../types/geo';
-import DataDictionaryModal from './DataDictionaryModal';
 import PopFlowLogo from './PopFlowLogo';
+
+const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
+  ssr: false,
+});
 
 interface SidebarPanelProps {
   activeTab: MenuTab;
@@ -22,7 +26,7 @@ const MENU_ITEMS: { id: MenuTab; label: string; shortLabel: string }[] = [
   { id: 'entry-exit', label: '3. เข้า-ออกเขต', shortLabel: '3. เข้า-ออก' },
 ];
 
-export default function SidebarPanel({
+const SidebarPanel = memo(function SidebarPanel({
   activeTab,
   onTabChange,
   loadingRoutes = false,
@@ -156,13 +160,13 @@ export default function SidebarPanel({
       </div>
 
       {onToggleRanking && (
-        <div className="mt-2 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2">
+        <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5">
           <button
             type="button"
             onClick={onToggleRanking}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors ${showRanking
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${showRanking
+              ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+              : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}
           >
             <svg
@@ -186,4 +190,6 @@ export default function SidebarPanel({
       {showAbout && <DataDictionaryModal onClose={() => setShowAbout(false)} />}
     </div>
   );
-}
+});
+
+export default SidebarPanel;

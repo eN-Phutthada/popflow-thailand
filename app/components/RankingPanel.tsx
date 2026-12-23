@@ -102,14 +102,22 @@ const RankingPanel = memo(function RankingPanel({
     1,
     topRoutes[0]?.filteredCommuters ?? 1,
   );
-  const maxDistrictAbsValue = Math.max(
-    1,
-    ...topDistricts.map((item) => Math.abs(item.value)),
-  );
-  const maxHotspotDensity = Math.max(
-    1,
-    ...topHotspots.map((h) => Number(h.density ?? 0)),
-  );
+  const maxDistrictAbsValue = useMemo(() => {
+    let maxVal = 1;
+    for (const item of topDistricts) {
+      const abs = Math.abs(item.value);
+      if (abs > maxVal) maxVal = abs;
+    }
+    return maxVal;
+  }, [topDistricts]);
+  const maxHotspotDensity = useMemo(() => {
+    let maxVal = 1;
+    for (const h of topHotspots) {
+      const d = Number(h.density ?? 0);
+      if (d > maxVal) maxVal = d;
+    }
+    return maxVal;
+  }, [topHotspots]);
 
   return (
     <div

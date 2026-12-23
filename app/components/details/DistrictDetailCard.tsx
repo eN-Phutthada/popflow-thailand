@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
+import { useMonthlyTrend } from '../../hooks/useMonthlyTrend';
 import type {
   DemographicFilter,
   EntryExitViewMode,
@@ -9,17 +10,21 @@ import type {
   MenuTab,
 } from '../../types/geo';
 import {
+  DEFAULT_MOBILITY_SLICE,
   ENTRY_EXIT_MODE_LABELS,
   formatMobilityMonthTh,
   MIGRATION_TYPE_LABELS,
   type MigrationType,
 } from '../../utils/dataSources';
+import { resolveEffectiveMigrationParam } from '../../utils/geoserver';
 import {
   type computeEntryExitByGender,
   computeFilteredPopulation,
+  DEFAULT_DEMOGRAPHIC_FILTER,
 } from '../../utils/population';
 import CloseIcon from './CloseIcon';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
+import MonthlySparkline from './MonthlySparkline';
 
 interface DistrictDetailCardProps {
   activeTab: MenuTab;
@@ -30,8 +35,10 @@ interface DistrictDetailCardProps {
   filter?: DemographicFilter;
   filteredPop: number;
   entryExit: ReturnType<typeof computeEntryExitByGender>;
+  onSelectMonth?: (month: string) => void;
   onClose: () => void;
   onStartCompare?: (district: GeoServerDistrictProps) => void;
+  onStartCompareMonths?: (district: GeoServerDistrictProps) => void;
 }
 
 export default function DistrictDetailCard({
@@ -43,11 +50,27 @@ export default function DistrictDetailCard({
   filter,
   filteredPop,
   entryExit,
+  onSelectMonth,
   onClose,
   onStartCompare,
+  onStartCompareMonths,
 }: DistrictDetailCardProps) {
   const showNetFlowSection =
     activeTab === 'entry-exit' && entryExitMode === 'net';
+  const effectiveMigration = resolveEffectiveMigrationParam(activeTab, {
+    ...DEFAULT_MOBILITY_SLICE,
+    entryExitMode,
+  });
+  const trendFilter = useMemo<DemographicFilter>(
+    () => ({ ...(filter ?? DEFAULT_DEMOGRAPHIC_FILTER), search: '' }),
+    [filter],
+  );
+  const monthlyTrend = useMonthlyTrend({
+    tamCode: district.has_data ? district.tam_code : null,
+    migrationParam: effectiveMigration,
+    filter: trendFilter,
+    useTrafficVolume: showNetFlowSection,
+  });
   const {
     sheetRef,
     snap,
@@ -137,7 +160,7 @@ export default function DistrictDetailCard({
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
       </div>
-      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2">
+      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900">
             ต.{district.tam_th}
@@ -173,10 +196,10 @@ export default function DistrictDetailCard({
           ยังไม่มีข้อมูลประชากร/การย้ายถิ่นในเดือนที่เลือกสำหรับตำบลนี้
         </div>
       ) : (
-        <div className="mt-2.5 space-y-2.5 text-xs">
+        <div className="mt-2 space-y-1.5 text-xs">
           {!showNetFlowSection && (
             <>
-              <div className="rounded-lg bg-zinc-50 px-2.5 py-2">
+              <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
                 <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                   <span>
                     {isDemographicFiltered
@@ -210,6 +233,16 @@ export default function DistrictDetailCard({
                   )}
                 </div>
               </div>
+
+              <MonthlySparkline
+                bars={monthlyTrend.bars}
+                currentMonth={district.month}
+                peakMonth={monthlyTrend.peakMonth}
+                peakValue={monthlyTrend.peakValue}
+                maxValue={monthlyTrend.maxValue}
+                loading={monthlyTrend.loading}
+                onSelectMonth={onSelectMonth}
+              />
 
               <DemographicBreakdownSection data={district} filter={filter} />
             </>
@@ -307,14 +340,33 @@ export default function DistrictDetailCard({
             </div>
           )}
 
-          {onStartCompare && (
-            <button
-              type="button"
-              onClick={() => onStartCompare(district)}
-              className="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-100"
+          {(onStartCompare || onStartCompareMonths) && (
+            <div
+              className={`grid gap-1.5 ${
+                onStartCompare && onStartCompareMonths
+                  ? 'grid-cols-2'
+                  : 'grid-cols-1'
+              }`}
             >
-              เปรียบเทียบกับตำบลอื่น →
-            </button>
+              {onStartCompare && (
+                <button
+                  type="button"
+                  onClick={() => onStartCompare(district)}
+                  className="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-100"
+                >
+                  เทียบกับตำบลอื่น →
+                </button>
+              )}
+              {onStartCompareMonths && (
+                <button
+                  type="button"
+                  onClick={() => onStartCompareMonths(district)}
+                  className="w-full rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-violet-900 transition-colors hover:bg-violet-100"
+                >
+                  เทียบข้ามเดือน →
+                </button>
+              )}
+            </div>
           )}
           {!showNetFlowSection && (
             <p className="text-[11px] text-zinc-400">
