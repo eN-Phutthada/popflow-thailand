@@ -1,6 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { MenuTab, ProvinceOption } from '../../types/geo';
 import { MOBILITY_LAYER_AVAILABILITY } from '../../utils/dataSources';
 
@@ -79,7 +84,7 @@ export default function ProvinceSelector({
         <span>เลือกจังหวัด</span>
         {loadingProvince && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+            <span className="h-3 w-3 motion-safe:animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
             โหลดข้อมูล
           </span>
         )}
@@ -90,38 +95,41 @@ export default function ProvinceSelector({
           const isSelected = selectedProvinceCode === code;
           const hasData = hasDataForProvince(code, activeTab, densityViewMode);
           return (
-            <button
-              key={code}
-              type="button"
-              title={
-                hasData
+            <Tooltip key={code}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProvinceMenu(false);
+                    onSelectProvince(code);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-center text-[11px] font-semibold transition-colors ${
+                    isSelected
+                      ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      hasData
+                        ? isSelected
+                          ? 'bg-emerald-400'
+                          : 'bg-emerald-500'
+                        : isSelected
+                          ? 'bg-zinc-500'
+                          : 'bg-zinc-300'
+                    }`}
+                  />
+                  <span>{label}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {hasData
                   ? `${label} (มีข้อมูลในโหมดนี้)`
-                  : `${label} (ยังไม่มีข้อมูลในโหมดนี้)`
-              }
-              onClick={() => {
-                setShowProvinceMenu(false);
-                onSelectProvince(code);
-              }}
-              className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-center text-[11px] font-semibold transition-colors ${
-                isSelected
-                  ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  hasData
-                    ? isSelected
-                      ? 'bg-emerald-400'
-                      : 'bg-emerald-500'
-                    : isSelected
-                      ? 'bg-zinc-500'
-                      : 'bg-zinc-300'
-                }`}
-              />
-              <span>{label}</span>
-            </button>
+                  : `${label} (ยังไม่มีข้อมูลในโหมดนี้)`}
+              </TooltipContent>
+            </Tooltip>
           );
         })}
       </div>

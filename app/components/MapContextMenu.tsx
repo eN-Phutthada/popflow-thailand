@@ -1,6 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  GitCompareArrows,
+  RotateCcw,
+  ZoomIn,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { GeoServerDistrictProps } from '../types/geo';
 
 export interface MapContextMenuState {
@@ -30,39 +46,22 @@ export default function MapContextMenu({
   onZoomHere,
   onResetView,
 }: MapContextMenuProps) {
-  const [copied, setCopied] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [copiedCoords, setCopiedCoords] = useState<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const onMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-      document.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
-
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const left = Math.min(menu.x, Math.max(8, vw - 240));
-  const top = Math.min(menu.y, Math.max(8, vh - 250));
+  }, []);
 
   const coordsText = `${menu.lat.toFixed(5)}, ${menu.lng.toFixed(5)}`;
+  const copied = copiedCoords === coordsText;
 
   const handleCopyCoords = async () => {
     try {
       await navigator.clipboard.writeText(coordsText);
-      setCopied(true);
+      setCopiedCoords(coordsText);
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       closeTimerRef.current = setTimeout(() => onClose(), 450);
     } catch {
@@ -71,95 +70,126 @@ export default function MapContextMenu({
   };
 
   return (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label="เมนูคลิกขวาบนแผนที่"
-      style={{ left, top }}
-      className="fixed z-40 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 text-xs text-zinc-800 shadow-2xl"
+    <DropdownMenu
+      key={`${menu.x}-${menu.y}`}
+      open
+      modal={false}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
     >
-      <div className="border-b border-zinc-100 px-3 py-1.5">
-        {menu.district && (
-          <div className="truncate font-semibold text-zinc-900">
-            ต.{menu.district.tam_th} ({menu.district.pro_th})
-          </div>
-        )}
-        <div className="font-mono text-[10px] text-zinc-500">{coordsText}</div>
-      </div>
-
-      {menu.district &&
-        menu.district.has_data &&
-        (!isComparing ||
-          activeCompareDistrict?.tam_code !== menu.district.tam_code) && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              if (menu.district) onCompareDistrict(menu.district);
-              onClose();
-            }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-blue-700 transition-colors hover:bg-blue-50"
-          >
-            <span>
-              {activeCompareDistrict &&
-              activeCompareDistrict.tam_code !== menu.district.tam_code
-                ? `เทียบกับ ต.${activeCompareDistrict.tam_th}`
-                : 'เปรียบเทียบตำบลนี้'}
-            </span>
-          </button>
-        )}
-
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onZoomHere(menu.lng, menu.lat);
-          onClose();
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden="true"
+          style={{ left: menu.x, top: menu.y }}
+          className="pointer-events-none fixed z-40 h-px w-px"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        sideOffset={2}
+        collisionPadding={8}
+        aria-label="เมนูคลิกขวาบนแผนที่"
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => {
+          const orig = e.detail.originalEvent;
+          // Allow right-clicking a new spot on the MapLibre canvas to reposition
+          // immediately without requiring a separate dismissal click first.
+          if ('button' in orig && orig.button === 2) {
+            e.preventDefault();
+          }
         }}
-        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-zinc-100"
+        className="w-56 rounded-xl border border-zinc-200 bg-white/95 p-1 text-xs text-zinc-800 shadow-2xl"
       >
-        <span>ซูมเข้าบริเวณนี้</span>
-      </button>
+        <DropdownMenuLabel className="px-2.5 py-1.5 font-normal">
+          {menu.district && (
+            <div className="truncate text-xs font-semibold text-zinc-900">
+              ต.{menu.district.tam_th} ({menu.district.pro_th})
+            </div>
+          )}
+          <div className="font-mono text-[10px] text-zinc-600">{coordsText}</div>
+        </DropdownMenuLabel>
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => void handleCopyCoords()}
-        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-zinc-100"
-      >
-        <span>{copied ? 'คัดลอกพิกัดแล้ว ✓' : 'คัดลอกพิกัด (Lat, Lng)'}</span>
-      </button>
+        <DropdownMenuSeparator className="my-1 bg-zinc-100" />
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          window.open(
-            `https://www.google.com/maps?q=${menu.lat},${menu.lng}`,
-            '_blank',
-            'noopener,noreferrer',
-          );
-          onClose();
-        }}
-        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-zinc-100"
-      >
-        <span>เปิดใน Google Maps</span>
-        <span className="text-[10px] text-zinc-600">↗</span>
-      </button>
+        {menu.district &&
+          menu.district.has_data &&
+          (!isComparing ||
+            activeCompareDistrict?.tam_code !== menu.district.tam_code) && (
+            <DropdownMenuItem
+              onSelect={() => {
+                if (menu.district) onCompareDistrict(menu.district);
+                onClose();
+              }}
+              className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-blue-700 focus:bg-blue-50 focus:text-blue-800"
+            >
+              <GitCompareArrows className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {activeCompareDistrict &&
+                activeCompareDistrict.tam_code !== menu.district.tam_code
+                  ? `เทียบกับ ต.${activeCompareDistrict.tam_th}`
+                  : 'เปรียบเทียบตำบลนี้'}
+              </span>
+            </DropdownMenuItem>
+          )}
 
-      <div className="my-1 border-t border-zinc-100" />
+        <DropdownMenuItem
+          onSelect={() => {
+            onZoomHere(menu.lng, menu.lat);
+            onClose();
+          }}
+          className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs focus:bg-zinc-100"
+        >
+          <ZoomIn className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+          <span>ซูมเข้าบริเวณนี้</span>
+        </DropdownMenuItem>
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onResetView();
-          onClose();
-        }}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
-      >
-        <span>ล้างการเลือก / รีเซ็ตมุมมอง</span>
-      </button>
-    </div>
+        <DropdownMenuItem
+          onSelect={(e) => {
+            e.preventDefault();
+            void handleCopyCoords();
+          }}
+          className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs focus:bg-zinc-100"
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+          ) : (
+            <Copy className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+          )}
+          <span>{copied ? 'คัดลอกพิกัดแล้ว ✓' : 'คัดลอกพิกัด (Lat, Lng)'}</span>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onSelect={() => {
+            window.open(
+              `https://www.google.com/maps?q=${menu.lat},${menu.lng}`,
+              '_blank',
+              'noopener,noreferrer',
+            );
+            onClose();
+          }}
+          className="cursor-pointer justify-between rounded-lg px-2.5 py-1.5 text-xs focus:bg-zinc-100"
+        >
+          <span className="flex items-center gap-2">
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+            <span>เปิดใน Google Maps</span>
+          </span>
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator className="my-1 bg-zinc-100" />
+
+        <DropdownMenuItem
+          onSelect={() => {
+            onResetView();
+            onClose();
+          }}
+          className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 focus:bg-zinc-100 focus:text-zinc-900"
+        >
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+          <span>ล้างการเลือก / รีเซ็ตมุมมอง</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

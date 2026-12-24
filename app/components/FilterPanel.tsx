@@ -1,6 +1,11 @@
 'use client';
 
 import { memo, useMemo, useState } from 'react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -182,49 +187,53 @@ const FilterPanel = memo(function FilterPanel({
         </span>
         <div className="flex items-center gap-1">
           {onToggleSecondary && (
-            <button
-              type="button"
-              onClick={onToggleSecondary}
-              aria-expanded={secondaryOpen}
-              aria-label={
-                activeSecondaryGroups > 0
-                  ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
-                  : 'ตัวกรองเพิ่มเติม'
-              }
-              title={
-                secondaryOpen
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onToggleSecondary}
+                  aria-expanded={secondaryOpen}
+                  aria-label={
+                    activeSecondaryGroups > 0
+                      ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
+                      : 'ตัวกรองเพิ่มเติม'
+                  }
+                  className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${secondaryOpen
+                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                    : activeSecondaryGroups > 0
+                      ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                    }`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="h-3 w-3 shrink-0"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"
+                    />
+                  </svg>
+                  <span>เพิ่มเติม</span>
+                  {activeSecondaryGroups > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
+                      {activeSecondaryGroups}
+                    </span>
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={6}>
+                {secondaryOpen
                   ? 'ซ่อนตัวกรองเพิ่มเติม'
                   : activeSecondaryGroups > 0
                     ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
-                    : 'ตัวกรองเพิ่มเติม'
-              }
-              className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${secondaryOpen
-                ? 'border-zinc-900 bg-zinc-900 text-white'
-                : activeSecondaryGroups > 0
-                  ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
-                  : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
-                }`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-3 w-3 shrink-0"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"
-                />
-              </svg>
-              <span>เพิ่มเติม</span>
-              {activeSecondaryGroups > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
-                  {activeSecondaryGroups}
-                </span>
-              )}
-            </button>
+                    : 'ตัวกรองเพิ่มเติม'}
+              </TooltipContent>
+            </Tooltip>
           )}
           <button
             type="button"
@@ -436,18 +445,24 @@ const FilterPanel = memo(function FilterPanel({
                 >
                   รายตำบล
                 </button>
-                <button
-                  type="button"
-                  title="วงกลม Lat/Lng ความละเอียด 100 เมตร"
-                  onClick={() => onDensityViewModeChange('circles')}
-                  className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                    densityViewMode === 'circles'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'text-zinc-700 hover:text-zinc-900'
-                  }`}
-                >
-                  Grid 100 ม.
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => onDensityViewModeChange('circles')}
+                      className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                        densityViewMode === 'circles'
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'text-zinc-700 hover:text-zinc-900'
+                      }`}
+                    >
+                      Grid 100 ม.
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6}>
+                    วงกลม Lat/Lng ความละเอียด 100 เมตร
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </div>
           )}

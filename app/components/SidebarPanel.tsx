@@ -1,7 +1,12 @@
 'use client';
 
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { MenuTab } from '../types/geo';
 import PopFlowLogo from './PopFlowLogo';
 
@@ -38,15 +43,6 @@ const SidebarPanel = memo(function SidebarPanel({
 }: SidebarPanelProps) {
   const [showAbout, setShowAbout] = useState(false);
 
-  useEffect(() => {
-    if (!showAbout) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowAbout(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showAbout]);
-
   return (
     <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:p-3">
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:px-1.5 md:pb-2.5">
@@ -57,15 +53,21 @@ const SidebarPanel = memo(function SidebarPanel({
               <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">
                 PopFlow Thailand
               </span>
-              <button
-                type="button"
-                onClick={() => setShowAbout(true)}
-                aria-label="เกี่ยวกับข้อมูลและแหล่งที่มา"
-                title="แหล่งที่มาและคำอธิบายข้อมูล"
-                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-[10px] font-bold text-zinc-500 transition-colors hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600"
-              >
-                i
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setShowAbout(true)}
+                    aria-label="เกี่ยวกับข้อมูลและแหล่งที่มา"
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-[10px] font-bold text-zinc-600 transition-colors hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600"
+                  >
+                    i
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right" sideOffset={6}>
+                  แหล่งที่มาและคำอธิบายข้อมูล
+                </TooltipContent>
+              </Tooltip>
             </div>
             <div className="hidden text-xs text-zinc-500 md:mt-0.5 md:block">
               แผนที่ประชากรและการเดินทาง

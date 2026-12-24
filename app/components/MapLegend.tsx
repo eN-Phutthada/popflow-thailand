@@ -1,6 +1,11 @@
 'use client';
 
 import { memo } from 'react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
 import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
 import type { BasemapMode } from '../utils/geoserver';
@@ -100,20 +105,27 @@ const MapLegend = memo(function MapLegend({
                   </button>
                 )}
                 {onTimelapseSpeedChange && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
-                    }
-                    title="สลับความเร็ว Time-Lapse"
-                    className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
-                      isTimelapsePlaying
-                        ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
-                        : 'bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-200'
-                    }`}
-                  >
-                    {timelapseSpeed}x
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
+                        }
+                        aria-label="สลับความเร็ว Time-Lapse"
+                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
+                          isTimelapsePlaying
+                            ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
+                            : 'bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-200'
+                        }`}
+                      >
+                        {timelapseSpeed}x
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={6}>
+                      สลับความเร็ว Time-Lapse (1x / 2x)
+                    </TooltipContent>
+                  </Tooltip>
                 )}
                 <div className="min-w-0 flex-1 pt-0.5">
                   <input
