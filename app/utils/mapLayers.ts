@@ -1,5 +1,77 @@
-import type { ExpressionSpecification } from 'maplibre-gl';
-import { FIXED_TRAVEL_STOPS } from './geoserver';
+import type {
+  ExpressionSpecification,
+  Map as MapLibreMap,
+  PaddingOptions,
+} from 'maplibre-gl';
+import { computeHotspotRadiusMeters } from '../config/map.config';
+import { FIXED_HOTSPOT_STOPS, FIXED_TRAVEL_STOPS } from './geoserver';
+
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function getMotionDuration(
+  durationMs: number,
+  softwareWebGL: boolean,
+): number {
+  if (softwareWebGL || prefersReducedMotion()) return 0;
+  return durationMs;
+}
+
+/**
+ * Moves the MapLibre camera smoothly: uses `jumpTo` when reduced-motion or
+ * Software WebGL is active, `easeTo` for short local hops, and `flyTo` for
+ * longer distances.
+ */
+export function moveCameraSmooth(
+  map: MapLibreMap,
+  options: {
+    center: [number, number];
+    zoom: number;
+    duration?: number;
+    padding?: PaddingOptions;
+    easing?: (t: number) => number;
+  },
+  softwareWebGL: boolean,
+): void {
+  const duration = getMotionDuration(options.duration ?? 900, softwareWebGL);
+  if (duration === 0) {
+    map.jumpTo({
+      center: options.center,
+      zoom: options.zoom,
+      padding: options.padding,
+    });
+    return;
+  }
+
+  const currentCenter = map.getCenter();
+  const isShortHop =
+    Math.abs(currentCenter.lng - options.center[0]) < 0.15 &&
+    Math.abs(currentCenter.lat - options.center[1]) < 0.15 &&
+    map.getZoom() >= 10.5;
+
+  if (isShortHop) {
+    map.easeTo({
+      center: options.center,
+      zoom: options.zoom,
+      padding: options.padding,
+      duration: Math.min(duration, 650),
+      easing: options.easing,
+    });
+    return;
+  }
+
+  map.flyTo({
+    center: options.center,
+    zoom: options.zoom,
+    padding: options.padding,
+    curve: 1.15,
+    speed: 1.1,
+    duration,
+    easing: options.easing,
+  });
+}
 
 export function isSoftwareWebGL(): boolean {
   if (typeof document === 'undefined') return false;
@@ -89,5 +161,57 @@ export function buildTravelLineWidthExpr(
     byStop(w[1]),
     14,
     byStop(w[2]),
+  ] as unknown as ExpressionSpecification;
+}
+
+/**
+ * Builds a zoom-dependent MapLibre circle-radius expression that matches the
+ * GeoServer SLD ScaleDenominator breakpoints for selected 100m grid hotspots.
+ */
+export function buildHotspotHighlightRadiusExpr(
+  density: number,
+  lat: number,
+): ExpressionSpecification {
+  const d = Math.max(0, density);
+  const stops = FIXED_HOTSPOT_STOPS;
+  const interpPx = (sizes: number[]) => {
+    if (d >= stops[stops.length - 1]) return sizes[sizes.length - 1];
+    if (d <= stops[0]) return sizes[0];
+    for (let i = 0; i < stops.length - 1; i++) {
+      if (d >= stops[i] && d <= stops[i + 1]) {
+        const t = (d - stops[i]) / (stops[i + 1] - stops[i]);
+        return sizes[i] + t * (sizes[i + 1] - sizes[i]);
+      }
+    }
+    return sizes[0];
+  };
+  const rFar = interpPx([1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0]) / 2 + 2;
+  const rMid = interpPx([1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4]) / 2 + 2;
+
+  const radiusMeters = computeHotspotRadiusMeters(d);
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  // Match GeoServer SLD ScaleDenominator breakpoints (0.00028 m/px, 512px MapLibre tiles)
+  const mPerPxZoom0 = 78271.51696 * cosLat;
+  const zMid = Math.log2(mPerPxZoom0 / (60000 * 0.00028));
+  const zMeter = Math.log2(mPerPxZoom0 / (35000 * 0.00028));
+  const rAtMeter = radiusMeters / (mPerPxZoom0 / Math.pow(2, zMeter));
+  const rAt18 = radiusMeters / (mPerPxZoom0 / Math.pow(2, 18));
+
+  return [
+    'interpolate',
+    ['exponential', 2],
+    ['zoom'],
+    10,
+    rFar,
+    zMid - 0.01,
+    rFar,
+    zMid,
+    rMid,
+    zMeter - 0.01,
+    rMid,
+    zMeter,
+    rAtMeter + 1.5,
+    18,
+    rAt18 + 1.5,
   ] as unknown as ExpressionSpecification;
 }

@@ -128,6 +128,13 @@ body {
   animation: fadeInPanel 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-in,
+  .animate-panel-in {
+    animation: none;
+  }
+}
+
 .modern-range {
   -webkit-appearance: none;
   appearance: none;
