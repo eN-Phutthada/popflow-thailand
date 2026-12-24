@@ -80,7 +80,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
           แนวโน้ม 12 เดือน (คลิกสลับเดือน)
         </span>
         {loading ? (
-          <span className="text-zinc-400">กำลังโหลด...</span>
+          <span className="text-zinc-600">กำลังโหลด...</span>
         ) : inspected ? (
           <span className="font-semibold text-zinc-900 tabular-nums">
             {inspected.labelTh} • {inspected.count.toLocaleString()} คน
@@ -91,7 +91,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
             {formatMobilityMonthTh(peakMonth)})
           </span>
         ) : (
-          <span className="text-zinc-400">ไม่มีข้อมูลรายเดือน</span>
+          <span className="text-zinc-600">ไม่มีข้อมูลรายเดือน</span>
         )}
       </div>
 
@@ -163,7 +163,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
         </div>
       )}
 
-      <div className="mt-0.5 flex justify-between text-[9px] font-medium text-zinc-400 tabular-nums">
+      <div className="mt-0.5 flex justify-between text-[9px] font-medium text-zinc-600 tabular-nums">
         <span>พ.ย. 67</span>
         <span>มี.ค. 68</span>
         <span>ก.ค. 68</span>

@@ -1771,6 +1771,13 @@ export default function MapView() {
       setLayerVisibility('basemap-dark-layer', basemapMode === 'dark');
       setLayerVisibility('satellite-layer', basemapMode === 'satellite');
       setLayerVisibility('satellite-scrim-layer', basemapMode === 'satellite');
+      if (map.getLayer('districts-wms-layer')) {
+        map.setPaintProperty(
+          'districts-wms-layer',
+          'raster-opacity',
+          basemapMode === 'satellite' ? 0.7 : 1,
+        );
+      }
     };
 
     if (map.isStyleLoaded()) {

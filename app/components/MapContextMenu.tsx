@@ -144,7 +144,7 @@ export default function MapContextMenu({
         className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-zinc-100"
       >
         <span>เปิดใน Google Maps</span>
-        <span className="text-[10px] text-zinc-400">↗</span>
+        <span className="text-[10px] text-zinc-600">↗</span>
       </button>
 
       <div className="my-1 border-t border-zinc-100" />

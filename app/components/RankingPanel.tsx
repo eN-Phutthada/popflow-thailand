@@ -216,7 +216,7 @@ const RankingPanel = memo(function RankingPanel({
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-semibold text-zinc-900">
-                      <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-400">
+                      <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-600">
                         #{idx + 1}
                       </span>
                       {h.amp_th ??
@@ -235,7 +235,7 @@ const RankingPanel = memo(function RankingPanel({
                         }}
                       />
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                    <span className="shrink-0 font-mono text-[10px] text-zinc-600">
                       {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
                     </span>
                   </div>

@@ -94,12 +94,12 @@ export default function DistrictDetailCard({
     if (entryExit.netFlow >= 2000) {
       badges.push({
         label: 'พื้นที่ดึงดูด/ย้ายเข้าสุทธิสูง',
-        cls: 'bg-emerald-50/50 text-emerald-700 ring-emerald-200/70',
+        cls: 'bg-emerald-50/50 text-emerald-800 ring-emerald-200/70',
       });
     } else if (entryExit.netFlow <= -2000) {
       badges.push({
         label: 'พื้นที่ย้ายออกสุทธิสูง',
-        cls: 'bg-amber-50/50 text-amber-700 ring-amber-200/70',
+        cls: 'bg-amber-50/50 text-amber-800 ring-amber-200/70',
       });
     }
     const densityPerSqKm =

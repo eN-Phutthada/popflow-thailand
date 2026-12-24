@@ -103,7 +103,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
               <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
               <span>{route.fromName}</span>
             </span>
-            <span className="text-zinc-400">→</span>
+            <span className="text-zinc-600">→</span>
             <span className="inline-flex items-center gap-1">
               <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-rose-600 ring-2 ring-rose-200" />
               <span>{route.toName}</span>
