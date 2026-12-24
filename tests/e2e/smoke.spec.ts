@@ -207,11 +207,8 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await expect(detailCard.getByText('0.00%', { exact: true })).toBeVisible();
     await expect(detailCard.getByText('0 คน').first()).toBeVisible();
 
-    const monthSelect = page
-      .locator('label:has-text("เดือนข้อมูล")')
-      .locator('..')
-      .locator('select');
-    await monthSelect.selectOption('Sep-25');
+    await page.locator('#filter-migration-month').click();
+    await page.getByRole('option', { name: 'ก.ย. 68' }).click();
     await expect(detailCard.getByText(/ก\.ย\. 68/)).toBeVisible();
   });
 });
