@@ -13,7 +13,10 @@ import {
   DEFAULT_DEMOGRAPHIC_FILTER,
   isFullDemographicFilter,
 } from '../utils/population';
-import type { MobilitySliceState } from '../utils/dataSources';
+import {
+  MOBILITY_LAYER_AVAILABILITY,
+  type MobilitySliceState,
+} from '../utils/dataSources';
 import type { TravelFocusDirection } from '../utils/routeGeometry';
 import type { ParsedCoordinate } from '../utils/searchParser';
 import FilterSummaryBox from './filters/FilterSummaryBox';
@@ -451,7 +454,7 @@ const FilterPanel = memo(function FilterPanel({
 
           {activeTab === 'density' &&
             densityViewMode === 'circles' &&
-            selectedProvinceCode === '51' &&
+            MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]?.densityGrid &&
             onHotspotMinDensityChange && (
               <ThresholdSlider
                 label="ความหนาแน่นขั้นต่ำ"

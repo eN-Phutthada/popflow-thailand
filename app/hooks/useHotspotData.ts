@@ -11,7 +11,11 @@ import {
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { DemographicFilter, MenuTab } from '../types/geo';
-import type { MobilitySliceState } from '../utils/dataSources';
+import {
+  MOBILITY_LAYER_AVAILABILITY,
+  type MobilitySliceState,
+} from '../utils/dataSources';
+import { CACHE_LIMITS } from '../config/map.config';
 import {
   buildHotspotByIdWfsUrl,
   buildHotspotsFeatureInfoUrl,
@@ -178,10 +182,13 @@ export function useHotspotData({
   ]);
 
   useEffect(() => {
+    const hasGridLayer = Boolean(
+      MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]?.densityGrid,
+    );
     if (
       activeTab !== 'density' ||
       densityViewMode !== 'circles' ||
-      selectedProvinceCode !== '51' ||
+      !hasGridLayer ||
       !showRanking
     ) {
       return;
@@ -226,7 +233,12 @@ export function useHotspotData({
             raw_density: Number(p.raw_density ?? p.density ?? 0),
           };
         });
-        setBoundedCache(topHotspotsCacheRef.current, url, items, 32);
+        setBoundedCache(
+          topHotspotsCacheRef.current,
+          url,
+          items,
+          CACHE_LIMITS.hotspots,
+        );
         setTopHotspots(items);
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {

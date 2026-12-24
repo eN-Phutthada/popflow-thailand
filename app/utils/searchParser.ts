@@ -10,33 +10,51 @@ const THAILAND_SEARCH_BBOX = {
 
 export type CoordinateSearchScope = 'all' | 'grid';
 
-/** Exact bounding boxes of scoped provinces with data */
-export const DATA_PROVINCE_BOUNDS: ReadonlyArray<{
-  proCode: '50' | '51' | '45';
+export interface GeoBBox {
   minLat: number;
   maxLat: number;
   minLng: number;
   maxLng: number;
-}> = [
+}
+
+export interface ProvinceBounds extends GeoBBox {
+  proCode: string;
+}
+
+/** Checks whether a `(lat, lng)` point falls inside a bounding box. */
+function isWithinBbox(lat: number, lng: number, bbox: GeoBBox): boolean {
+  return (
+    lat >= bbox.minLat &&
+    lat <= bbox.maxLat &&
+    lng >= bbox.minLng &&
+    lng <= bbox.maxLng
+  );
+}
+
+/** Exact bounding boxes of scoped provinces with data */
+export const DATA_PROVINCE_BOUNDS: ReadonlyArray<ProvinceBounds> = [
   { proCode: '50', minLat: 17.242, maxLat: 20.147, minLng: 98.008, maxLng: 99.573 },
   { proCode: '51', minLat: 17.426, maxLat: 18.708, minLng: 98.671, maxLng: 99.322 },
   { proCode: '45', minLat: 15.405, maxLat: 16.473, minLng: 103.267, maxLng: 104.348 },
 ];
 
-/** Exact bounding box of Lamphun 100m Grid data */
-export const LAMPHUN_GRID_BOUNDS = {
-  proCode: '51' as const,
-  minLat: 18.43,
-  maxLat: 18.673,
-  minLng: 98.932,
-  maxLng: 99.225,
-};
+/** Exact bounding boxes of provinces that have 100m Grid data */
+const GRID_PROVINCE_BOUNDS: ReadonlyArray<ProvinceBounds> = [
+  { proCode: '51', minLat: 18.43, maxLat: 18.673, minLng: 98.932, maxLng: 99.225 },
+];
+
+export function findGridProvinceAtCoordinate(
+  lat: number,
+  lng: number,
+): string | undefined {
+  return GRID_PROVINCE_BOUNDS.find((b) => isWithinBbox(lat, lng, b))?.proCode;
+}
 
 export interface ParsedCoordinate {
   lat: number;
   lng: number;
   formatted: string;
-  matchedProCode?: '50' | '51' | '45';
+  matchedProCode?: string;
 }
 
 type CoordinateParseResult =
@@ -74,34 +92,14 @@ export function parseCoordinateInput(
     return { status: 'not-coordinate' };
   }
 
-  const inThailand =
-    lat >= THAILAND_SEARCH_BBOX.minLat &&
-    lat <= THAILAND_SEARCH_BBOX.maxLat &&
-    lng >= THAILAND_SEARCH_BBOX.minLng &&
-    lng <= THAILAND_SEARCH_BBOX.maxLng;
-
-  if (!inThailand) {
+  if (!isWithinBbox(lat, lng, THAILAND_SEARCH_BBOX)) {
     return { status: 'out-of-bounds', lat, lng };
   }
 
-  let matchedProCode: '50' | '51' | '45' | undefined;
-  if (scope === 'grid') {
-    const inGrid =
-      lat >= LAMPHUN_GRID_BOUNDS.minLat &&
-      lat <= LAMPHUN_GRID_BOUNDS.maxLat &&
-      lng >= LAMPHUN_GRID_BOUNDS.minLng &&
-      lng <= LAMPHUN_GRID_BOUNDS.maxLng;
-    if (inGrid) matchedProCode = '51';
-  } else {
-    const hit = DATA_PROVINCE_BOUNDS.find(
-      (b) =>
-        lat >= b.minLat &&
-        lat <= b.maxLat &&
-        lng >= b.minLng &&
-        lng <= b.maxLng,
-    );
-    matchedProCode = hit?.proCode;
-  }
+  const matchedProCode =
+    scope === 'grid'
+      ? findGridProvinceAtCoordinate(lat, lng)
+      : DATA_PROVINCE_BOUNDS.find((b) => isWithinBbox(lat, lng, b))?.proCode;
 
   if (!matchedProCode) {
     return { status: 'no-data-bounds', scope, lat, lng };

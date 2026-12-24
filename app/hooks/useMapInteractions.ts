@@ -15,6 +15,7 @@ import type {
   TravelRouteStats,
 } from '../types/geo';
 import type { MapContextMenuState } from '../components/MapContextMenu';
+import { MAP_DEFAULTS } from '../config/map.config';
 import {
   formatMobilityProvinceTh,
   MOBILITY_PROVINCE_CODE_BY_EN,
@@ -600,7 +601,7 @@ export function registerMapInteractions({
                 .setLngLat(latestHoverLngLat ?? e.lngLat)
                 .setHTML(
                   `<div style="color:#111827;font-size:12px;">
-                    <strong>${escapeHtml(hotspotData.amp_th ?? `จุดพิกัด 100 ม. (${hotspotData.lat.toFixed(4)}, ${hotspotData.lng.toFixed(4)})`)}</strong> <span style="color:#6b7280;">${escapeHtml(formatMobilityProvinceTh(hotspotData.pro_th ?? hotspotData.province ?? 'LAMPHUN'))}</span><br/>
+                    <strong>${escapeHtml(hotspotData.amp_th ?? `จุดพิกัด 100 ม. (${hotspotData.lat.toFixed(4)}, ${hotspotData.lng.toFixed(4)})`)}</strong> <span style="color:#6b7280;">${escapeHtml(formatMobilityProvinceTh(hotspotData.pro_th ?? hotspotData.province ?? ''))}</span><br/>
                     ความหนาแน่นจุด: <strong>${Number(hotspotData.raw_density ?? hotspotData.density) === 0
                     ? '&lt; 30'
                     : hotspotData.density.toLocaleString()
@@ -663,7 +664,7 @@ export function registerMapInteractions({
       } catch {
         // Ignore hover abort/network errors
       }
-    }, 150);
+    }, MAP_DEFAULTS.hoverDebounceMs);
   });
 
   map.on('mouseout', () => {
@@ -682,7 +683,8 @@ export function registerMapInteractions({
       activeTabRef.current === 'density' &&
       densityViewModeRef.current === 'circles'
     ) {
-      const nextZoomedOut = map.getZoom() < 12.5;
+      const nextZoomedOut =
+        map.getZoom() < MAP_DEFAULTS.hotspotZoomOutThreshold;
       setIsHotspotZoomedOut((prev) =>
         prev === nextZoomedOut ? prev : nextZoomedOut,
       );

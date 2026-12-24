@@ -20,6 +20,7 @@ import type {
   MenuTab,
   TravelRouteStats,
 } from '../types/geo';
+import { CACHE_LIMITS } from '../config/map.config';
 import {
   formatMobilityProvinceTh,
   MOBILITY_PROVINCE_CODE_BY_EN,
@@ -320,7 +321,12 @@ export function useTravelRoutes({
         if (cancelled) return;
         const fc = (await res.json()) as FeatureCollection<Geometry>;
         if (cancelled) return;
-        setBoundedCache(travelRoutesCacheRef.current, cacheKey, fc, 24);
+        setBoundedCache(
+          travelRoutesCacheRef.current,
+          cacheKey,
+          fc,
+          CACHE_LIMITS.travelRoutes,
+        );
         applyTravelHitGeoJson(fc);
         setLoadedCacheKey(cacheKey);
         onGeoserverError(null);

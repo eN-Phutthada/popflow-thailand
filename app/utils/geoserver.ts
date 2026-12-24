@@ -8,6 +8,11 @@ import type {
   MobilitySliceState,
 } from '../types/geo';
 import {
+  GEOSERVER_LAYERS,
+  GEOSERVER_STYLES,
+  GEOSERVER_WORKSPACE,
+} from '../config/map.config';
+import {
   DEFAULT_MOBILITY_SLICE,
   proCodeToMobilityProvince,
 } from './dataSources';
@@ -35,7 +40,7 @@ export interface HotspotProps extends MobilityRawBreakdown {
 const SESSION_CACHE_PREFIX = 'geonext:wfs:v5:';
 
 export const SCOPED_PROVINCE_CODES = ['50', '51', '45'] as const;
-const SCOPED_PROVINCES_CQL = "pro_code IN ('50','51','45')";
+const SCOPED_PROVINCES_CQL = `pro_code IN (${SCOPED_PROVINCE_CODES.map((c) => `'${c}'`).join(',')})`;
 
 export function readSessionCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -140,7 +145,7 @@ export const SATELLITE_ATTRIBUTION =
 
 export const LABELS_TILE_URL =
   process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
-  `${GEOSERVER_BASE_URL}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=geonext:labels&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
+  `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${GEOSERVER_LAYERS.labels}&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
 
 export function buildLabelsTileUrl(proCode: string): string {
   if (!LABELS_TILE_URL) return '';
@@ -151,7 +156,7 @@ export function buildLabelsTileUrl(proCode: string): string {
   return `${LABELS_TILE_URL}${sep}cql_filter=${groupedCql}`;
 }
 
-export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en&cql_filter=${encodeURIComponent(SCOPED_PROVINCES_CQL)}`;
+export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${GEOSERVER_LAYERS.provinces}&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en&cql_filter=${encodeURIComponent(SCOPED_PROVINCES_CQL)}`;
 
 export const FIXED_POPULATION_STOPS = [0, 2000, 5000, 10000, 18000, 30000, 45000, 65000];
 export const FIXED_HOTSPOT_STOPS = [50, 150, 400, 1200, 4000, 15000, 50000];
@@ -272,8 +277,8 @@ export function buildHotspotsWmsUrl(
     service: 'WMS',
     version: '1.1.1',
     request: 'GetMap',
-    layers: 'geonext:mobility_density_grid',
-    styles: 'geonext:population_hotspots_style',
+    layers: GEOSERVER_LAYERS.densityGrid,
+    styles: GEOSERVER_STYLES.populationHotspots,
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
@@ -312,7 +317,7 @@ export function buildTopHotspotsWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_density_grid',
+    typeName: GEOSERVER_LAYERS.densityGrid,
     outputFormat: 'application/json',
     maxFeatures: '10',
     sortBy: 'density D',
@@ -343,7 +348,7 @@ export function buildHotspotNearPointWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_density_grid',
+    typeName: GEOSERVER_LAYERS.densityGrid,
     outputFormat: 'application/json',
     maxFeatures: '20',
     viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
@@ -364,7 +369,7 @@ export function buildDistrictAtPointWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_migration',
+    typeName: GEOSERVER_LAYERS.migration,
     outputFormat: 'application/json',
     maxFeatures: '1',
     propertyName: DISTRICT_WFS_PROPS,
@@ -386,7 +391,7 @@ export function buildHotspotByIdWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_density_grid',
+    typeName: GEOSERVER_LAYERS.densityGrid,
     outputFormat: 'application/json',
     maxFeatures: '1',
     viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
@@ -405,7 +410,7 @@ export function buildHotspotHourlyWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_grid_hourly',
+    typeName: GEOSERVER_LAYERS.gridHourly,
     outputFormat: 'application/json',
     viewparams: `province:${province};month:${month};grid_id:${gridId}`,
   });
@@ -422,7 +427,7 @@ export function buildRouteHourlyWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_od_hourly',
+    typeName: GEOSERVER_LAYERS.odHourly,
     outputFormat: 'application/json',
     viewparams: `province:${province};trip_date:${tripDate};route_id:${routeId}`,
   });
@@ -456,8 +461,8 @@ export function buildHotspotsFeatureInfoUrl(
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:mobility_density_grid',
-    'geonext:population_hotspots_style',
+    GEOSERVER_LAYERS.densityGrid,
+    GEOSERVER_STYLES.populationHotspots,
     extra,
   );
 }
@@ -520,8 +525,8 @@ export function parseHotspotFeatureInfo(
   const chosen =
     (preferredHotspotId
       ? normalizedList.find(
-          (item) => item.hotspotData.hotspot_id === preferredHotspotId,
-        )
+        (item) => item.hotspotData.hotspot_id === preferredHotspotId,
+      )
       : undefined) ?? normalizedList[0];
 
   return {
@@ -542,8 +547,8 @@ export function buildTravelCorridorsFeatureInfoUrl(
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:mobility_od_trips',
-    'geonext:travel_corridors_style',
+    GEOSERVER_LAYERS.odTrips,
+    GEOSERVER_STYLES.travelCorridors,
     {
       buffer: '24',
       feature_count: '8',
@@ -562,7 +567,7 @@ export function buildTravelCorridorsWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_od_trips',
+    typeName: GEOSERVER_LAYERS.odTrips,
     outputFormat: 'application/json',
     viewparams: `province:${province};trip_date:${slice.tripDate};hour:${safeHour}`,
   });
@@ -587,10 +592,10 @@ export function buildDistrictsWmsUrl(
     activeTab === 'entry-exit' && slice.entryExitMode === 'net';
 
   const style = isOutlineOnly
-    ? 'geonext:districts_outline_style'
+    ? GEOSERVER_STYLES.districtsOutline
     : isNetFlow
-      ? 'geonext:districts_entry_exit_style'
-      : 'geonext:districts_density_style';
+      ? GEOSERVER_STYLES.districtsEntryExit
+      : GEOSERVER_STYLES.districtsDensity;
 
   const envParts = isOutlineOnly
     ? [`op:${activeTab === 'travel' ? '0.85' : '0.95'}`]
@@ -602,7 +607,7 @@ export function buildDistrictsWmsUrl(
     service: 'WMS',
     version: '1.1.1',
     request: 'GetMap',
-    layers: 'geonext:mobility_migration',
+    layers: GEOSERVER_LAYERS.migration,
     styles: style,
     srs: 'EPSG:3857',
     width: '512',
@@ -634,8 +639,8 @@ export function buildDistrictsFeatureInfoUrl(
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:mobility_migration',
-    'geonext:districts_density_style',
+    GEOSERVER_LAYERS.migration,
+    GEOSERVER_STYLES.districtsDensity,
     {
       viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
     },
@@ -649,8 +654,8 @@ export function buildProvinceFeatureInfoUrl(
   return buildWmsFeatureInfoUrl(
     map,
     point,
-    'geonext:thailand_provinces',
-    'geonext:thailand_provinces_style',
+    GEOSERVER_LAYERS.provinces,
+    GEOSERVER_STYLES.provinces,
     { cql_filter: SCOPED_PROVINCES_CQL },
   );
 }
@@ -665,7 +670,7 @@ export function buildDistrictsWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_migration',
+    typeName: GEOSERVER_LAYERS.migration,
     outputFormat: proCode === 'ALL' ? 'csv' : 'application/json',
     propertyName: DISTRICT_WFS_PROPS,
     viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
@@ -812,7 +817,7 @@ export function buildSingleSubdistrictHighlightWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_migration',
+    typeName: GEOSERVER_LAYERS.migration,
     outputFormat: 'application/json',
     viewparams: `province:ALL;month:${slice.migrationMonth};migration:${migrationParam}`,
     cql_filter: `tam_code='${tamCode}'`,
@@ -828,7 +833,7 @@ export function buildDistrictMonthlyWfsUrl(
     service: 'WFS',
     version: '1.0.0',
     request: 'GetFeature',
-    typeName: 'geonext:mobility_migration_monthly',
+    typeName: GEOSERVER_LAYERS.migrationMonthly,
     outputFormat: 'application/json',
     viewparams: `tam_code:${tamCode};migration:${migrationParam}`,
   });

@@ -7,6 +7,7 @@ import type {
   GeoServerDistrictProps,
   MigrationType,
 } from '../types/geo';
+import { CACHE_LIMITS } from '../config/map.config';
 import {
   formatMobilityMonthTh,
   MOBILITY_MONTHS,
@@ -116,7 +117,12 @@ export function useMonthlyTrend({
         >;
         if (controller.signal.aborted) return;
         const rows = (fc.features ?? []).map((f) => f.properties);
-        setBoundedCache(cacheRef.current, cacheKey, rows, 48);
+        setBoundedCache(
+          cacheRef.current,
+          cacheKey,
+          rows,
+          CACHE_LIMITS.monthlyTrend,
+        );
         setResolved({ key: cacheKey, rows });
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {

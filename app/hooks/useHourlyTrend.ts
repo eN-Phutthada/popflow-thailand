@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { DemographicFilter } from '../types/geo';
+import { CACHE_LIMITS } from '../config/map.config';
 import {
   buildHotspotHourlyWfsUrl,
   buildRouteHourlyWfsUrl,
@@ -136,7 +137,12 @@ export function useHourlyTrend({
             affordability_low: Number(p.affordability_low ?? 0),
           };
         });
-        setBoundedCache(cacheRef.current, cacheKey, parsed, 48);
+        setBoundedCache(
+          cacheRef.current,
+          cacheKey,
+          parsed,
+          CACHE_LIMITS.hourlyTrend,
+        );
         setResolved({ key: cacheKey, points: parsed });
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {

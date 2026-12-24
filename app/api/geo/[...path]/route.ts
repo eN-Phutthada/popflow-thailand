@@ -1,34 +1,39 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import {
+  GEOSERVER_LAYERS,
+  GEOSERVER_WORKSPACE,
+  MAP_DEFAULTS,
+} from '../../../config/map.config';
 
 const ALLOWED_UPSTREAM_PATHS = new Set([
-  'geonext/wms',
-  'geonext/ows',
-  'geonext/gwc/service/wmts',
+  `${GEOSERVER_WORKSPACE}/wms`,
+  `${GEOSERVER_WORKSPACE}/ows`,
+  `${GEOSERVER_WORKSPACE}/gwc/service/wmts`,
 ]);
 const ALLOWED_WMS_REQUESTS = new Set(['getmap', 'getfeatureinfo']);
-const ALLOWED_WMS_LAYERS = new Set([
-  'geonext:labels',
-  'geonext:thailand_provinces',
-  'geonext:mobility_migration',
-  'geonext:mobility_od_trips',
-  'geonext:mobility_density_grid',
+const ALLOWED_WMS_LAYERS = new Set<string>([
+  GEOSERVER_LAYERS.labels,
+  GEOSERVER_LAYERS.provinces,
+  GEOSERVER_LAYERS.migration,
+  GEOSERVER_LAYERS.odTrips,
+  GEOSERVER_LAYERS.densityGrid,
 ]);
 const ALLOWED_OWS_REQUESTS = new Set(['getfeature']);
-const ALLOWED_WFS_TYPENAMES = new Set([
-  'geonext:thailand_provinces',
-  'geonext:mobility_migration',
-  'geonext:mobility_migration_monthly',
-  'geonext:mobility_od_trips',
-  'geonext:mobility_od_hourly',
-  'geonext:mobility_grid_hourly',
-  'geonext:mobility_density_grid',
+const ALLOWED_WFS_TYPENAMES = new Set<string>([
+  GEOSERVER_LAYERS.provinces,
+  GEOSERVER_LAYERS.migration,
+  GEOSERVER_LAYERS.migrationMonthly,
+  GEOSERVER_LAYERS.odTrips,
+  GEOSERVER_LAYERS.odHourly,
+  GEOSERVER_LAYERS.gridHourly,
+  GEOSERVER_LAYERS.densityGrid,
 ]);
 const ALLOWED_WFS_FORMATS = new Set(['application/json', 'csv']);
 const ALLOWED_WMTS_REQUESTS = new Set(['gettile']);
-const MAX_DENSITY_GRID_WFS_FEATURES = 50;
+const MAX_DENSITY_GRID_WFS_FEATURES = MAP_DEFAULTS.maxDensityGridWfsFeatures;
 
-const WFS_RATE_LIMIT_MAX = 120;
-const WFS_RATE_LIMIT_WINDOW_MS = 60_000;
+const WFS_RATE_LIMIT_MAX = MAP_DEFAULTS.wfsRateLimitMax;
+const WFS_RATE_LIMIT_WINDOW_MS = MAP_DEFAULTS.wfsRateLimitWindowMs;
 const wfsRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function getUpstreamBaseUrl(): string {
@@ -90,7 +95,7 @@ export async function GET(
   }
 
   const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
-  if (upstreamPath === 'geonext/wms') {
+  if (upstreamPath === `${GEOSERVER_WORKSPACE}/wms`) {
     if (!ALLOWED_WMS_REQUESTS.has(reqOp)) {
       return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
     }
@@ -107,12 +112,12 @@ export async function GET(
     }
   }
   if (
-    upstreamPath === 'geonext/gwc/service/wmts' &&
+    upstreamPath === `${GEOSERVER_WORKSPACE}/gwc/service/wmts` &&
     !ALLOWED_WMTS_REQUESTS.has(reqOp)
   ) {
     return NextResponse.json({ error: 'Forbidden WMTS operation' }, { status: 403 });
   }
-  if (upstreamPath === 'geonext/ows') {
+  if (upstreamPath === `${GEOSERVER_WORKSPACE}/ows`) {
     if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
       return NextResponse.json({ error: 'Forbidden OWS operation' }, { status: 403 });
     }
@@ -130,7 +135,7 @@ export async function GET(
         { status: 403 },
       );
     }
-    if (typeName === 'geonext:mobility_density_grid') {
+    if (typeName === GEOSERVER_LAYERS.densityGrid) {
       const maxFeaturesRaw = getParamCI(req.nextUrl.searchParams, 'maxFeatures');
       const maxFeatures = Number(maxFeaturesRaw);
       if (
@@ -159,7 +164,10 @@ export async function GET(
   try {
     const upstreamRes = await fetch(targetUrl, {
       method: 'GET',
-      signal: AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]),
+      signal: AbortSignal.any([
+        req.signal,
+        AbortSignal.timeout(MAP_DEFAULTS.proxyTimeoutMs),
+      ]),
     });
 
     if (!upstreamRes.ok) {
