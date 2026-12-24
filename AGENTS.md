@@ -42,3 +42,10 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - **NEVER** read, list contents of, sample, or transmit raw data files under `data/` or any `*.csv` / `*.tsv` / `*.parquet` files or `.env*` secrets.
 - **NEVER** query or print actual data rows or values from `mobility_db` tables (`population_migration`, `population_density_grid`, `population_density_grid_merged`, `od_trips`, etc.) into chat or logs. Only inspect schema definitions (`\d`) or aggregate `COUNT(*)` / `EXPLAIN` plans when strictly necessary.
 - Use synthetic/mock data for tests and examples.
+
+## Project Context & Verification
+
+- **Stack:** Next.js 16.5 (`app/`), React 19, TypeScript (`strict`), Tailwind CSS 4, MapLibre GL JS v6, `@mapbox/mapbox-gl-draw`, `pmtiles`, PostGIS 17-3.5 (`sql/mobility_schema.sql`), GeoServer (WMS/WFS/MVT behind Nginx cache), and OSRM (`docker-compose.yml`).
+- **Key boundaries:** Keep UI/map hooks under `app/hooks/`, pure utilities under `app/utils/`, and GeoServer proxy security controls inside `app/api/geo/[...path]/route.ts`.
+- **Verification commands:** `yarn lint`, `yarn test:unit`, `yarn test:e2e`, `yarn build`, and `yarn sync:sld` (after changing `FIXED_*_STOPS`).
+- **Workspace Skills (`.agents/skills/`):** Load the relevant skill on demand for `nextjs-react-ts-popflow`, `maplibre-gis-performance`, `postgis-geoserver-osrm`, `security-api-hygiene`, or `code-review-debugging`.

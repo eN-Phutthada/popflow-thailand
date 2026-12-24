@@ -7,6 +7,7 @@ import {
   buildHotspotHourlyWfsUrl,
   buildRouteHourlyWfsUrl,
   type HourlyTrendRawPoint,
+  setBoundedCache,
 } from '../utils/geoserver';
 import { computeFilteredCountFromBreakdown } from '../utils/population';
 
@@ -65,7 +66,6 @@ interface UseHourlyTrendParams {
   proCode: string;
   targetId: string | null | undefined;
   sliceKey: string;
-  mergeHotspots?: boolean;
   filter?: DemographicFilter;
 }
 
@@ -74,7 +74,6 @@ export function useHourlyTrend({
   proCode,
   targetId,
   sliceKey,
-  mergeHotspots = true,
   filter,
 }: UseHourlyTrendParams) {
   const cacheRef = useRef<Map<string, HourlyTrendRawPoint[]>>(new Map());
@@ -84,7 +83,7 @@ export function useHourlyTrend({
   } | null>(null);
 
   const cacheKey = targetId
-    ? `${kind}:${proCode}:${sliceKey}:${mergeHotspots ? 1 : 0}:${targetId}`
+    ? `${kind}:${proCode}:${sliceKey}:${targetId}`
     : '';
 
   useEffect(() => {
@@ -101,7 +100,7 @@ export function useHourlyTrend({
     const controller = new AbortController();
     const url =
       kind === 'hotspot'
-        ? buildHotspotHourlyWfsUrl(proCode, targetId, sliceKey, mergeHotspots)
+        ? buildHotspotHourlyWfsUrl(proCode, targetId, sliceKey)
         : buildRouteHourlyWfsUrl(proCode, targetId, sliceKey);
 
     (async () => {
@@ -137,7 +136,7 @@ export function useHourlyTrend({
             affordability_low: Number(p.affordability_low ?? 0),
           };
         });
-        cacheRef.current.set(cacheKey, parsed);
+        setBoundedCache(cacheRef.current, cacheKey, parsed, 48);
         setResolved({ key: cacheKey, points: parsed });
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {
@@ -149,7 +148,7 @@ export function useHourlyTrend({
     return () => {
       controller.abort();
     };
-  }, [kind, proCode, targetId, sliceKey, mergeHotspots, cacheKey]);
+  }, [kind, proCode, targetId, sliceKey, cacheKey]);
 
   const loading = Boolean(cacheKey) && resolved?.key !== cacheKey;
   const rawPoints = useMemo(

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-export type SheetSnap = 'peek' | 'half' | 'expanded';
+type SheetSnap = 'peek' | 'half' | 'expanded';
 
 interface UseBottomSheetDragOptions {
   onClose: () => void;
@@ -23,6 +23,13 @@ export function useBottomSheetDrag({
   const currentDeltaRef = useRef(0);
   const startTimeRef = useRef(0);
   const draggingFromTopRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const applyTransform = (y: number, animate: boolean) => {
     const el = sheetRef.current;
@@ -114,7 +121,8 @@ export function useBottomSheetDrag({
           el.style.transform = 'translate3d(0, 100%, 0)';
           el.style.opacity = '0';
         }
-        setTimeout(onClose, 140);
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = setTimeout(onClose, 140);
         return;
       }
       if (deltaY > 40) {
@@ -132,7 +140,8 @@ export function useBottomSheetDrag({
         el.style.transform = 'translate3d(0, 100%, 0)';
         el.style.opacity = '0';
       }
-      setTimeout(onClose, 140);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(onClose, 140);
       return;
     }
 

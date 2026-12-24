@@ -1,5 +1,4 @@
 export type MenuTab = 'density' | 'travel' | 'entry-exit';
-export type PeakHourBucket = 'all' | 'morning' | 'midday' | 'evening';
 
 export type {
   AffordabilityTier,

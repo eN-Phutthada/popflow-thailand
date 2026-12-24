@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
 
   geoserver:
-    image: kartoza/geoserver:2.26.1
+    image: kartoza/geoserver:3.0.3
     container_name: geonext-geoserver
     depends_on:
       postgis:
@@ -33,11 +33,11 @@ services:
       MAXIMUM_MEMORY: 2G
     volumes:
       - geoserver_data:/opt/geoserver/data_dir
-      - ./docker/geoserver-fonts:/usr/share/fonts/truetype/geonext:ro
+      - ./docker/geoserver-fonts:/usr/share/fonts/truetype/geonext
     restart: unless-stopped
 
   nginx-cache:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.9-alpine
     container_name: geonext-nginx-cache
     depends_on:
       - geoserver

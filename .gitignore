@@ -53,3 +53,13 @@ boundaries
 .geminiignore
 
 public/tiles/*.pmtiles
+backups/
+geoserver/*
+.agents/*
+.claude/*
+.cursor/*
+.gemini/*
+.moon/*
+.ollama/*
+.scribble/*
+.soda/*

@@ -30,13 +30,12 @@ export interface HotspotProps extends MobilityRawBreakdown {
   lng: number;
   density: number;
   raw_density?: number;
-  merged_count?: number;
 }
 
 const SESSION_CACHE_PREFIX = 'geonext:wfs:v5:';
 
 export const SCOPED_PROVINCE_CODES = ['50', '51', '45'] as const;
-export const SCOPED_PROVINCES_CQL = "pro_code IN ('50','51','45')";
+const SCOPED_PROVINCES_CQL = "pro_code IN ('50','51','45')";
 
 export function readSessionCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -61,6 +60,37 @@ export function writeSessionCache<T>(key: string, value: T): void {
 }
 
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+/**
+ * Inserts/refreshes a key in an in-memory Map and evicts the oldest entries
+ * when `maxEntries` is exceeded to prevent unbounded memory growth.
+ */
+export function setBoundedCache<K, V>(
+  cache: Map<K, V>,
+  key: K,
+  value: V,
+  maxEntries = 32,
+): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  }
+  cache.set(key, value);
+  while (cache.size > maxEntries) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+}
+
+/** Escapes HTML special characters before interpolating strings into MapLibre Popup HTML. */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export async function fetchWithRetry(
   url: string,
@@ -101,7 +131,7 @@ export async function fetchWithRetry(
 
 export type BasemapMode = 'dark' | 'satellite';
 
-export const GEOSERVER_BASE_URL =
+const GEOSERVER_BASE_URL =
   process.env.NEXT_PUBLIC_GEOSERVER_PROXY_PATH ?? '/api/geo';
 export const SATELLITE_TILE_URL =
   process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ?? '';
@@ -214,7 +244,6 @@ export function buildHotspotsWmsUrl(
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   isZoomedOut = false,
   filter?: DemographicFilter,
-  mergeHotspots?: boolean,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
@@ -223,9 +252,6 @@ export function buildHotspotsWmsUrl(
     `month:${slice.densityMonth}`,
     `hour:${safeHour}`,
   ];
-  if (mergeHotspots !== undefined) {
-    viewparamParts.push(`merge:${mergeHotspots ? 1 : 0}`);
-  }
   if (filter) {
     viewparamParts.push(
       `m:${filter.male ? 1 : 0}`,
@@ -273,7 +299,6 @@ export function buildTopHotspotsWfsUrl(
   minDensity = 0,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   filter?: DemographicFilter,
-  mergeHotspots = true,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
@@ -281,7 +306,6 @@ export function buildTopHotspotsWfsUrl(
     `province:${province}`,
     `month:${slice.densityMonth}`,
     `hour:${safeHour}`,
-    `merge:${mergeHotspots ? 1 : 0}`,
     ...(filter ? buildDemographicEnvParts(filter) : []),
   ];
   const params = new URLSearchParams({
@@ -306,11 +330,54 @@ export interface HourlyTrendRawPoint extends MobilityRawBreakdown {
   rawCount: number;
 }
 
+export function buildHotspotNearPointWfsUrl(
+  proCode: string,
+  lat: number,
+  lng: number,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const delta = 0.0009;
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_density_grid',
+    outputFormat: 'application/json',
+    maxFeatures: '20',
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
+    cql_filter: `BBOX(geom, ${(lng - delta).toFixed(5)}, ${(lat - delta).toFixed(5)}, ${(lng + delta).toFixed(5)}, ${(lat + delta).toFixed(5)})`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
+export function buildDistrictAtPointWfsUrl(
+  proCode: string,
+  lat: number,
+  lng: number,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  migrationParam: MigrationType = 'present',
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_migration',
+    outputFormat: 'application/json',
+    maxFeatures: '1',
+    propertyName: DISTRICT_WFS_PROPS,
+    viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
+    cql_filter: `INTERSECTS(geom, POINT(${lng.toFixed(5)} ${lat.toFixed(5)})) AND has_data=true`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+}
+
 export function buildHotspotByIdWfsUrl(
   proCode: string,
   hotspotId: string,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
-  mergeHotspots = true,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
@@ -322,7 +389,7 @@ export function buildHotspotByIdWfsUrl(
     typeName: 'geonext:mobility_density_grid',
     outputFormat: 'application/json',
     maxFeatures: '1',
-    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour};merge:${mergeHotspots ? 1 : 0}`,
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
     cql_filter: `hotspot_id='${safeId}'`,
   });
   return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
@@ -332,7 +399,6 @@ export function buildHotspotHourlyWfsUrl(
   proCode: string,
   gridId: string,
   month: string,
-  mergeHotspots = true,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const params = new URLSearchParams({
@@ -341,7 +407,7 @@ export function buildHotspotHourlyWfsUrl(
     request: 'GetFeature',
     typeName: 'geonext:mobility_grid_hourly',
     outputFormat: 'application/json',
-    viewparams: `province:${province};month:${month};grid_id:${gridId};merge:${mergeHotspots ? 1 : 0}`,
+    viewparams: `province:${province};month:${month};grid_id:${gridId}`,
   });
   return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
@@ -371,7 +437,6 @@ export function buildHotspotsFeatureInfoUrl(
   minDensity = 0,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   isZoomedOut = false,
-  mergeHotspots?: boolean,
 ): string {
   const province = proCodeToMobilityProvince(proCode);
   const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
@@ -380,9 +445,6 @@ export function buildHotspotsFeatureInfoUrl(
     `month:${slice.densityMonth}`,
     `hour:${safeHour}`,
   ];
-  if (mergeHotspots !== undefined) {
-    viewparamParts.push(`merge:${mergeHotspots ? 1 : 0}`);
-  }
   const extra: Record<string, string> = {
     feature_count: '12',
     viewparams: viewparamParts.join(';'),

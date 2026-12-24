@@ -57,7 +57,6 @@ function buildUrl(hour, bbox) {
       'province:LAMPHUN',
       `month:${MONTH}`,
       `hour:${hour}`,
-      'merge:1',
       'm:1',
       'f:1',
       'a1:1',

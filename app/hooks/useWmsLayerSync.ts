@@ -47,7 +47,6 @@ interface UseWmsLayerSyncParams {
   hotspotEnvScale: number;
   hotspotMinDensity: number;
   isHotspotZoomedOut: boolean;
-  mergeHotspots: boolean;
   provinces: ProvinceOption[];
   setProvinces: Dispatch<SetStateAction<ProvinceOption[]>>;
   geoserverError: string | null;
@@ -70,7 +69,6 @@ export function useWmsLayerSync({
   hotspotEnvScale,
   hotspotMinDensity,
   isHotspotZoomedOut,
-  mergeHotspots,
   provinces,
   setProvinces,
   geoserverError,
@@ -160,7 +158,6 @@ export function useWmsLayerSync({
       mobilitySlice,
       isHotspotZoomedOut,
       filter,
-      mergeHotspots,
     );
     if (nextUrl === lastWmsUrlsRef.current.hotspots) return;
 
@@ -169,7 +166,7 @@ export function useWmsLayerSync({
       | undefined;
     if (!source) return;
 
-    const contextKey = `${selectedProvinceCode}:${activeTab}:${densityViewMode}:${mergeHotspots ? 1 : 0}`;
+    const contextKey = `${selectedProvinceCode}:${activeTab}:${densityViewMode}`;
     const isContextSwitch = prevWmsContextRef.current.hotspots !== contextKey;
     prevWmsContextRef.current.hotspots = contextKey;
 
@@ -196,7 +193,6 @@ export function useWmsLayerSync({
     hotspotMinDensity,
     mobilitySlice,
     isHotspotZoomedOut,
-    mergeHotspots,
   ]);
 
   const retryGeoserverConnection = useCallback(async () => {
@@ -262,7 +258,6 @@ export function useWmsLayerSync({
                 slice,
                 isHotspotZoomedOut,
                 filter,
-                mergeHotspots,
               )}&_r=${stamp}`,
             ]);
           }
@@ -291,7 +286,6 @@ export function useWmsLayerSync({
     hotspotEnvScale,
     hotspotMinDensity,
     isHotspotZoomedOut,
-    mergeHotspots,
     setGeoserverError,
     setRetryingGeoserver,
   ]);

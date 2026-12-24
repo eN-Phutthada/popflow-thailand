@@ -1,12 +1,12 @@
 import type { Feature, FeatureCollection, Geometry, Point } from 'geojson';
 
-export interface RouteEndpointProps {
+interface RouteEndpointProps {
   role: 'origin' | 'destination' | 'focus';
   name: string;
   label: string;
 }
 
-export interface RouteLineProperties {
+interface RouteLineProperties {
   id?: string | number;
   commuters?: number;
   from_th?: string;

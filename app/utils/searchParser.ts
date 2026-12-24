@@ -1,0 +1,121 @@
+export const MAX_SEARCH_LENGTH = 50;
+
+/** Thailand bounding box (EPSG:4326) */
+const THAILAND_SEARCH_BBOX = {
+  minLat: 5.6,
+  maxLat: 20.5,
+  minLng: 97.3,
+  maxLng: 105.7,
+} as const;
+
+export type CoordinateSearchScope = 'all' | 'grid';
+
+/** Exact bounding boxes of scoped provinces with data */
+export const DATA_PROVINCE_BOUNDS: ReadonlyArray<{
+  proCode: '50' | '51' | '45';
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}> = [
+  { proCode: '50', minLat: 17.242, maxLat: 20.147, minLng: 98.008, maxLng: 99.573 },
+  { proCode: '51', minLat: 17.426, maxLat: 18.708, minLng: 98.671, maxLng: 99.322 },
+  { proCode: '45', minLat: 15.405, maxLat: 16.473, minLng: 103.267, maxLng: 104.348 },
+];
+
+/** Exact bounding box of Lamphun 100m Grid data */
+export const LAMPHUN_GRID_BOUNDS = {
+  proCode: '51' as const,
+  minLat: 18.43,
+  maxLat: 18.673,
+  minLng: 98.932,
+  maxLng: 99.225,
+};
+
+export interface ParsedCoordinate {
+  lat: number;
+  lng: number;
+  formatted: string;
+  matchedProCode?: '50' | '51' | '45';
+}
+
+type CoordinateParseResult =
+  | { status: 'not-coordinate' }
+  | { status: 'valid'; coord: ParsedCoordinate }
+  | { status: 'no-data-bounds'; scope: CoordinateSearchScope; lat: number; lng: number }
+  | { status: 'out-of-bounds'; lat: number; lng: number };
+
+export function sanitizeSearchQuery(raw: string): string {
+  return raw.slice(0, MAX_SEARCH_LENGTH);
+}
+
+/**
+ * Parses `lat, lng` or `lat lng` strings (with optional degree sign)
+ * and checks whether the coordinate falls within Thailand and supported data areas.
+ */
+export function parseCoordinateInput(
+  raw: string,
+  scope: CoordinateSearchScope = 'all',
+): CoordinateParseResult {
+  const trimmed = sanitizeSearchQuery(raw).trim();
+  if (!trimmed) return { status: 'not-coordinate' };
+
+  const match = trimmed.match(
+    /^([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*[,\s]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?$/,
+  );
+  if (!match) return { status: 'not-coordinate' };
+
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { status: 'not-coordinate' };
+  }
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return { status: 'not-coordinate' };
+  }
+
+  const inThailand =
+    lat >= THAILAND_SEARCH_BBOX.minLat &&
+    lat <= THAILAND_SEARCH_BBOX.maxLat &&
+    lng >= THAILAND_SEARCH_BBOX.minLng &&
+    lng <= THAILAND_SEARCH_BBOX.maxLng;
+
+  if (!inThailand) {
+    return { status: 'out-of-bounds', lat, lng };
+  }
+
+  let matchedProCode: '50' | '51' | '45' | undefined;
+  if (scope === 'grid') {
+    const inGrid =
+      lat >= LAMPHUN_GRID_BOUNDS.minLat &&
+      lat <= LAMPHUN_GRID_BOUNDS.maxLat &&
+      lng >= LAMPHUN_GRID_BOUNDS.minLng &&
+      lng <= LAMPHUN_GRID_BOUNDS.maxLng;
+    if (inGrid) matchedProCode = '51';
+  } else {
+    const hit = DATA_PROVINCE_BOUNDS.find(
+      (b) =>
+        lat >= b.minLat &&
+        lat <= b.maxLat &&
+        lng >= b.minLng &&
+        lng <= b.maxLng,
+    );
+    matchedProCode = hit?.proCode;
+  }
+
+  if (!matchedProCode) {
+    return { status: 'no-data-bounds', scope, lat, lng };
+  }
+
+  const roundedLat = Number(lat.toFixed(5));
+  const roundedLng = Number(lng.toFixed(5));
+  return {
+    status: 'valid',
+    coord: {
+      lat: roundedLat,
+      lng: roundedLng,
+      formatted: `${roundedLat.toFixed(4)}, ${roundedLng.toFixed(4)}`,
+      matchedProCode,
+    },
+  };
+}

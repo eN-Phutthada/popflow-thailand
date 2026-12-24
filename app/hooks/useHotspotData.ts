@@ -18,6 +18,7 @@ import {
   buildTopHotspotsWfsUrl,
   type HotspotProps,
   parseHotspotFeatureInfo,
+  setBoundedCache,
 } from '../utils/geoserver';
 import { computeFilteredCountFromBreakdown } from '../utils/population';
 
@@ -32,7 +33,6 @@ interface UseHotspotDataParams {
   hotspotEnvScale: number;
   mobilitySlice: MobilitySliceState;
   filter: DemographicFilter;
-  mergeHotspots: boolean;
 }
 
 export function useHotspotData({
@@ -46,7 +46,6 @@ export function useHotspotData({
   hotspotEnvScale,
   mobilitySlice,
   filter,
-  mergeHotspots,
 }: UseHotspotDataParams) {
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotProps | null>(
     null,
@@ -92,8 +91,8 @@ export function useHotspotData({
   );
 
   const markHotspotSliceSynced = useCallback(
-    (month: string, hour: number, merged: boolean) => {
-      hotspotLastSliceKeyRef.current = `${month}:${hour}:${merged}`;
+    (month: string, hour: number) => {
+      hotspotLastSliceKeyRef.current = `${month}:${hour}`;
       setHotspotMissingInSlice(false);
     },
     [],
@@ -113,7 +112,7 @@ export function useHotspotData({
     ) {
       return;
     }
-    const sliceKey = `${mobilitySlice.densityMonth}:${mobilitySlice.hour}:${mergeHotspots}`;
+    const sliceKey = `${mobilitySlice.densityMonth}:${mobilitySlice.hour}`;
     if (hotspotLastSliceKeyRef.current === sliceKey) {
       return;
     }
@@ -123,13 +122,11 @@ export function useHotspotData({
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const useExactIdLookup = !mergeHotspots && Boolean(selectedHotspot.hotspot_id);
-        const url = useExactIdLookup
+        const url = selectedHotspot.hotspot_id
           ? buildHotspotByIdWfsUrl(
               selectedProvinceCode,
-              selectedHotspot.hotspot_id!,
+              selectedHotspot.hotspot_id,
               mobilitySlice,
-              false,
             )
           : buildHotspotsFeatureInfoUrl(
               map,
@@ -139,7 +136,6 @@ export function useHotspotData({
               0,
               mobilitySlice,
               false,
-              mergeHotspots,
             );
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok || controller.signal.aborted) return;
@@ -179,7 +175,6 @@ export function useHotspotData({
     selectedProvinceCode,
     hotspotEnvScale,
     mobilitySlice,
-    mergeHotspots,
   ]);
 
   useEffect(() => {
@@ -196,7 +191,6 @@ export function useHotspotData({
       hotspotMinDensity,
       mobilitySlice,
       filter,
-      mergeHotspots,
     );
     const cached = topHotspotsCacheRef.current.get(url);
     if (cached) {
@@ -232,7 +226,7 @@ export function useHotspotData({
             raw_density: Number(p.raw_density ?? p.density ?? 0),
           };
         });
-        topHotspotsCacheRef.current.set(url, items);
+        setBoundedCache(topHotspotsCacheRef.current, url, items, 32);
         setTopHotspots(items);
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {
@@ -257,7 +251,6 @@ export function useHotspotData({
     hotspotMinDensity,
     mobilitySlice,
     filter,
-    mergeHotspots,
   ]);
 
   return {

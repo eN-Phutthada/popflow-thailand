@@ -37,7 +37,7 @@ export const DEFAULT_MOBILITY_SLICE: MobilitySliceState = {
   entryExitMode: 'net',
 };
 
-export const MOBILITY_PROVINCE_MAP: Record<string, string> = {
+const MOBILITY_PROVINCE_MAP: Record<string, string> = {
   '50': 'CHIANG MAI',
   '51': 'LAMPHUN',
   '45': 'ROI ET',
@@ -49,7 +49,7 @@ export const MOBILITY_PROVINCE_CODE_BY_EN: Record<string, string> = {
   'ROI ET': '45',
 };
 
-export const MOBILITY_PROVINCE_TH_MAP: Record<string, string> = {
+const MOBILITY_PROVINCE_TH_MAP: Record<string, string> = {
   'CHIANG MAI': 'เชียงใหม่',
   LAMPHUN: 'ลำพูน',
   'ROI ET': 'ร้อยเอ็ด',
@@ -141,7 +141,7 @@ export const ENTRY_EXIT_MODE_LABELS: Record<EntryExitViewMode, string> = {
   notmigrate: 'ไม่ย้าย / พำนักประจำ',
 };
 
-export interface ProvinceLayerAvailability {
+interface ProvinceLayerAvailability {
   migration: boolean;
   densityGrid: boolean;
   odTrips: boolean;

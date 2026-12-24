@@ -32,6 +32,7 @@ export default function MapContextMenu({
 }: MapContextMenuProps) {
   const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
@@ -45,6 +46,7 @@ export default function MapContextMenu({
     document.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       document.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('keydown', onKeyDown);
     };
@@ -61,7 +63,8 @@ export default function MapContextMenu({
     try {
       await navigator.clipboard.writeText(coordsText);
       setCopied(true);
-      setTimeout(() => onClose(), 450);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => onClose(), 450);
     } catch {
       onClose();
     }

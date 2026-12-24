@@ -203,14 +203,13 @@ const RankingPanel = memo(function RankingPanel({
           ) : topHotspots.length > 0 ? (
             topHotspots.map((h, idx) => {
               const val = Number(h.density ?? 0);
-              const merged = Number(h.merged_count ?? 1);
               const widthPct = Math.max(
                 4,
                 Math.round((val / maxHotspotDensity) * 100),
               );
               return (
                 <button
-                  key={`${h.hotspot_id ?? idx}-${h.lat}-${h.lng}`}
+                  key={`${idx}-${h.lat}-${h.lng}`}
                   type="button"
                   onClick={() => onSelectHotspot?.(h)}
                   className="group w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100"
@@ -220,9 +219,8 @@ const RankingPanel = memo(function RankingPanel({
                       <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-400">
                         #{idx + 1}
                       </span>
-                      {merged > 1
-                        ? `กลุ่ม (${merged} จุด) · ${h.hotspot_id ?? ''}`
-                        : (h.hotspot_id ?? `${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`)}
+                      {h.amp_th ??
+                        `จุดที่ ${idx + 1} (${h.lat.toFixed(4)}, ${h.lng.toFixed(4)})`}
                     </span>
                     <span className="shrink-0 font-bold text-violet-700 tabular-nums">
                       {val.toLocaleString()}

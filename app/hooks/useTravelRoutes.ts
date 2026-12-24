@@ -28,6 +28,7 @@ import {
 import {
   buildTravelCorridorsWfsUrl,
   fetchWithRetry,
+  setBoundedCache,
   formatHourRange,
 } from '../utils/geoserver';
 import {
@@ -319,12 +320,14 @@ export function useTravelRoutes({
         if (cancelled) return;
         const fc = (await res.json()) as FeatureCollection<Geometry>;
         if (cancelled) return;
-        travelRoutesCacheRef.current.set(cacheKey, fc);
+        setBoundedCache(travelRoutesCacheRef.current, cacheKey, fc, 24);
         applyTravelHitGeoJson(fc);
         setLoadedCacheKey(cacheKey);
         onGeoserverError(null);
       } catch (err) {
-        console.error('Error loading travel corridors WFS:', err);
+        if (process.env.NODE_ENV !== 'production') {
+          console.error('Error loading travel corridors WFS:', err);
+        }
         if (!cancelled) {
           setLoadedCacheKey(cacheKey);
           onGeoserverError(

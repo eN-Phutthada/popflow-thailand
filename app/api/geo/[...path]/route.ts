@@ -6,8 +6,26 @@ const ALLOWED_UPSTREAM_PATHS = new Set([
   'geonext/gwc/service/wmts',
 ]);
 const ALLOWED_WMS_REQUESTS = new Set(['getmap', 'getfeatureinfo']);
+const ALLOWED_WMS_LAYERS = new Set([
+  'geonext:labels',
+  'geonext:thailand_provinces',
+  'geonext:mobility_migration',
+  'geonext:mobility_od_trips',
+  'geonext:mobility_density_grid',
+]);
 const ALLOWED_OWS_REQUESTS = new Set(['getfeature']);
-const ALLOWED_WMTS_REQUESTS = new Set(['gettile', 'getcapabilities']);
+const ALLOWED_WFS_TYPENAMES = new Set([
+  'geonext:thailand_provinces',
+  'geonext:mobility_migration',
+  'geonext:mobility_migration_monthly',
+  'geonext:mobility_od_trips',
+  'geonext:mobility_od_hourly',
+  'geonext:mobility_grid_hourly',
+  'geonext:mobility_density_grid',
+]);
+const ALLOWED_WFS_FORMATS = new Set(['application/json', 'csv']);
+const ALLOWED_WMTS_REQUESTS = new Set(['gettile']);
+const MAX_DENSITY_GRID_WFS_FEATURES = 50;
 
 const WFS_RATE_LIMIT_MAX = 120;
 const WFS_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -72,8 +90,21 @@ export async function GET(
   }
 
   const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
-  if (upstreamPath === 'geonext/wms' && !ALLOWED_WMS_REQUESTS.has(reqOp)) {
-    return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
+  if (upstreamPath === 'geonext/wms') {
+    if (!ALLOWED_WMS_REQUESTS.has(reqOp)) {
+      return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
+    }
+    const layersParam = getParamCI(req.nextUrl.searchParams, 'layers');
+    const queryLayersParam = getParamCI(req.nextUrl.searchParams, 'query_layers');
+    const requestedLayers = [layersParam, queryLayersParam]
+      .filter(Boolean)
+      .flatMap((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
+    if (
+      requestedLayers.length === 0 ||
+      requestedLayers.some((l) => !ALLOWED_WMS_LAYERS.has(l))
+    ) {
+      return NextResponse.json({ error: 'Forbidden WMS layer' }, { status: 403 });
+    }
   }
   if (
     upstreamPath === 'geonext/gwc/service/wmts' &&
@@ -84,6 +115,34 @@ export async function GET(
   if (upstreamPath === 'geonext/ows') {
     if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
       return NextResponse.json({ error: 'Forbidden OWS operation' }, { status: 403 });
+    }
+    const typeName = getParamCI(req.nextUrl.searchParams, 'typeName');
+    if (!ALLOWED_WFS_TYPENAMES.has(typeName)) {
+      return NextResponse.json({ error: 'Forbidden WFS typeName' }, { status: 403 });
+    }
+    const outputFormat = getParamCI(
+      req.nextUrl.searchParams,
+      'outputFormat',
+    ).toLowerCase();
+    if (outputFormat && !ALLOWED_WFS_FORMATS.has(outputFormat)) {
+      return NextResponse.json(
+        { error: 'Forbidden WFS outputFormat' },
+        { status: 403 },
+      );
+    }
+    if (typeName === 'geonext:mobility_density_grid') {
+      const maxFeaturesRaw = getParamCI(req.nextUrl.searchParams, 'maxFeatures');
+      const maxFeatures = Number(maxFeaturesRaw);
+      if (
+        !Number.isFinite(maxFeatures) ||
+        maxFeatures <= 0 ||
+        maxFeatures > MAX_DENSITY_GRID_WFS_FEATURES
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden WFS bulk query' },
+          { status: 403 },
+        );
+      }
     }
     const rate = checkWfsRateLimit(getClientIp(req));
     if (!rate.allowed) {
@@ -102,6 +161,14 @@ export async function GET(
       method: 'GET',
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]),
     });
+
+    if (!upstreamRes.ok) {
+      await upstreamRes.body?.cancel();
+      return NextResponse.json(
+        { error: 'Spatial service request failed' },
+        { status: upstreamRes.status >= 500 ? 502 : 400 },
+      );
+    }
 
     const responseHeaders = new Headers();
     const contentType = upstreamRes.headers.get('content-type');

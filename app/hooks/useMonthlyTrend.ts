@@ -11,7 +11,10 @@ import {
   formatMobilityMonthTh,
   MOBILITY_MONTHS,
 } from '../utils/dataSources';
-import { buildDistrictMonthlyWfsUrl } from '../utils/geoserver';
+import {
+  buildDistrictMonthlyWfsUrl,
+  setBoundedCache,
+} from '../utils/geoserver';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
@@ -113,7 +116,7 @@ export function useMonthlyTrend({
         >;
         if (controller.signal.aborted) return;
         const rows = (fc.features ?? []).map((f) => f.properties);
-        cacheRef.current.set(cacheKey, rows);
+        setBoundedCache(cacheRef.current, cacheKey, rows, 48);
         setResolved({ key: cacheKey, rows });
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {

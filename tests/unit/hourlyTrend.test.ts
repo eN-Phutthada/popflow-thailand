@@ -8,10 +8,10 @@ import { DEFAULT_DEMOGRAPHIC_FILTER } from '../../app/utils/population';
 
 describe('hourlyTrend utilities', () => {
   it('builds hotspot and route 24h WFS URLs', () => {
-    const gridUrl = buildHotspotHourlyWfsUrl('51', '105997106072', '202510', true);
+    const gridUrl = buildHotspotHourlyWfsUrl('51', '105997106072', '202510');
     expect(gridUrl).toContain('typeName=geonext%3Amobility_grid_hourly');
     expect(gridUrl).toContain(
-      'viewparams=province%3ALAMPHUN%3Bmonth%3A202510%3Bgrid_id%3A105997106072%3Bmerge%3A1',
+      'viewparams=province%3ALAMPHUN%3Bmonth%3A202510%3Bgrid_id%3A105997106072',
     );
 
     const routeUrl = buildRouteHourlyWfsUrl(

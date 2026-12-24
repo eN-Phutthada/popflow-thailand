@@ -36,7 +36,6 @@ ORDER BY hour`,
       { name: 'province', defaultValue: 'LAMPHUN', regexpValidator: '^[A-Za-z ]+$' },
       { name: 'month', defaultValue: '202510', regexpValidator: '^[0-9]{6}$' },
       { name: 'grid_id', defaultValue: '0', regexpValidator: '^[A-Za-z0-9_-]+$' },
-      { name: 'merge', defaultValue: '1', regexpValidator: '^[01]$' },
     ],
   },
   {

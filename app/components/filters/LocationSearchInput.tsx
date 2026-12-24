@@ -2,8 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
+import {
+  type CoordinateSearchScope,
+  MAX_SEARCH_LENGTH,
+  parseCoordinateInput,
+  type ParsedCoordinate,
+  sanitizeSearchQuery,
+} from '../../utils/searchParser';
 
 type SearchSuggestion =
+  | {
+      type: 'coordinate';
+      key: string;
+      label: string;
+      subLabel: string;
+      coord: ParsedCoordinate;
+    }
   | { type: 'province'; key: string; label: string; province: ProvinceOption }
   | {
       type: 'district';
@@ -17,9 +31,13 @@ interface LocationSearchInputProps {
   value: string;
   provinces: ProvinceOption[];
   districts: GeoServerDistrictProps[];
+  coordScope?: CoordinateSearchScope;
+  searchingCoord?: boolean;
+  coordError?: string | null;
   onChange: (nextSearch: string) => void;
   onSelectProvince: (proCode: string) => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
+  onSelectCoordinate?: (coord: ParsedCoordinate) => void;
   onCloseMobile?: () => void;
 }
 
@@ -27,15 +45,39 @@ export default function LocationSearchInput({
   value,
   provinces,
   districts,
+  coordScope = 'all',
+  searchingCoord = false,
+  coordError = null,
   onChange,
   onSelectProvince,
   onSelectDistrict,
+  onSelectCoordinate,
   onCloseMobile,
 }: LocationSearchInputProps) {
+  const [localValue, setLocalValue] = useState(value);
+  const [prevPropValue, setPrevPropValue] = useState(value);
+  if (value !== prevPropValue) {
+    setPrevPropValue(value);
+    setLocalValue(value);
+  }
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  // Debounce syncing input to parent filter state (250ms) so typing does not re-render MapView
+  useEffect(() => {
+    if (localValue === value) return;
+    const timer = setTimeout(() => {
+      onChangeRef.current(localValue);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [localValue, value]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -51,10 +93,27 @@ export default function LocationSearchInput({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const searchLower = value.trim().toLowerCase();
+  const searchLower = localValue.trim().toLowerCase();
+  const coordParse = useMemo(
+    () => parseCoordinateInput(localValue, coordScope),
+    [localValue, coordScope],
+  );
 
   const suggestions = useMemo<SearchSuggestion[]>(() => {
     if (!searchLower) return [];
+
+    const coordSuggestions: SearchSuggestion[] =
+      coordParse.status === 'valid' && onSelectCoordinate
+        ? [
+            {
+              type: 'coordinate',
+              key: `coord-${coordParse.coord.lat}-${coordParse.coord.lng}`,
+              label: `ไปยังพิกัด ${coordParse.coord.formatted}`,
+              subLabel: 'ค้นหาพื้นที่ / จุดพิกัดในประเทศไทย',
+              coord: coordParse.coord,
+            },
+          ]
+        : [];
 
     const matchedProvinces = provinces
       .filter(
@@ -112,8 +171,8 @@ export default function LocationSearchInput({
         }),
       );
 
-    return [...matchedProvinces, ...matchedDistricts];
-  }, [provinces, districts, searchLower]);
+    return [...coordSuggestions, ...matchedProvinces, ...matchedDistricts];
+  }, [provinces, districts, searchLower, coordParse, onSelectCoordinate]);
 
   useEffect(() => {
     if (activeIndex >= 0 && optionRefs.current[activeIndex]) {
@@ -124,14 +183,27 @@ export default function LocationSearchInput({
   const handleSelectSuggestion = (item: SearchSuggestion) => {
     setShowSuggestions(false);
     setActiveIndex(-1);
-    if (item.type === 'province') {
+    if (item.type === 'coordinate') {
+      setLocalValue(item.coord.formatted);
+      onChange(item.coord.formatted);
+      onSelectCoordinate?.(item.coord);
+    } else if (item.type === 'province') {
+      setLocalValue(item.province.pro_th);
       onChange(item.province.pro_th);
       onSelectProvince(item.province.pro_code);
     } else {
+      setLocalValue(item.district.tam_th);
       onChange(item.district.tam_th);
       onSelectDistrict(item.district);
     }
     onCloseMobile?.();
+  };
+
+  const handleClear = () => {
+    setLocalValue('');
+    onChange('');
+    setShowSuggestions(false);
+    setActiveIndex(-1);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -175,30 +247,51 @@ export default function LocationSearchInput({
 
   return (
     <div ref={wrapperRef} className="relative">
-      <input
-        id="filter-location-search"
-        name="locationSearch"
-        type="text"
-        role="combobox"
-        aria-label="ค้นหาจังหวัด อำเภอ หรือตำบล"
-        aria-controls="filter-search-listbox"
-        aria-expanded={showSuggestions && searchLower.length > 0}
-        aria-activedescendant={
-          activeIndex >= 0 && suggestions[activeIndex]
-            ? suggestions[activeIndex].key
-            : undefined
-        }
-        value={value}
-        onFocus={() => setShowSuggestions(true)}
-        onKeyDown={handleKeyDown}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setShowSuggestions(true);
-          setActiveIndex(-1);
-        }}
-        placeholder="ค้นหาจังหวัด / อำเภอ / ตำบล..."
-        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none"
-      />
+      <div className="relative">
+        <input
+          id="filter-location-search"
+          name="locationSearch"
+          type="text"
+          maxLength={MAX_SEARCH_LENGTH}
+          role="combobox"
+          aria-label="ค้นหาจังหวัด อำเภอ ตำบล หรือพิกัด lat, lng"
+          aria-controls="filter-search-listbox"
+          aria-expanded={showSuggestions && searchLower.length > 0}
+          aria-activedescendant={
+            activeIndex >= 0 && suggestions[activeIndex]
+              ? suggestions[activeIndex].key
+              : undefined
+          }
+          value={localValue}
+          onFocus={() => setShowSuggestions(true)}
+          onKeyDown={handleKeyDown}
+          onChange={(e) => {
+            const next = sanitizeSearchQuery(e.target.value);
+            setLocalValue(next);
+            setShowSuggestions(true);
+            setActiveIndex(-1);
+          }}
+          placeholder="ค้นหาจังหวัด / อำเภอ หรือ lat, lng..."
+          className="w-full rounded-lg border border-zinc-300 bg-white py-1.5 pr-8 pl-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none"
+        />
+        {searchingCoord ? (
+          <span
+            aria-label="กำลังค้นหาพิกัด"
+            className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
+          />
+        ) : (
+          localValue.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="ล้างคำค้นหา"
+              className="absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              ×
+            </button>
+          )
+        )}
+      </div>
 
       {showSuggestions && searchLower.length > 0 && (
         <div
@@ -208,6 +301,48 @@ export default function LocationSearchInput({
         >
           {suggestions.map((item, idx) => {
             const isHighlighted = idx === activeIndex;
+            if (item.type === 'coordinate') {
+              return (
+                <button
+                  key={item.key}
+                  id={item.key}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={isHighlighted}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => handleSelectSuggestion(item)}
+                  className={`flex w-full items-start gap-2 px-3 py-2 text-left transition-colors ${
+                    isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 2v3m0 14v3M2 12h3m14 0h3"
+                    />
+                  </svg>
+                  <span className="text-sm leading-snug">
+                    <span className="block font-semibold text-zinc-900">
+                      {item.label}
+                    </span>
+                    <span className="text-xs text-zinc-600">
+                      {item.subLabel}
+                    </span>
+                  </span>
+                </button>
+              );
+            }
             return item.type === 'province' ? (
               <button
                 key={item.key}
@@ -288,11 +423,23 @@ export default function LocationSearchInput({
           })}
 
           {suggestions.length === 0 && (
-            <div className="px-3 py-2 text-center text-sm text-zinc-400">
-              ไม่พบจังหวัดหรือเขต/อำเภอที่ค้นหา
+            <div className="px-3 py-2 text-center text-xs text-zinc-600">
+              {coordParse.status === 'out-of-bounds'
+                ? 'พิกัดอยู่นอกขอบเขตประเทศไทย (Lat 5.6–20.5, Lng 97.3–105.7)'
+                : coordParse.status === 'no-data-bounds'
+                  ? coordParse.scope === 'grid'
+                    ? 'พิกัดนี้อยู่นอกพื้นที่ Grid 100 ม. (รองรับเฉพาะ อ.เมืองลำพูน)'
+                    : 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูล (เชียงใหม่ / ลำพูน / ร้อยเอ็ด)'
+                  : 'ไม่พบพื้นที่หรือพิกัดที่ค้นหา'}
             </div>
           )}
         </div>
+      )}
+
+      {coordError && localValue.length > 0 && (
+        <p className="mt-1 text-[11px] font-medium text-amber-700">
+          {coordError}
+        </p>
       )}
     </div>
   );

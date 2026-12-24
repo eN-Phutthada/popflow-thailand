@@ -32,7 +32,6 @@ interface DetailCardsProps {
   hotspotMissingInSlice?: boolean;
   currentHour?: number;
   tripDate?: string;
-  mergeHotspots?: boolean;
   onSelectHour?: (hour: number) => void;
   activeSelectedHotspot: HotspotProps | null;
   overlappingHotspots?: HotspotProps[];
@@ -66,7 +65,6 @@ const DetailCards = memo(function DetailCards({
   hotspotMissingInSlice = false,
   currentHour,
   tripDate,
-  mergeHotspots = true,
   onSelectHour,
   activeSelectedHotspot,
   overlappingHotspots = [],
@@ -153,7 +151,6 @@ const DetailCards = memo(function DetailCards({
             minDensityThreshold={hotspotMinDensity}
             missingInSlice={hotspotMissingInSlice}
             currentHour={currentHour}
-            mergeHotspots={mergeHotspots}
             onSelectHour={onSelectHour}
             onClose={onCloseHotspot}
             onSelectDistrict={onSelectDistrictFromHotspot}

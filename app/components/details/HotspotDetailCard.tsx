@@ -22,7 +22,6 @@ interface HotspotDetailCardProps {
   minDensityThreshold?: number;
   missingInSlice?: boolean;
   currentHour?: number;
-  mergeHotspots?: boolean;
   onSelectHour?: (hour: number) => void;
   onClose: () => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
@@ -40,7 +39,6 @@ export default function HotspotDetailCard({
   minDensityThreshold = 0,
   missingInSlice = false,
   currentHour = hotspot.hour ?? 8,
-  mergeHotspots = true,
   onSelectHour,
   onClose,
   onSelectDistrict,
@@ -54,12 +52,11 @@ export default function HotspotDetailCard({
     handlePointerHandlers,
   } = useBottomSheetDrag({ onClose });
 
-  const mergedCount = Number(hotspot.merged_count ?? 1);
   const title =
     hotspot.amp_th ??
-    (mergedCount > 1
-      ? `กลุ่มความหนาแน่น (รวม ${mergedCount.toLocaleString()} จุด)`
-      : `จุดพิกัด ${hotspot.hotspot_id ?? '-'}`);
+    (matchedDistrict
+      ? `จุดพิกัด 100 ม. • ต.${matchedDistrict.tam_th}`
+      : `จุดพิกัด 100 ม. (${Number(hotspot.lat).toFixed(4)}, ${Number(hotspot.lng).toFixed(4)})`);
   const provinceText = formatMobilityProvinceTh(
     hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN',
   );
@@ -68,7 +65,6 @@ export default function HotspotDetailCard({
     proCode: hotspot.pro_code ?? '51',
     targetId: hotspot.hotspot_id,
     sliceKey: hotspot.month ?? '202510',
-    mergeHotspots,
     filter,
   });
 
@@ -102,11 +98,6 @@ export default function HotspotDetailCard({
           </h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-600">
             <span>{provinceText} • ความหนาแน่นระดับ Grid สะสมรายเดือน</span>
-            {mergedCount > 1 && (
-              <span className="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200/80">
-                รวมกลุ่ม {mergedCount.toLocaleString()} จุด (ค่าสูงสุด)
-              </span>
-            )}
           </div>
         </div>
         <button
@@ -135,12 +126,10 @@ export default function HotspotDetailCard({
                     item.lng === hotspot.lng);
                 const label =
                   item.amp_th ??
-                  (Number(item.merged_count ?? 1) > 1
-                    ? `กลุ่มรวม ${Number(item.merged_count).toLocaleString()} จุด`
-                    : `จุด ${item.hotspot_id ?? idx + 1}`);
+                  `จุดที่ ${idx + 1} (${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})`;
                 return (
                   <button
-                    key={item.hotspot_id ?? `${item.lat}-${item.lng}-${idx}`}
+                    key={`${item.lat}-${item.lng}-${idx}`}
                     type="button"
                     onClick={() => onSelectOverlappingHotspot(item)}
                     className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[11px] transition-colors ${
@@ -194,9 +183,6 @@ export default function HotspotDetailCard({
           {Number(hotspot.density) > 0 && (
             <div className="mt-0.5 text-[11px] font-medium text-zinc-600 tabular-nums">
               เฉลี่ย ~{Math.round(Number(hotspot.density) / 31).toLocaleString()} คน/วัน
-              {mergedCount > 1 && (
-                <> • ค่าสูงสุดในกลุ่ม {mergedCount.toLocaleString()} จุด (ไม่นับซ้ำ)</>
-              )}
             </div>
           )}
           {missingInSlice ? (
@@ -221,11 +207,6 @@ export default function HotspotDetailCard({
           peakValue={hourlyTrend.peakValue}
           maxValue={hourlyTrend.maxValue}
           unit="คน"
-          subtitle={
-            mergedCount > 1
-              ? 'กราฟแสดงแนวโน้ม 24 ชม. ของจุดสูงสุดในกลุ่ม'
-              : undefined
-          }
           loading={hourlyTrend.loading}
           onSelectHour={onSelectHour}
         />
