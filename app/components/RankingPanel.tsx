@@ -127,10 +127,10 @@ const RankingPanel = memo(function RankingPanel({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-4 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-4 short:max-h-[calc(100dvh-1.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
         {...handlePointerHandlers}
       >
         <button
@@ -167,7 +167,7 @@ const RankingPanel = memo(function RankingPanel({
           size="icon-sm"
           onClick={onClose}
           aria-label="ปิดอันดับ Top 10"
-          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <X className="h-4 w-4" />
         </Button>

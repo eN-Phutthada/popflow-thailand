@@ -44,8 +44,8 @@ const SidebarPanel = memo(function SidebarPanel({
   const [showAbout, setShowAbout] = useState(false);
 
   return (
-    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:p-3">
-      <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:px-1.5 md:pb-2.5">
+    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:p-3 short:w-fit short:max-w-[calc(100vw-4rem)] short:p-1.5">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:px-1.5 md:pb-2.5 short:mb-1 short:pb-1">
         <div className="flex min-w-0 items-center gap-2.5">
           <PopFlowLogo className="h-8 w-8 shrink-0 shadow-sm md:h-9 md:w-9" />
           <div className="min-w-0">
@@ -69,7 +69,7 @@ const SidebarPanel = memo(function SidebarPanel({
                 </TooltipContent>
               </Tooltip>
             </div>
-            <div className="hidden text-xs text-zinc-500 md:mt-0.5 md:block">
+            <div className="hidden text-xs text-zinc-500 md:mt-0.5 md:block short:hidden">
               แผนที่ประชากรและการเดินทาง
             </div>
           </div>
@@ -80,7 +80,7 @@ const SidebarPanel = memo(function SidebarPanel({
             type="button"
             onClick={onToggleMobileFilter}
             aria-expanded={mobileFilterOpen}
-            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors md:hidden ${mobileFilterOpen
+            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
               ? 'bg-zinc-900 text-white'
               : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
               }`}
@@ -106,13 +106,13 @@ const SidebarPanel = memo(function SidebarPanel({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5">
+      <div className="grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5 short:grid short:grid-cols-3 short:gap-1">
         {MENU_ITEMS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onTabChange(item.id)}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-all md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm ${activeTab === item.id
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-all md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${activeTab === item.id
               ? 'bg-zinc-900 text-white shadow-sm'
               : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
               }`}
@@ -123,7 +123,7 @@ const SidebarPanel = memo(function SidebarPanel({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="hidden h-4 w-4 shrink-0 md:block"
+                className="hidden h-4 w-4 shrink-0 md:block short:hidden"
               >
                 {item.id === 'density' ? (
                   <path
@@ -145,8 +145,8 @@ const SidebarPanel = memo(function SidebarPanel({
                   />
                 )}
               </svg>
-              <span className="md:hidden">{item.shortLabel}</span>
-              <span className="hidden md:inline">{item.label}</span>
+              <span className="md:hidden short:inline">{item.shortLabel}</span>
+              <span className="hidden md:inline short:hidden">{item.label}</span>
             </span>
             {item.id === 'travel' && loadingRoutes && (
               <span
@@ -162,11 +162,11 @@ const SidebarPanel = memo(function SidebarPanel({
       </div>
 
       {onToggleRanking && (
-        <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5">
+        <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5 short:mt-1.5 short:pt-1.5">
           <button
             type="button"
             onClick={onToggleRanking}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${showRanking
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors short:py-1 ${showRanking
               ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
               : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}

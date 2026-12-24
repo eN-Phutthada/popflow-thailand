@@ -1,7 +1,16 @@
 'use client';
 
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
@@ -75,10 +84,10 @@ export default function HotspotDetailCard({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-2.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-2.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3 short:max-h-[calc(100dvh-1.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
         {...handlePointerHandlers}
       >
         <button
@@ -109,54 +118,139 @@ export default function HotspotDetailCard({
           size="icon-sm"
           onClick={onClose}
           aria-label="ปิดรายละเอียดจุดพิกัด"
-          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
         </Button>
       </div>
 
       <div className="mt-2 space-y-2 text-xs">
-        {overlappingHotspots.length > 1 && onSelectOverlappingHotspot && (
-          <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-1.5">
-            <div className="mb-1 text-[11px] font-semibold text-zinc-700">
-              พบ {overlappingHotspots.length} จุดซ้อนทับ (เลือกสลับดู)
-            </div>
-            <div className="thin-scrollbar max-h-24 space-y-1 overflow-y-auto pr-0.5">
-              {overlappingHotspots.map((item, idx) => {
-                const isSelected =
-                  (item.hotspot_id &&
-                    item.hotspot_id === hotspot.hotspot_id) ||
-                  (!item.hotspot_id &&
-                    item.lat === hotspot.lat &&
-                    item.lng === hotspot.lng);
-                const label =
-                  item.amp_th ??
-                  `จุดที่ ${idx + 1} (${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})`;
-                return (
-                  <button
-                    key={`${item.lat}-${item.lng}-${idx}`}
-                    type="button"
-                    onClick={() => onSelectOverlappingHotspot(item)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[11px] transition-colors ${
-                      isSelected
-                        ? 'bg-zinc-900 font-semibold text-white'
-                        : 'bg-white text-zinc-700 ring-1 ring-zinc-200/80 hover:bg-zinc-100'
-                    }`}
+        {overlappingHotspots.length > 1 &&
+          onSelectOverlappingHotspot &&
+          (() => {
+            const matchedIdx = overlappingHotspots.findIndex(
+              (item) =>
+                (item.hotspot_id && item.hotspot_id === hotspot.hotspot_id) ||
+                (!item.hotspot_id &&
+                  item.lat === hotspot.lat &&
+                  item.lng === hotspot.lng),
+            );
+            const selectedIdx = matchedIdx >= 0 ? matchedIdx : 0;
+            const total = overlappingHotspots.length;
+            const formatDensity = (item: HotspotProps) =>
+              Number(item.raw_density ?? item.density) === 0
+                ? '< 30'
+                : Number(item.density).toLocaleString();
+            const formatLabel = (item: HotspotProps) =>
+              item.amp_th ??
+              `(${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})`;
+
+            if (total === 2) {
+              return (
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50/80 p-1">
+                  {overlappingHotspots.map((item, idx) => {
+                    const isSelected = idx === selectedIdx;
+                    return (
+                      <Button
+                        key={`${idx}-${Number(item.lat).toFixed(5)}-${Number(item.lng).toFixed(5)}`}
+                        type="button"
+                        variant={isSelected ? 'default' : 'outline'}
+                        size="xs"
+                        onClick={() => onSelectOverlappingHotspot(item)}
+                        className={`h-7 justify-between gap-1.5 px-2 text-[11px] ${
+                          isSelected
+                            ? 'bg-zinc-900 font-semibold text-white hover:bg-zinc-800'
+                            : 'border-zinc-200/80 bg-white text-zinc-700 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <span className="truncate">
+                          {idx + 1}. {formatLabel(item)}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums">
+                          {formatDensity(item)}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50/80 p-1">
+                <Badge
+                  variant="secondary"
+                  className="h-6 shrink-0 rounded-md bg-zinc-200/80 px-1.5 font-mono text-[10px] font-semibold text-zinc-800 tabular-nums"
+                >
+                  จุด {selectedIdx + 1}/{total}
+                </Badge>
+                <Select
+                  value={String(selectedIdx)}
+                  onValueChange={(val) => {
+                    const next = overlappingHotspots[Number(val)];
+                    if (next) onSelectOverlappingHotspot(next);
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    aria-label="เลือกจุดพิกัดที่ซ้อนทับ"
+                    className="h-6 min-w-0 flex-1 border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-900 *:data-[slot=select-value]:w-full"
                   >
-                    <span className="truncate">
-                      {idx + 1}. {label}
-                    </span>
-                    <span className="shrink-0 font-mono tabular-nums">
-                      {Number(item.raw_density ?? item.density) === 0
-                        ? '< 30'
-                        : Number(item.density).toLocaleString()}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    className="max-h-56 w-(--radix-select-trigger-width) min-w-56 max-w-[calc(100vw-2rem)] bg-white"
+                  >
+                    {overlappingHotspots.map((item, idx) => (
+                      <SelectItem
+                        key={`${idx}-${Number(item.lat).toFixed(5)}-${Number(item.lng).toFixed(5)}`}
+                        value={String(idx)}
+                        className="text-xs"
+                      >
+                        <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                          <span className="min-w-0 truncate">
+                            {idx + 1}. {formatLabel(item)}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] font-semibold text-zinc-900 tabular-nums">
+                            {formatDensity(item)} คน
+                          </span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label="จุดซ้อนทับก่อนหน้า"
+                  onClick={() =>
+                    onSelectOverlappingHotspot(
+                      overlappingHotspots[(selectedIdx - 1 + total) % total],
+                    )
+                  }
+                  className="border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label="จุดซ้อนทับถัดไป"
+                  onClick={() =>
+                    onSelectOverlappingHotspot(
+                      overlappingHotspots[(selectedIdx + 1) % total],
+                    )
+                  }
+                  className="border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            );
+          })()}
         <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600">
             <span>

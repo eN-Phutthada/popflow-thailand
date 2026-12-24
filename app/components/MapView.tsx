@@ -1805,7 +1805,7 @@ export default function MapView() {
 
       {/* Top / Left Stack: 3-Tab Menu + FilterPanel (+ SecondaryFilterPanel to the right on md+) */}
       <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-col gap-2 md:top-3 md:right-auto md:left-3 md:gap-2.5">
-        <div className="pointer-events-auto md:w-72">
+        <div className="pointer-events-auto md:w-72 short:w-auto">
           <SidebarPanel
             activeTab={activeTab}
             onTabChange={handleTabChange}
@@ -1818,7 +1818,7 @@ export default function MapView() {
         </div>
 
         <div
-          className={`thin-scrollbar pointer-events-auto w-full max-w-sm max-h-[calc(100dvh-160px)] flex-col gap-2 overflow-y-auto pb-3 md:pointer-events-none md:max-w-none md:max-h-none md:flex-row md:items-start md:gap-2 md:overflow-visible md:pb-0 ${mobileFilterOpen ? 'flex' : 'hidden md:flex'
+          className={`thin-scrollbar pointer-events-auto w-full max-w-sm max-h-[calc(100dvh-160px)] flex-col gap-2 overflow-y-auto pb-3 md:pointer-events-none md:max-w-none md:max-h-none md:flex-row md:items-start md:gap-2 md:overflow-visible md:pb-0 short:pointer-events-auto short:max-w-[calc(100vw-4rem)] short:max-h-[calc(100dvh-152px)] short:flex-col short:overflow-y-auto short:pb-2 md:short:flex-row ${mobileFilterOpen ? 'flex' : 'hidden md:flex short:hidden'
             }`}
         >
           <div className="pointer-events-auto w-full shrink-0 md:w-72">
@@ -1903,7 +1903,7 @@ export default function MapView() {
       />
 
       {showRanking ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
           <RankingPanel
             activeTab={activeTab}
             densityViewMode={densityViewMode}

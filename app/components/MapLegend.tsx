@@ -81,10 +81,10 @@ const MapLegend = memo(function MapLegend({
     <>
       {legendStops.length > 0 && (
         <div
-          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2`}
+          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2 short:right-2.5 short:bottom-1.5 short:left-auto short:w-[min(22rem,calc(100vw-1.25rem))] short:translate-x-0 short:px-2 short:py-1`}
         >
           {showTimeControls && (
-            <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5">
+            <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
               <div className="flex items-start gap-1.5">
                 {onToggleTimelapse && (
                   <button
@@ -201,7 +201,7 @@ const MapLegend = memo(function MapLegend({
             <span className="text-[11px] font-semibold text-zinc-800 md:text-xs">
               {titleText}
             </span>
-            <span className="hidden truncate text-[11px] font-medium text-zinc-600 sm:inline">
+            <span className="hidden truncate text-[11px] font-medium text-zinc-600 sm:inline short:hidden">
               {sourceText}
             </span>
           </div>
@@ -239,9 +239,9 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 ${
-            showTimeControls ? 'hidden' : 'flex'
-          } ${legendStops.length === 0 ? 'bottom-2' : 'bottom-16'}`}
+          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:p-1 ${
+            showTimeControls ? 'hidden short:hidden' : 'flex'
+          } ${legendStops.length === 0 ? 'bottom-2 short:bottom-1.5' : 'bottom-16 short:bottom-12'}`}
         >
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
             พื้นหลัง

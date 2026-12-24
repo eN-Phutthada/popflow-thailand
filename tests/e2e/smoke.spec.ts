@@ -211,4 +211,53 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.getByRole('option', { name: 'ก.ย. 68' }).click();
     await expect(detailCard.getByText(/ก\.ย\. 68/)).toBeVisible();
   });
+
+  for (const vp of [
+    { width: 844, height: 390 },
+    { width: 667, height: 375 },
+  ]) {
+    test(`keeps Mobile Landscape (${vp.width}x${vp.height}) compact without clipping or overlap`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+
+      const filterToggle = page.getByRole('button', { name: /ตัวกรอง/ });
+      await expect(filterToggle).toBeVisible();
+      await expect(page.getByText('ค้นหาและตัวกรอง')).toBeHidden();
+
+      const legendBox = await page
+        .getByText('ประชากรในพื้นที่ (คน)')
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .boundingBox();
+      expect(legendBox).not.toBeNull();
+      if (legendBox) {
+        expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(vp.height);
+      }
+
+      await filterToggle.click();
+      const filterHeading = page.getByText('ค้นหาและตัวกรอง');
+      await expect(filterHeading).toBeVisible();
+      const filterScrollBox = await filterHeading
+        .locator('xpath=ancestor::div[contains(@class,"overflow-y-auto")][1]')
+        .boundingBox();
+      expect(filterScrollBox).not.toBeNull();
+      if (filterScrollBox) {
+        expect(filterScrollBox.y + filterScrollBox.height).toBeLessThanOrEqual(
+          vp.height,
+        );
+      }
+
+      await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
+      const rankingHeading = page.getByRole('heading', { name: /Top 10/ });
+      await expect(rankingHeading).toBeVisible();
+      const rankingBox = await rankingHeading
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .boundingBox();
+      expect(rankingBox).not.toBeNull();
+      if (rankingBox) {
+        expect(rankingBox.y + rankingBox.height).toBeLessThanOrEqual(vp.height);
+      }
+    });
+  }
 });
