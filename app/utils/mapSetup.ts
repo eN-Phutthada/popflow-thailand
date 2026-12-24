@@ -54,6 +54,7 @@ export function registerMapLayers({
     paint: {
       'line-color': '#09090b',
       'line-opacity': 0.75,
+      'line-opacity-transition': opacityTransition,
       'line-width': 6.5,
     },
   });
@@ -65,6 +66,7 @@ export function registerMapLayers({
     paint: {
       'line-color': '#facc15',
       'line-opacity': 1,
+      'line-opacity-transition': opacityTransition,
       'line-width': 3.5,
     },
   });
@@ -82,6 +84,7 @@ export function registerMapLayers({
     paint: {
       'line-color': '#09090b',
       'line-opacity': 0.75,
+      'line-opacity-transition': opacityTransition,
       'line-width': 6.5,
     },
   });
@@ -93,6 +96,7 @@ export function registerMapLayers({
     paint: {
       'line-color': '#22d3ee',
       'line-opacity': 1,
+      'line-opacity-transition': opacityTransition,
       'line-width': 3.5,
       'line-dasharray': [3, 1.5],
     },

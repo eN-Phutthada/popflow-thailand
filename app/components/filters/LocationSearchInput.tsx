@@ -277,7 +277,7 @@ export default function LocationSearchInput({
         {searchingCoord ? (
           <span
             aria-label="กำลังค้นหาพิกัด"
-            className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
+            className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
           />
         ) : (
           localValue.length > 0 && (
@@ -297,7 +297,7 @@ export default function LocationSearchInput({
         <div
           id="filter-search-listbox"
           role="listbox"
-          className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
+          className="animate-panel-in motion-reduce:animate-none thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
         >
           {suggestions.map((item, idx) => {
             const isHighlighted = idx === activeIndex;

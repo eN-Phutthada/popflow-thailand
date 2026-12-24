@@ -76,7 +76,7 @@ const MapLegend = memo(function MapLegend({
     <>
       {legendStops.length > 0 && (
         <div
-          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2`}
+          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2`}
         >
           {showTimeControls && (
             <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5">
@@ -196,7 +196,7 @@ const MapLegend = memo(function MapLegend({
       )}
 
       {onBasemapModeChange && (
-        <div className="absolute right-2.5 bottom-16 z-10 flex items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-20 md:p-2 md:text-xs xl:bottom-3">
+        <div className="absolute right-2.5 bottom-16 z-10 flex items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:p-2 md:text-xs xl:bottom-3">
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
             พื้นหลัง
           </span>

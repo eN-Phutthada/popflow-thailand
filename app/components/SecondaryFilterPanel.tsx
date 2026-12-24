@@ -40,7 +40,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
   }, [filter]);
 
   return (
-    <div className="animate-panel-in w-full shrink-0 rounded-2xl border border-zinc-200/85 bg-white/95 p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:w-48">
+    <div className="animate-panel-in motion-reduce:animate-none w-full shrink-0 rounded-2xl border border-zinc-200/85 bg-white/95 p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-48">
       <div className="mb-2 flex items-center justify-between gap-1.5 border-b border-zinc-100 pb-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-semibold text-zinc-900">

@@ -165,14 +165,12 @@ export default function DemographicBreakdownSection({
           <div className="mb-1 flex items-center justify-between font-semibold text-zinc-700">
             <span>สัดส่วนเพศ</span>
           </div>
-          <div className="mb-1 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-200">
+          <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-rose-400">
             <div
-              className="h-full bg-sky-600 transition-all duration-300"
-              style={{ width: `${Math.min(100, Math.max(0, malePct))}%` }}
-            />
-            <div
-              className="h-full bg-rose-400 transition-all duration-300"
-              style={{ width: `${Math.min(100, Math.max(0, femalePct))}%` }}
+              className="h-full w-full origin-left bg-sky-600 transition-transform duration-200 ease-out motion-reduce:transition-none"
+              style={{
+                transform: `scaleX(${Math.min(100, Math.max(0, malePct)) / 100})`,
+              }}
             />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -242,11 +240,11 @@ export default function DemographicBreakdownSection({
                   </div>
                   <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
+                      className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${
                         isTop ? 'bg-violet-600' : 'bg-violet-300'
                       }`}
                       style={{
-                        width: `${Math.min(100, Math.max(0, age.pct))}%`,
+                        transform: `scaleX(${Math.min(100, Math.max(0, age.pct)) / 100})`,
                       }}
                     />
                   </div>

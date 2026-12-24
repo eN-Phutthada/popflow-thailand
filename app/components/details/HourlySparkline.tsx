@@ -70,7 +70,7 @@ const HourlySparkline = memo(function HourlySparkline({
           {Array.from({ length: 24 }, (_, h) => (
             <div
               key={h}
-              className="flex-1 animate-pulse rounded-t bg-zinc-200"
+              className="flex-1 motion-safe:animate-pulse rounded-t bg-zinc-200"
               style={{ height: `${25 + ((h * 17) % 65)}%` }}
             />
           ))}

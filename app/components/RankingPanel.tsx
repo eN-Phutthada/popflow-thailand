@@ -229,8 +229,10 @@ const RankingPanel = memo(function RankingPanel({
                   <div className="mt-1 flex items-center gap-2 pl-6">
                     <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-100">
                       <div
-                        className="h-full rounded-full bg-violet-600 transition-all"
-                        style={{ width: `${widthPct}%` }}
+                        className="h-full w-full origin-left rounded-full bg-violet-600 transition-transform duration-200 ease-out motion-reduce:transition-none"
+                        style={{
+                          transform: `scaleX(${Math.min(100, Math.max(0, widthPct)) / 100})`,
+                        }}
                       />
                     </div>
                     <span className="shrink-0 font-mono text-[10px] text-zinc-400">
@@ -255,9 +257,9 @@ const RankingPanel = memo(function RankingPanel({
                 className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
               >
                 <div
-                  className="pointer-events-none absolute inset-y-0 left-0 bg-rose-500/10 transition-all duration-300"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-full origin-left bg-rose-500/10 transition-transform duration-200 ease-out motion-reduce:transition-none"
                   style={{
-                    width: `${Math.min(100, (route.filteredCommuters / maxRouteCommuters) * 100)}%`,
+                    transform: `scaleX(${Math.min(100, Math.max(0, (route.filteredCommuters / maxRouteCommuters) * 100)) / 100})`,
                   }}
                 />
                 <div className="relative flex min-w-0 items-center gap-2">
@@ -292,7 +294,7 @@ const RankingPanel = memo(function RankingPanel({
               className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
             >
               <div
-                className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-300 ${
+                className={`pointer-events-none absolute inset-y-0 left-0 w-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${
                   isNetFlow
                     ? value >= 0
                       ? 'bg-emerald-500/12'
@@ -300,7 +302,7 @@ const RankingPanel = memo(function RankingPanel({
                     : 'bg-blue-500/10'
                 }`}
                 style={{
-                  width: `${Math.min(100, (Math.abs(value) / maxDistrictAbsValue) * 100)}%`,
+                  transform: `scaleX(${Math.min(100, Math.max(0, (Math.abs(value) / maxDistrictAbsValue) * 100)) / 100})`,
                 }}
               />
               <div className="relative flex min-w-0 items-center gap-2">

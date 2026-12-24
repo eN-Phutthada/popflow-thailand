@@ -149,7 +149,7 @@ const SidebarPanel = memo(function SidebarPanel({
             {item.id === 'travel' && loadingRoutes && (
               <span
                 aria-label="กำลังโหลดเส้นทาง"
-                className={`ml-1.5 h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 ${activeTab === item.id
+                className={`ml-1.5 h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 ${activeTab === item.id
                   ? 'border-white/30 border-t-white'
                   : 'border-zinc-300 border-t-zinc-700'
                   }`}
