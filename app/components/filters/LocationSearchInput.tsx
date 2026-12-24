@@ -1,6 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Crosshair, MapPin, Search, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
 import {
   type CoordinateSearchScope,
@@ -63,7 +73,7 @@ export default function LocationSearchInput({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const onChangeRef = useRef(onChange);
 
   useEffect(() => {
@@ -228,51 +238,84 @@ export default function LocationSearchInput({
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!showSuggestions || suggestions.length === 0) return;
-      setActiveIndex((prev) =>
-        prev <= 0 ? suggestions.length - 1 : prev - 1,
-      );
+      if (!showSuggestions) {
+        setShowSuggestions(true);
+        setActiveIndex(suggestions.length > 0 ? suggestions.length - 1 : -1);
+        return;
+      }
+      if (suggestions.length > 0) {
+        setActiveIndex((prev) =>
+          prev <= 0 ? suggestions.length - 1 : prev - 1,
+        );
+      }
       return;
     }
 
-    if (e.key === 'Enter' && showSuggestions && suggestions.length > 0) {
-      e.preventDefault();
-      const target =
-        activeIndex >= 0 && activeIndex < suggestions.length
-          ? suggestions[activeIndex]
-          : suggestions[0];
-      handleSelectSuggestion(target);
+    if (e.key === 'Enter') {
+      if (
+        showSuggestions &&
+        activeIndex >= 0 &&
+        activeIndex < suggestions.length
+      ) {
+        e.preventDefault();
+        handleSelectSuggestion(suggestions[activeIndex]);
+      } else if (coordParse.status === 'valid' && onSelectCoordinate) {
+        e.preventDefault();
+        setShowSuggestions(false);
+        setActiveIndex(-1);
+        setLocalValue(coordParse.coord.formatted);
+        onChange(coordParse.coord.formatted);
+        onSelectCoordinate(coordParse.coord);
+        onCloseMobile?.();
+      } else if (suggestions.length > 0 && showSuggestions) {
+        e.preventDefault();
+        handleSelectSuggestion(suggestions[0]);
+      }
     }
   };
+
+  const emptyMessage =
+    coordParse.status === 'out-of-bounds'
+      ? 'พิกัดอยู่นอกขอบเขตประเทศไทย (Lat 5.6–20.5, Lng 97.3–105.7)'
+      : coordParse.status === 'no-data-bounds'
+        ? coordParse.scope === 'grid'
+          ? 'พิกัดนี้อยู่นอกพื้นที่ Grid 100 ม. (รองรับเฉพาะ อ.เมืองลำพูน)'
+          : 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูล (เชียงใหม่ / ลำพูน / ร้อยเอ็ด)'
+        : 'ไม่พบพื้นที่หรือพิกัดที่ค้นหา';
 
   return (
     <div ref={wrapperRef} className="relative">
       <div className="relative">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
+        />
         <input
-          id="filter-location-search"
-          name="locationSearch"
+          id="filter-search"
+          name="search"
           type="text"
-          maxLength={MAX_SEARCH_LENGTH}
           role="combobox"
-          aria-label="ค้นหาจังหวัด อำเภอ ตำบล หรือพิกัด lat, lng"
-          aria-controls="filter-search-listbox"
           aria-expanded={showSuggestions && searchLower.length > 0}
+          aria-controls="filter-search-listbox"
           aria-activedescendant={
             activeIndex >= 0 && suggestions[activeIndex]
               ? suggestions[activeIndex].key
               : undefined
           }
+          aria-autocomplete="list"
+          autoComplete="off"
+          maxLength={MAX_SEARCH_LENGTH}
           value={localValue}
           onFocus={() => setShowSuggestions(true)}
           onKeyDown={handleKeyDown}
           onChange={(e) => {
-            const next = sanitizeSearchQuery(e.target.value);
-            setLocalValue(next);
+            const safe = sanitizeSearchQuery(e.target.value);
+            setLocalValue(safe);
             setShowSuggestions(true);
             setActiveIndex(-1);
           }}
-          placeholder="ค้นหาจังหวัด / อำเภอ หรือ lat, lng..."
-          className="w-full rounded-lg border border-zinc-300 bg-white py-1.5 pr-8 pl-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none"
+          placeholder="ค้นหาจังหวัด / อำเภอ / ตำบล..."
+          className="h-8 w-full rounded-lg border border-zinc-300 bg-white pr-8 pl-8 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
         />
         {searchingCoord ? (
           <span
@@ -281,158 +324,125 @@ export default function LocationSearchInput({
           />
         ) : (
           localValue.length > 0 && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={handleClear}
               aria-label="ล้างคำค้นหา"
-              className="absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+              className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
             >
-              ×
-            </button>
+              <X className="h-3.5 w-3.5" />
+            </Button>
           )
         )}
       </div>
 
       {showSuggestions && searchLower.length > 0 && (
-        <div
-          id="filter-search-listbox"
-          role="listbox"
-          className="animate-panel-in motion-reduce:animate-none thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
-        >
-          {suggestions.map((item, idx) => {
-            const isHighlighted = idx === activeIndex;
-            if (item.type === 'coordinate') {
-              return (
-                <button
-                  key={item.key}
-                  id={item.key}
-                  ref={(el) => {
-                    optionRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="option"
-                  aria-selected={isHighlighted}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => handleSelectSuggestion(item)}
-                  className={`flex w-full items-start gap-2 px-3 py-2 text-left transition-colors ${
-                    isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
-                  }`}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                  >
-                    <circle cx="12" cy="12" r="3" />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 2v3m0 14v3M2 12h3m14 0h3"
-                    />
-                  </svg>
-                  <span className="text-sm leading-snug">
-                    <span className="block font-semibold text-zinc-900">
-                      {item.label}
-                    </span>
-                    <span className="text-xs text-zinc-600">
-                      {item.subLabel}
-                    </span>
-                  </span>
-                </button>
-              );
-            }
-            return item.type === 'province' ? (
-              <button
-                key={item.key}
-                id={item.key}
-                ref={(el) => {
-                  optionRefs.current[idx] = el;
-                }}
-                type="button"
-                role="option"
-                aria-selected={isHighlighted}
-                onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => handleSelectSuggestion(item)}
-                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors ${
-                  isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
-                }`}
-              >
-                <span className="flex items-center gap-2 text-sm">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="h-4 w-4 shrink-0 text-blue-600"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10Z"
-                    />
-                    <circle cx="12" cy="11" r="2.2" />
-                  </svg>
-                  <span className="font-semibold text-zinc-900">
-                    {item.label}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
-                  จังหวัด
-                </span>
-              </button>
-            ) : (
-              <button
-                key={item.key}
-                id={item.key}
-                ref={(el) => {
-                  optionRefs.current[idx] = el;
-                }}
-                type="button"
-                role="option"
-                aria-selected={isHighlighted}
-                onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => handleSelectSuggestion(item)}
-                className={`flex w-full items-start gap-2 px-3 py-2 text-left transition-colors ${
-                  isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
-                }`}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10Z"
-                  />
-                  <circle cx="12" cy="11" r="2.2" />
-                </svg>
-                <span className="text-sm leading-snug">
-                  <span className="font-medium text-zinc-900">
-                    {item.label}
-                  </span>{' '}
-                  <span className="text-xs text-zinc-500">{item.subLabel}</span>
-                </span>
-              </button>
-            );
-          })}
-
-          {suggestions.length === 0 && (
-            <div className="px-3 py-2 text-center text-xs text-zinc-600">
-              {coordParse.status === 'out-of-bounds'
-                ? 'พิกัดอยู่นอกขอบเขตประเทศไทย (Lat 5.6–20.5, Lng 97.3–105.7)'
-                : coordParse.status === 'no-data-bounds'
-                  ? coordParse.scope === 'grid'
-                    ? 'พิกัดนี้อยู่นอกพื้นที่ Grid 100 ม. (รองรับเฉพาะ อ.เมืองลำพูน)'
-                    : 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูล (เชียงใหม่ / ลำพูน / ร้อยเอ็ด)'
-                  : 'ไม่พบพื้นที่หรือพิกัดที่ค้นหา'}
-            </div>
-          )}
+        <div className="animate-panel-in motion-reduce:animate-none absolute right-0 left-0 z-50 mt-1">
+          <Command
+            shouldFilter={false}
+            className="rounded-xl border border-zinc-200 bg-white p-0 shadow-xl"
+          >
+            <CommandList
+              id="filter-search-listbox"
+              className="thin-scrollbar max-h-56 overflow-y-auto py-1"
+            >
+              {suggestions.length === 0 ? (
+                <CommandEmpty className="px-3 py-2 text-center text-xs text-zinc-600">
+                  {emptyMessage}
+                </CommandEmpty>
+              ) : (
+                <CommandGroup className="p-0">
+                  {suggestions.map((item, idx) => {
+                    const isHighlighted = idx === activeIndex;
+                    if (item.type === 'coordinate') {
+                      return (
+                        <CommandItem
+                          key={item.key}
+                          id={item.key}
+                          value={item.key}
+                          ref={(el) => {
+                            optionRefs.current[idx] = el;
+                          }}
+                          aria-selected={isHighlighted}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          onSelect={() => handleSelectSuggestion(item)}
+                          className={`cursor-pointer items-start gap-2 rounded-none px-3 py-2 text-left ${
+                            isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
+                          }`}
+                        >
+                          <Crosshair className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                          <span className="text-sm leading-snug">
+                            <span className="block font-semibold text-zinc-900">
+                              {item.label}
+                            </span>
+                            <span className="text-xs text-zinc-600">
+                              {item.subLabel}
+                            </span>
+                          </span>
+                        </CommandItem>
+                      );
+                    }
+                    return item.type === 'province' ? (
+                      <CommandItem
+                        key={item.key}
+                        id={item.key}
+                        value={item.key}
+                        ref={(el) => {
+                          optionRefs.current[idx] = el;
+                        }}
+                        aria-selected={isHighlighted}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onSelect={() => handleSelectSuggestion(item)}
+                        className={`cursor-pointer justify-between gap-2 rounded-none px-3 py-2 text-left ${
+                          isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 text-sm">
+                          <MapPin className="h-4 w-4 shrink-0 text-blue-600" />
+                          <span className="font-semibold text-zinc-900">
+                            {item.label}
+                          </span>
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="h-4.5 rounded bg-blue-50 px-1.5 text-[10px] font-medium text-blue-700"
+                        >
+                          จังหวัด
+                        </Badge>
+                      </CommandItem>
+                    ) : (
+                      <CommandItem
+                        key={item.key}
+                        id={item.key}
+                        value={item.key}
+                        ref={(el) => {
+                          optionRefs.current[idx] = el;
+                        }}
+                        aria-selected={isHighlighted}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onSelect={() => handleSelectSuggestion(item)}
+                        className={`cursor-pointer items-start gap-2 rounded-none px-3 py-2 text-left ${
+                          isHighlighted ? 'bg-zinc-100' : 'hover:bg-zinc-100'
+                        }`}
+                      >
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+                        <span className="text-sm leading-snug">
+                          <span className="font-medium text-zinc-900">
+                            {item.label}
+                          </span>{' '}
+                          <span className="text-xs text-zinc-600">
+                            {item.subLabel}
+                          </span>
+                        </span>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              )}
+            </CommandList>
+          </Command>
         </div>
       )}
 

@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
@@ -69,10 +72,10 @@ export default function HotspotDetailCard({
   });
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-2.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-2.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
@@ -100,14 +103,16 @@ export default function HotspotDetailCard({
             <span>{provinceText} • ความหนาแน่นระดับ Grid สะสมรายเดือน</span>
           </div>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label="ปิดรายละเอียดจุดพิกัด"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
         >
           <CloseIcon />
-        </button>
+        </Button>
       </div>
 
       <div className="mt-2 space-y-2 text-xs">
@@ -214,13 +219,14 @@ export default function HotspotDetailCard({
         <DemographicBreakdownSection data={hotspot} filter={filter} />
 
         {matchedDistrict && (
-          <button
+          <Button
             type="button"
+            size="sm"
             onClick={() => onSelectDistrict(matchedDistrict)}
-            className="w-full rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
+            className="w-full bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-700"
           >
             ดูข้อมูลตำบล {matchedDistrict.tam_th}
-          </button>
+          </Button>
         )}
 
         <p className="border-t border-zinc-200 pt-1 text-[11px] text-zinc-600">
@@ -228,6 +234,6 @@ export default function HotspotDetailCard({
           {formatMobilityMonthTh(hotspot.month ?? '202510')}
         </p>
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,6 +1,10 @@
 'use client';
 
 import { memo, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import type {
   DemographicFilter,
@@ -120,10 +124,10 @@ const RankingPanel = memo(function RankingPanel({
   }, [topHotspots]);
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-4 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-4 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
@@ -157,41 +161,39 @@ const RankingPanel = memo(function RankingPanel({
           </h2>
           <p className="text-xs text-zinc-500">{selectedProvinceLabel}</p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label="ปิดอันดับ Top 10"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
         >
-          ✕
-        </button>
+          <X className="h-4 w-4" />
+        </Button>
       </div>
 
       {isNetFlow && (
-        <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setFlowMode('inflow')}
-            className={`rounded-md py-1.5 transition-colors ${
-              flowMode === 'inflow'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            เข้าสุทธิ (+)
-          </button>
-          <button
-            type="button"
-            onClick={() => setFlowMode('outflow')}
-            className={`rounded-md py-1.5 transition-colors ${
-              flowMode === 'outflow'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
-          >
-            ออกสุทธิ (–)
-          </button>
-        </div>
+        <Tabs
+          value={flowMode}
+          onValueChange={(v) => setFlowMode(v as 'inflow' | 'outflow')}
+          className="mt-2.5"
+        >
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1">
+            <TabsTrigger
+              value="inflow"
+              className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-emerald-600 data-active:text-white data-active:shadow-sm"
+            >
+              เข้าสุทธิ (+)
+            </TabsTrigger>
+            <TabsTrigger
+              value="outflow"
+              className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-amber-600 data-active:text-white data-active:shadow-sm"
+            >
+              ออกสุทธิ (–)
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       )}
 
       <div className="mt-2.5 space-y-1">
@@ -338,7 +340,7 @@ const RankingPanel = memo(function RankingPanel({
           </p>
         )}
       </div>
-    </div>
+    </Card>
   );
 });
 

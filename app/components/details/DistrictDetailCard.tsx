@@ -1,6 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useMonthlyTrend } from '../../hooks/useMonthlyTrend';
 import type {
@@ -138,10 +141,10 @@ export default function DistrictDetailCard({
     district.migration;
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
@@ -171,24 +174,27 @@ export default function DistrictDetailCard({
           {districtInsights.badges.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
               {districtInsights.badges.map((b) => (
-                <span
+                <Badge
                   key={b.label}
-                  className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${b.cls}`}
+                  variant="secondary"
+                  className={`h-auto px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${b.cls}`}
                 >
                   {b.label}
-                </span>
+                </Badge>
               ))}
             </div>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label="ปิดรายละเอียดตำบล"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
         >
           <CloseIcon />
-        </button>
+        </Button>
       </div>
 
       {!district.has_data ? (
@@ -209,10 +215,13 @@ export default function DistrictDetailCard({
                         : 'ประชากรในพื้นที่'}
                   </span>
                   {districtInsights.rankIndex > 0 && (
-                    <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 ring-1 ring-zinc-200">
+                    <Badge
+                      variant="outline"
+                      className="h-auto bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700"
+                    >
                       อันดับ #{districtInsights.rankIndex}/
                       {districtInsights.activeCount}
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1.5">
@@ -349,22 +358,26 @@ export default function DistrictDetailCard({
               }`}
             >
               {onStartCompare && (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => onStartCompare(district)}
-                  className="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-100"
+                  className="h-7 w-full border-zinc-300 bg-zinc-50 px-2.5 text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100"
                 >
                   เทียบกับตำบลอื่น →
-                </button>
+                </Button>
               )}
               {onStartCompareMonths && (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => onStartCompareMonths(district)}
-                  className="w-full rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-violet-900 transition-colors hover:bg-violet-100"
+                  className="h-7 w-full border-violet-200 bg-violet-50/70 px-2.5 text-[11px] font-semibold text-violet-900 hover:bg-violet-100"
                 >
                   เทียบข้ามเดือน →
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -375,6 +388,6 @@ export default function DistrictDetailCard({
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

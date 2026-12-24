@@ -1,6 +1,9 @@
 'use client';
 
 import { memo, useMemo, useState } from 'react';
+import { ChevronUp, Filter, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Tooltip,
   TooltipContent,
@@ -189,8 +192,10 @@ const FilterPanel = memo(function FilterPanel({
           {onToggleSecondary && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button
                   type="button"
+                  variant={secondaryOpen ? 'default' : 'outline'}
+                  size="xs"
                   onClick={onToggleSecondary}
                   aria-expanded={secondaryOpen}
                   aria-label={
@@ -198,33 +203,22 @@ const FilterPanel = memo(function FilterPanel({
                       ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
                       : 'ตัวกรองเพิ่มเติม'
                   }
-                  className={`relative flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${secondaryOpen
-                    ? 'border-zinc-900 bg-zinc-900 text-white'
-                    : activeSecondaryGroups > 0
-                      ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
-                    }`}
+                  className={`relative h-6 gap-1 px-1.5 text-[11px] font-medium ${
+                    secondaryOpen
+                      ? 'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800'
+                      : activeSecondaryGroups > 0
+                        ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                  }`}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="h-3 w-3 shrink-0"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"
-                    />
-                  </svg>
+                  <Filter className="h-3 w-3 shrink-0" />
                   <span>เพิ่มเติม</span>
                   {activeSecondaryGroups > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
+                    <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
                       {activeSecondaryGroups}
-                    </span>
+                    </Badge>
                   )}
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}>
                 {secondaryOpen
@@ -235,8 +229,10 @@ const FilterPanel = memo(function FilterPanel({
               </TooltipContent>
             </Tooltip>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             disabled={!hasAnyFilterActive}
             onClick={() => {
               if (onResetAll) {
@@ -246,54 +242,37 @@ const FilterPanel = memo(function FilterPanel({
                 onRouteMinCommutersChange(0);
               }
             }}
-            className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${hasAnyFilterActive
-              ? 'text-blue-600 hover:bg-blue-50'
-              : 'cursor-default text-zinc-400'
-              }`}
+            className={`h-6 px-1.5 text-xs font-medium ${
+              hasAnyFilterActive
+                ? 'text-blue-600 hover:bg-blue-50 hover:text-blue-700'
+                : 'cursor-default text-zinc-400'
+            }`}
           >
             รีเซ็ต
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? 'ขยายตัวกรอง' : 'พับตัวกรอง'}
-            className="hidden h-6 w-6 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+            className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
+            <ChevronUp
               className={`h-4 w-4 transition-transform ${collapsed ? 'rotate-180' : ''}`}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="m18 15-6-6-6 6"
-              />
-            </svg>
-          </button>
+            />
+          </Button>
           {onCloseMobile && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={onCloseMobile}
               aria-label="ปิดตัวกรอง"
-              className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:hidden"
+              className="text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:hidden"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-4 w-4"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M18 6 6 18M6 6l12 12"
-                />
-              </svg>
-            </button>
+              <X className="h-4 w-4" />
+            </Button>
           )}
         </div>
       </div>

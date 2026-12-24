@@ -1,5 +1,13 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { EntryExitViewMode, MenuTab } from '../../types/geo';
 import {
   formatMobilityMonthTh,
@@ -53,25 +61,29 @@ export default function MobilityControls({
           >
             วันที่เดินทาง (ก.ย. 68)
           </label>
-          <select
-            id="filter-trip-date"
-            name="tripDate"
+          <Select
             value={mobilitySlice.tripDate}
-            onChange={(e) =>
-              update({ tripDate: e.target.value || '2025-09-01' })
-            }
-            className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none"
+            onValueChange={(val) => update({ tripDate: val || '2025-09-01' })}
           >
-            {Array.from({ length: 30 }, (_, idx) => {
-              const day = idx + 1;
-              const iso = `2025-09-${String(day).padStart(2, '0')}`;
-              return (
-                <option key={iso} value={iso}>
-                  {day} ก.ย. 68
-                </option>
-              );
-            })}
-          </select>
+            <SelectTrigger
+              id="filter-trip-date"
+              size="sm"
+              className="w-full border-zinc-300 bg-white text-xs font-medium text-zinc-800"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-60 bg-white">
+              {Array.from({ length: 30 }, (_, idx) => {
+                const day = idx + 1;
+                const iso = `2025-09-${String(day).padStart(2, '0')}`;
+                return (
+                  <SelectItem key={iso} value={iso} className="text-xs">
+                    {day} ก.ย. 68
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
         </div>
       )}
 
@@ -89,19 +101,25 @@ export default function MobilityControls({
               >
                 เดือนข้อมูล
               </label>
-              <select
-                id="filter-migration-month"
-                name="migrationMonth"
+              <Select
                 value={mobilitySlice.migrationMonth}
-                onChange={(e) => update({ migrationMonth: e.target.value })}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
+                onValueChange={(val) => update({ migrationMonth: val })}
               >
-                {MOBILITY_MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMobilityMonthTh(m)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id="filter-migration-month"
+                  size="sm"
+                  className="w-full border-zinc-300 bg-white text-xs font-medium text-zinc-800"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" className="bg-white">
+                  {MOBILITY_MONTHS.map((m) => (
+                    <SelectItem key={m} value={m} className="text-xs">
+                      {formatMobilityMonthTh(m)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {activeTab === 'entry-exit' && (
               <div>
@@ -111,23 +129,39 @@ export default function MobilityControls({
                 >
                   ประเภทการย้ายถิ่น
                 </label>
-                <select
-                  id="filter-entry-exit-mode"
-                  name="entryExitMode"
+                <Select
                   value={mobilitySlice.entryExitMode}
-                  onChange={(e) =>
+                  onValueChange={(val) =>
                     update({
-                      entryExitMode: e.target.value as EntryExitViewMode,
+                      entryExitMode: val as EntryExitViewMode,
                     })
                   }
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
                 >
-                  <option value="net">สุทธิ (เข้า − ออก)</option>
-                  <option value="migrate-in">ย้ายเข้า</option>
-                  <option value="migrate-inzone">ย้ายในเขต</option>
-                  <option value="migrate-out">ย้ายออก</option>
-                  <option value="notmigrate">ไม่ย้าย / พำนักประจำ</option>
-                </select>
+                  <SelectTrigger
+                    id="filter-entry-exit-mode"
+                    size="sm"
+                    className="w-full border-zinc-300 bg-white text-xs font-medium text-zinc-800"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="bg-white">
+                    <SelectItem value="net" className="text-xs">
+                      สุทธิ (เข้า − ออก)
+                    </SelectItem>
+                    <SelectItem value="migrate-in" className="text-xs">
+                      ย้ายเข้า
+                    </SelectItem>
+                    <SelectItem value="migrate-inzone" className="text-xs">
+                      ย้ายในเขต
+                    </SelectItem>
+                    <SelectItem value="migrate-out" className="text-xs">
+                      ย้ายออก
+                    </SelectItem>
+                    <SelectItem value="notmigrate" className="text-xs">
+                      ไม่ย้าย / พำนักประจำ
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             )}
           </div>
@@ -139,20 +173,24 @@ export default function MobilityControls({
             ยังไม่มีข้อมูลย้ายถิ่นรายตำบลในจังหวัดนี้
           </div>
           <div className="mt-1 flex flex-wrap gap-1">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() => onSelectProvince('50')}
-              className="rounded bg-amber-900/10 px-1.5 py-0.5 font-medium hover:bg-amber-900/20"
+              className="h-5 rounded bg-amber-900/10 px-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
             >
               ดูเชียงใหม่
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() => onSelectProvince('45')}
-              className="rounded bg-amber-900/10 px-1.5 py-0.5 font-medium hover:bg-amber-900/20"
+              className="h-5 rounded bg-amber-900/10 px-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
             >
               ดูร้อยเอ็ด
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -162,13 +200,15 @@ export default function MobilityControls({
           <div className="font-semibold">
             ยังไม่มีข้อมูล Grid Lat/Lng สำหรับจังหวัดนี้
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => onSelectProvince('51')}
-            className="mt-1 rounded bg-amber-900/10 px-2 py-0.5 font-medium hover:bg-amber-900/20"
+            className="mt-1 h-5 rounded bg-amber-900/10 px-2 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
           >
             สลับไปดูจังหวัดลำพูน →
-          </button>
+          </Button>
         </div>
       )}
     </div>
