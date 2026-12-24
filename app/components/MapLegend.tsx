@@ -167,6 +167,36 @@ const MapLegend = memo(function MapLegend({
               </div>
             </div>
           )}
+          {showTimeControls && onBasemapModeChange && (
+            <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden">
+              <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
+                พื้นหลัง
+              </span>
+              <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
+                {(
+                  [
+                    ['dark', 'มืด'],
+                    ...(hasSatelliteBasemap
+                      ? [['satellite', 'ดาวเทียม'] as const]
+                      : []),
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onBasemapModeChange(mode)}
+                    className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                      basemapMode === mode
+                        ? 'bg-zinc-900 text-white shadow-sm'
+                        : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mb-1 flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold text-zinc-800 md:text-xs">
               {titleText}
@@ -209,13 +239,9 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`absolute right-2.5 z-10 flex items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 ${
-            legendStops.length === 0
-              ? 'bottom-2'
-              : showTimeControls
-                ? 'bottom-[7.25rem]'
-                : 'bottom-16'
-          }`}
+          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 ${
+            showTimeControls ? 'hidden' : 'flex'
+          } ${legendStops.length === 0 ? 'bottom-2' : 'bottom-16'}`}
         >
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
             พื้นหลัง

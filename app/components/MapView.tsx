@@ -1818,7 +1818,7 @@ export default function MapView() {
         </div>
 
         <div
-          className={`no-scrollbar pointer-events-none w-full max-w-sm max-h-[52dvh] flex-col gap-2 overflow-y-auto md:max-w-none md:max-h-none md:flex-row md:items-start md:gap-2 md:overflow-visible ${mobileFilterOpen ? 'flex' : 'hidden md:flex'
+          className={`thin-scrollbar pointer-events-auto w-full max-w-sm max-h-[calc(100dvh-160px)] flex-col gap-2 overflow-y-auto pb-3 md:pointer-events-none md:max-w-none md:max-h-none md:flex-row md:items-start md:gap-2 md:overflow-visible md:pb-0 ${mobileFilterOpen ? 'flex' : 'hidden md:flex'
             }`}
         >
           <div className="pointer-events-auto w-full shrink-0 md:w-72">

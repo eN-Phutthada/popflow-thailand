@@ -80,7 +80,7 @@ export default function ProvinceSelector({
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-xs font-medium text-zinc-600">
+      <div className="mb-1 flex items-center justify-between gap-2 pt-0.5 text-xs leading-normal font-medium text-zinc-600">
         <span>เลือกจังหวัด</span>
         {loadingProvince && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
