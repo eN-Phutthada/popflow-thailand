@@ -208,7 +208,15 @@ const MapLegend = memo(function MapLegend({
       )}
 
       {onBasemapModeChange && (
-        <div className="absolute right-2.5 bottom-16 z-10 flex items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:p-2 md:text-xs xl:bottom-3">
+        <div
+          className={`absolute right-2.5 z-10 flex items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 ${
+            legendStops.length === 0
+              ? 'bottom-2'
+              : showTimeControls
+                ? 'bottom-[7.25rem]'
+                : 'bottom-16'
+          }`}
+        >
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
             พื้นหลัง
           </span>

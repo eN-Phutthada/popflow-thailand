@@ -371,7 +371,9 @@ export function registerMapLayers({
     },
   });
 
+  // Place basemap labels above district polygons (so choropleth keeps its labels)
+  // but below 100m grid hotspots/routes (so area names don't cover circle numbers).
   if (map.getLayer('satellite-labels-layer')) {
-    map.moveLayer('satellite-labels-layer');
+    map.moveLayer('satellite-labels-layer', 'hotspots-wms-layer');
   }
 }
