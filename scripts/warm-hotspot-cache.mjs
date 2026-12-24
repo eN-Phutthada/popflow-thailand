@@ -49,7 +49,7 @@ function buildUrl(hour, bbox) {
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'image/png8',
+    format: 'image/png',
     transparent: 'true',
     buffer: '128',
     format_options: 'antialiasing:on',
@@ -72,7 +72,7 @@ function buildUrl(hour, bbox) {
       'af4:1',
     ].join(';'),
     cql_filter: 'density >= 150',
-    v: 'c10',
+    v: '1',
   });
   return `${BASE_URL}/geonext/wms?${params.toString()}&bbox=${bbox}`;
 }

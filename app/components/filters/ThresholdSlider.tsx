@@ -41,7 +41,7 @@ export default function ThresholdSlider({
           onChange={(e) => onChange(Number(e.target.value))}
           className="modern-range w-full cursor-pointer"
         />
-        <div className="mt-0.5 flex items-center justify-between text-[10px] font-medium text-zinc-400 tabular-nums">
+        <div className="mt-0.5 flex items-center justify-between text-[10px] font-medium text-zinc-600 tabular-nums">
           <span>0</span>
           <span>
             {max.toLocaleString()}+ {unit}

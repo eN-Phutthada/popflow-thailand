@@ -176,7 +176,7 @@ export default function DemographicBreakdownSection({
             />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            <div className="rounded-lg bg-zinc-50 px-2.5 py-1 text-zinc-900 ring-1 ring-zinc-200/70">
+            <div className="rounded-lg bg-zinc-50 px-2.5 py-0.5 text-zinc-900 ring-1 ring-zinc-200/70">
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-sky-600" />
@@ -186,11 +186,11 @@ export default function DemographicBreakdownSection({
                   {malePct.toFixed(2)}%
                 </span>
               </div>
-              <div className="mt-0.5 font-semibold tabular-nums">
+              <div className="font-semibold tabular-nums">
                 {maleCount.toLocaleString()} คน
               </div>
             </div>
-            <div className="rounded-lg bg-zinc-50 px-2.5 py-1 text-zinc-900 ring-1 ring-zinc-200/70">
+            <div className="rounded-lg bg-zinc-50 px-2.5 py-0.5 text-zinc-900 ring-1 ring-zinc-200/70">
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-rose-400" />
@@ -200,7 +200,7 @@ export default function DemographicBreakdownSection({
                   {femalePct.toFixed(2)}%
                 </span>
               </div>
-              <div className="mt-0.5 font-semibold tabular-nums">
+              <div className="font-semibold tabular-nums">
                 {femaleCount.toLocaleString()} คน
               </div>
             </div>
@@ -209,17 +209,17 @@ export default function DemographicBreakdownSection({
       )}
 
       {maxAgePct > 0 && (
-        <div>
+        <div className="border-t border-zinc-100 pt-2">
           <div className="mb-1 font-semibold text-zinc-700">
             ช่วงอายุ (6 ช่วง)
           </div>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1">
             {ageItems.map((age) => {
               const isTop = age.pct === maxAgePct;
               return (
                 <div
                   key={age.label}
-                  className={`rounded-lg border px-2 py-1 ${
+                  className={`rounded-lg border px-2 py-0.5 ${
                     isTop
                       ? 'border-violet-300 bg-violet-50/50'
                       : 'border-zinc-200/80 bg-zinc-50/50'
@@ -237,10 +237,10 @@ export default function DemographicBreakdownSection({
                       {age.pct.toFixed(2)}%
                     </span>
                   </div>
-                  <div className="mt-0.5 text-xs font-semibold text-zinc-900 tabular-nums">
+                  <div className="text-xs font-semibold text-zinc-900 tabular-nums">
                     {age.count.toLocaleString()} คน
                   </div>
-                  <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+                  <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         isTop ? 'bg-violet-600' : 'bg-violet-300'
@@ -258,15 +258,15 @@ export default function DemographicBreakdownSection({
       )}
 
       {maxAffPct > 0 && (
-        <div>
+        <div className="border-t border-zinc-100 pt-2">
           <div className="mb-1 font-semibold text-zinc-700">ระดับกำลังซื้อ</div>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1">
             {affItems.map((aff) => {
               const isTop = aff.pct === maxAffPct;
               return (
                 <div
                   key={aff.label}
-                  className={`rounded-lg px-2 py-1 text-xs ring-1 ${
+                  className={`rounded-lg px-2 py-0.5 text-xs ring-1 ${
                     isTop
                       ? 'bg-violet-50/50 ring-violet-300'
                       : 'bg-zinc-50 ring-zinc-200/70'
@@ -282,7 +282,7 @@ export default function DemographicBreakdownSection({
                       {aff.pct.toFixed(2)}%
                     </span>
                   </div>
-                  <div className="mt-0.5 font-semibold text-zinc-900 tabular-nums">
+                  <div className="font-semibold text-zinc-900 tabular-nums">
                     {aff.count.toLocaleString()} คน
                   </div>
                 </div>

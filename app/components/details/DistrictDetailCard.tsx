@@ -334,7 +334,7 @@ export default function DistrictDetailCard({
                   </div>
                 </div>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-zinc-600">
                 ที่มา: เทียบย้ายเข้าและย้ายออก ({formatMobilityMonthTh(district.month)})
               </p>
             </div>
@@ -369,7 +369,7 @@ export default function DistrictDetailCard({
             </div>
           )}
           {!showNetFlowSection && (
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-zinc-600">
               ที่มา: {migrationLabel} ({formatMobilityMonthTh(district.month)})
             </p>
           )}

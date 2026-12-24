@@ -35,6 +35,8 @@ interface DetailCardsProps {
   mergeHotspots?: boolean;
   onSelectHour?: (hour: number) => void;
   activeSelectedHotspot: HotspotProps | null;
+  overlappingHotspots?: HotspotProps[];
+  onSelectOverlappingHotspot?: (hotspot: HotspotProps) => void;
   districts: GeoServerDistrictProps[];
   isDemographicFiltered: boolean;
   filter?: DemographicFilter;
@@ -67,6 +69,8 @@ const DetailCards = memo(function DetailCards({
   mergeHotspots = true,
   onSelectHour,
   activeSelectedHotspot,
+  overlappingHotspots = [],
+  onSelectOverlappingHotspot,
   districts,
   isDemographicFiltered,
   filter,
@@ -141,6 +145,8 @@ const DetailCards = memo(function DetailCards({
         !selectedDistrict && (
           <HotspotDetailCard
             hotspot={activeSelectedHotspot}
+            overlappingHotspots={overlappingHotspots}
+            onSelectOverlappingHotspot={onSelectOverlappingHotspot}
             matchedDistrict={matchedHotspotDistrict}
             isDemographicFiltered={isDemographicFiltered}
             filter={filter}

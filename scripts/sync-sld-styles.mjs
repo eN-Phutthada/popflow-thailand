@@ -69,8 +69,8 @@ const HOTSPOT_COLORS = [
   '#6d28d9',
   '#4c1d95',
 ];
-const HOTSPOT_OPACITIES = [0.42, 0.50, 0.58, 0.66, 0.72, 0.76, 0.80];
-const HOTSPOT_STROKE_OPACITIES = [0.35, 0.45, 0.55, 0.70, 0.82, 0.90, 0.95];
+const HOTSPOT_OPACITIES = [0.28, 0.36, 0.44, 0.52, 0.58, 0.64, 0.68];
+const HOTSPOT_STROKE_OPACITIES = [0.0, 0.05, 0.12, 0.20, 0.30, 0.45, 0.60];
 const HOTSPOT_PIXEL_SIZES_MID = [1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4];
 const HOTSPOT_FAR_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
 const HOTSPOT_PIXEL_SIZES_FAR = [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0, 26.0, 36.7];
@@ -513,8 +513,8 @@ ${buildHotspotSymbolizer('far')}
             <sld:Priority>
               <ogc:PropertyName>density</ogc:PropertyName>
             </sld:Priority>
-            <sld:VendorOption name="spaceAround">12</sld:VendorOption>
-            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">28</sld:VendorOption>
+            <sld:VendorOption name="partials">false</sld:VendorOption>
           </sld:TextSymbolizer>
         </sld:Rule>
         <sld:Rule>
@@ -561,8 +561,8 @@ ${buildHotspotSymbolizer('far')}
             <sld:Priority>
               <ogc:PropertyName>density</ogc:PropertyName>
             </sld:Priority>
-            <sld:VendorOption name="spaceAround">10</sld:VendorOption>
-            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">36</sld:VendorOption>
+            <sld:VendorOption name="partials">false</sld:VendorOption>
           </sld:TextSymbolizer>
         </sld:Rule>
       </sld:FeatureTypeStyle>

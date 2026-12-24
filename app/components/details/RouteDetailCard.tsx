@@ -238,7 +238,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
             </button>
           </div>
         )}
-        <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-400">
+        <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-600">
           ที่มา: ข้อมูลเส้นทางเดินทาง (ฐานข้อมูลการเคลื่อนที่)
         </p>
       </div>

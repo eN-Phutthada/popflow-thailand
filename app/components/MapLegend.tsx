@@ -11,7 +11,6 @@ interface MapLegendProps {
   basemapMode?: BasemapMode;
   hasSatelliteBasemap?: boolean;
   isClusterZoom?: boolean;
-  mergeHotspots?: boolean;
   entryExitMode?: EntryExitViewMode;
   legendStops: number[];
   hour?: number;
@@ -21,9 +20,7 @@ interface MapLegendProps {
   onToggleTimelapse?: () => void;
   onTimelapseSpeedChange?: (speed: 1 | 2) => void;
   onStopTimelapse?: () => void;
-  onDensityViewModeChange: (mode: 'polygon' | 'circles') => void;
   onBasemapModeChange?: (mode: BasemapMode) => void;
-  onMergeHotspotsChange?: (merged: boolean) => void;
 }
 
 const MapLegend = memo(function MapLegend({
@@ -32,7 +29,6 @@ const MapLegend = memo(function MapLegend({
   basemapMode = 'satellite',
   hasSatelliteBasemap = true,
   isClusterZoom = false,
-  mergeHotspots = true,
   entryExitMode = 'net',
   legendStops,
   hour = 8,
@@ -42,9 +38,7 @@ const MapLegend = memo(function MapLegend({
   onToggleTimelapse,
   onTimelapseSpeedChange,
   onStopTimelapse,
-  onDensityViewModeChange,
   onBasemapModeChange,
-  onMergeHotspotsChange,
 }: MapLegendProps) {
   const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
   const titleText =
@@ -56,8 +50,8 @@ const MapLegend = memo(function MapLegend({
           : `${ENTRY_EXIT_MODE_LABELS[entryExitMode]} (คน)`
         : densityViewMode === 'circles'
           ? isClusterZoom
-            ? 'ความหนาแน่นกลุ่ม ~500 ม. (คน/กลุ่ม)'
-            : 'ความหนาแน่น Grid 100 ม. (คน/จุด)'
+            ? 'ความหนาแน่นกลุ่ม ~500 ม. (สะสม ต.ค. 68)'
+            : 'ความหนาแน่น Grid 100 ม. (สะสม ต.ค. 68)'
           : 'ประชากรในพื้นที่ (คน)';
 
   const sourceText =
@@ -70,7 +64,7 @@ const MapLegend = memo(function MapLegend({
         : densityViewMode === 'circles'
           ? isClusterZoom
             ? 'กลุ่มรวม ~500 ม. (ซูมเข้าเพื่อดูจุด 100 ม.)'
-            : 'จุดพิกัด 100 ม. รายชั่วโมง'
+            : 'ยอดสะสม ต.ค. 68 แยกตามช่วงเวลา'
           : 'ไม่ย้าย + ย้ายเข้า + ย้ายในเขต';
 
   const showTimeControls =
@@ -85,7 +79,7 @@ const MapLegend = memo(function MapLegend({
           className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2`}
         >
           {showTimeControls && (
-            <div className="mb-2 border-b border-zinc-200/80 pb-2">
+            <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5">
               <div className="flex items-start gap-1.5">
                 {onToggleTimelapse && (
                   <button
@@ -121,7 +115,7 @@ const MapLegend = memo(function MapLegend({
                     {timelapseSpeed}x
                   </button>
                 )}
-                <div className="min-w-0 flex-1 pt-1">
+                <div className="min-w-0 flex-1 pt-0.5">
                   <input
                     id="legend-hour-slider"
                     name="legendHour"
@@ -137,15 +131,25 @@ const MapLegend = memo(function MapLegend({
                     }}
                     className="modern-range block w-full cursor-pointer"
                   />
-                  <div className="mt-1.5 flex justify-between text-[10px] font-medium text-zinc-500 tabular-nums">
-                    <span>00:00</span>
-                    <span>06:00</span>
-                    <span>12:00</span>
-                    <span>18:00</span>
-                    <span>23:00</span>
+                  <div className="relative mt-1 h-3.5 text-[10px] font-medium text-zinc-600 tabular-nums">
+                    {[
+                      { h: 0, label: '00:00', align: 'translate-x-0' },
+                      { h: 6, label: '06:00', align: '-translate-x-1/2' },
+                      { h: 12, label: '12:00', align: '-translate-x-1/2' },
+                      { h: 18, label: '18:00', align: '-translate-x-1/2' },
+                      { h: 23, label: '23:00', align: '-translate-x-full' },
+                    ].map((tick) => (
+                      <span
+                        key={tick.h}
+                        style={{ left: `${(tick.h / 23) * 100}%` }}
+                        className={`absolute top-0 whitespace-nowrap ${tick.align}`}
+                      >
+                        {tick.label}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <span className="shrink-0 pt-0.5 font-mono text-xs font-bold text-zinc-900 tabular-nums">
+                <span className="shrink-0 font-mono text-xs font-bold text-zinc-900 tabular-nums">
                   {String(hour).padStart(2, '0')}:00 น.
                 </span>
               </div>
@@ -191,106 +195,34 @@ const MapLegend = memo(function MapLegend({
         </div>
       )}
 
-      {(activeTab === 'density' || onBasemapModeChange) && (
-        <div className="absolute right-2.5 bottom-16 z-10 flex flex-col gap-1.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-20 md:p-2.5 md:text-xs xl:bottom-3">
-          {onBasemapModeChange && (
-            <div className="flex items-center gap-2.5">
-              <span className="w-12 shrink-0 text-[11px] font-semibold text-zinc-700">
-                พื้นหลัง
-              </span>
-              <div className="flex flex-1 gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                {(
-                  [
-                    ['light', 'สว่าง'],
-                    ['dark', 'มืด'],
-                    ...(hasSatelliteBasemap
-                      ? [['satellite', 'ดาวเทียม'] as const]
-                      : []),
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => onBasemapModeChange(mode)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
-                      basemapMode === mode
-                        ? 'bg-zinc-900 text-white shadow-sm'
-                        : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'density' && (
-            <div className="flex items-center gap-2.5">
-              <span className="w-12 shrink-0 text-[11px] font-semibold text-zinc-700">
-                มุมมอง
-              </span>
-              <div className="flex flex-1 gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                <button
-                  type="button"
-                  onClick={() => onDensityViewModeChange('polygon')}
-                  className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
-                    densityViewMode === 'polygon'
-                      ? 'bg-zinc-900 text-white shadow-sm'
-                      : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
-                  }`}
-                >
-                  รายตำบล
-                </button>
-                <button
-                  type="button"
-                  title="วงกลม Lat/Lng ความละเอียด 100 เมตร"
-                  onClick={() => onDensityViewModeChange('circles')}
-                  className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
-                    densityViewMode === 'circles'
-                      ? 'bg-zinc-900 text-white shadow-sm'
-                      : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
-                  }`}
-                >
-                  Grid 100 ม.
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'density' &&
-            densityViewMode === 'circles' &&
-            onMergeHotspotsChange && (
-              <div className="flex items-center gap-2.5">
-                <span className="w-12 shrink-0 text-[11px] font-semibold text-zinc-700">
-                  จุดพิกัด
-                </span>
-                <div className="flex flex-1 gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                  <button
-                    type="button"
-                    onClick={() => onMergeHotspotsChange(false)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
-                      !mergeHotspots
-                        ? 'bg-zinc-900 text-white shadow-sm'
-                        : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
-                    }`}
-                  >
-                    จุดจริง
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onMergeHotspotsChange(true)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
-                      mergeHotspots
-                        ? 'bg-zinc-900 text-white shadow-sm'
-                        : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
-                    }`}
-                  >
-                    รวมกลุ่ม
-                  </button>
-                </div>
-              </div>
-            )}
+      {onBasemapModeChange && (
+        <div className="absolute right-2.5 bottom-16 z-10 flex items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] backdrop-blur-md md:right-3 md:bottom-20 md:p-2 md:text-xs xl:bottom-3">
+          <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
+            พื้นหลัง
+          </span>
+          <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
+            {(
+              [
+                ['dark', 'มืด'],
+                ...(hasSatelliteBasemap
+                  ? [['satellite', 'ดาวเทียม'] as const]
+                  : []),
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onBasemapModeChange(mode)}
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
+                  basemapMode === mode
+                    ? 'bg-zinc-900 text-white shadow-sm'
+                    : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </>

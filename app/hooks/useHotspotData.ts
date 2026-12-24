@@ -13,6 +13,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import type { DemographicFilter, MenuTab } from '../types/geo';
 import type { MobilitySliceState } from '../utils/dataSources';
 import {
+  buildHotspotByIdWfsUrl,
   buildHotspotsFeatureInfoUrl,
   buildTopHotspotsWfsUrl,
   type HotspotProps,
@@ -50,6 +51,9 @@ export function useHotspotData({
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotProps | null>(
     null,
   );
+  const [overlappingHotspots, setOverlappingHotspots] = useState<
+    HotspotProps[]
+  >([]);
   const [hotspotMissingInSlice, setHotspotMissingInSlice] =
     useState<boolean>(false);
   const [topHotspots, setTopHotspots] = useState<HotspotProps[]>([]);
@@ -74,6 +78,19 @@ export function useHotspotData({
     };
   }, [selectedHotspot, filter]);
 
+  const activeOverlappingHotspots = useMemo(
+    () =>
+      overlappingHotspots.map((item) => {
+        const rawDensity = Number(item.raw_density ?? item.density ?? 0);
+        return {
+          ...item,
+          raw_density: rawDensity,
+          density: computeFilteredCountFromBreakdown(rawDensity, item, filter),
+        };
+      }),
+    [overlappingHotspots, filter],
+  );
+
   const markHotspotSliceSynced = useCallback(
     (month: string, hour: number, merged: boolean) => {
       hotspotLastSliceKeyRef.current = `${month}:${hour}:${merged}`;
@@ -84,6 +101,7 @@ export function useHotspotData({
 
   const clearHotspotSelection = useCallback(() => {
     setSelectedHotspot(null);
+    setOverlappingHotspots([]);
     setHotspotMissingInSlice(false);
   }, []);
 
@@ -105,17 +123,24 @@ export function useHotspotData({
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const pt = map.project([selectedHotspot.lng, selectedHotspot.lat]);
-        const url = buildHotspotsFeatureInfoUrl(
-          map,
-          pt,
-          selectedProvinceCode,
-          hotspotEnvScale,
-          0,
-          mobilitySlice,
-          false,
-          mergeHotspots,
-        );
+        const useExactIdLookup = !mergeHotspots && Boolean(selectedHotspot.hotspot_id);
+        const url = useExactIdLookup
+          ? buildHotspotByIdWfsUrl(
+              selectedProvinceCode,
+              selectedHotspot.hotspot_id!,
+              mobilitySlice,
+              false,
+            )
+          : buildHotspotsFeatureInfoUrl(
+              map,
+              map.project([selectedHotspot.lng, selectedHotspot.lat]),
+              selectedProvinceCode,
+              hotspotEnvScale,
+              0,
+              mobilitySlice,
+              false,
+              mergeHotspots,
+            );
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok || controller.signal.aborted) return;
         const info = (await res.json()) as FeatureCollection<
@@ -128,6 +153,7 @@ export function useHotspotData({
           info,
           { lng: selectedHotspot.lng, lat: selectedHotspot.lat },
           filterRef.current,
+          selectedHotspot.hotspot_id,
         );
         if (parsed) {
           setHotspotMissingInSlice(false);
@@ -238,6 +264,8 @@ export function useHotspotData({
     selectedHotspot,
     setSelectedHotspot,
     activeSelectedHotspot,
+    overlappingHotspots: activeOverlappingHotspots,
+    setOverlappingHotspots,
     hotspotMissingInSlice,
     topHotspots,
     loadingHotspotsRanking,

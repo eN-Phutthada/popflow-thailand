@@ -14,6 +14,8 @@ import HourlySparkline from './HourlySparkline';
 
 interface HotspotDetailCardProps {
   hotspot: HotspotProps;
+  overlappingHotspots?: HotspotProps[];
+  onSelectOverlappingHotspot?: (hotspot: HotspotProps) => void;
   matchedDistrict: GeoServerDistrictProps | null;
   isDemographicFiltered: boolean;
   filter?: DemographicFilter;
@@ -26,8 +28,12 @@ interface HotspotDetailCardProps {
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
 }
 
+const EMPTY_OVERLAPPING_HOTSPOTS: HotspotProps[] = [];
+
 export default function HotspotDetailCard({
   hotspot,
+  overlappingHotspots = EMPTY_OVERLAPPING_HOTSPOTS,
+  onSelectOverlappingHotspot,
   matchedDistrict,
   isDemographicFiltered,
   filter,
@@ -70,7 +76,7 @@ export default function HotspotDetailCard({
     <div
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-2.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
@@ -89,19 +95,19 @@ export default function HotspotDetailCard({
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
       </div>
-      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2">
+      <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
         <div>
-          <h2 className="text-base font-bold text-zinc-900">
+          <h2 className="text-base font-bold leading-snug text-zinc-900">
             {title}
           </h2>
-          <p className="text-[11px] text-zinc-500">
-            {provinceText} • ความหนาแน่นระดับ Grid รายชั่วโมง
-          </p>
-          {mergedCount > 1 && (
-            <span className="mt-1 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200/80">
-              ยุบรวม {mergedCount.toLocaleString()} จุดพิกัดที่ทับซ้อน
-            </span>
-          )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-600">
+            <span>{provinceText} • ความหนาแน่นระดับ Grid สะสมรายเดือน</span>
+            {mergedCount > 1 && (
+              <span className="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200/80">
+                รวมกลุ่ม {mergedCount.toLocaleString()} จุด (ค่าสูงสุด)
+              </span>
+            )}
+          </div>
         </div>
         <button
           type="button"
@@ -113,26 +119,69 @@ export default function HotspotDetailCard({
         </button>
       </div>
 
-      <div className="mt-2 space-y-1.5 text-xs">
+      <div className="mt-2 space-y-2 text-xs">
+        {overlappingHotspots.length > 1 && onSelectOverlappingHotspot && (
+          <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-1.5">
+            <div className="mb-1 text-[11px] font-semibold text-zinc-700">
+              พบ {overlappingHotspots.length} จุดซ้อนทับ (เลือกสลับดู)
+            </div>
+            <div className="thin-scrollbar max-h-24 space-y-1 overflow-y-auto pr-0.5">
+              {overlappingHotspots.map((item, idx) => {
+                const isSelected =
+                  (item.hotspot_id &&
+                    item.hotspot_id === hotspot.hotspot_id) ||
+                  (!item.hotspot_id &&
+                    item.lat === hotspot.lat &&
+                    item.lng === hotspot.lng);
+                const label =
+                  item.amp_th ??
+                  (Number(item.merged_count ?? 1) > 1
+                    ? `กลุ่มรวม ${Number(item.merged_count).toLocaleString()} จุด`
+                    : `จุด ${item.hotspot_id ?? idx + 1}`);
+                return (
+                  <button
+                    key={item.hotspot_id ?? `${item.lat}-${item.lng}-${idx}`}
+                    type="button"
+                    onClick={() => onSelectOverlappingHotspot(item)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[11px] transition-colors ${
+                      isSelected
+                        ? 'bg-zinc-900 font-semibold text-white'
+                        : 'bg-white text-zinc-700 ring-1 ring-zinc-200/80 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <span className="truncate">
+                      {idx + 1}. {label}
+                    </span>
+                    <span className="shrink-0 font-mono tabular-nums">
+                      {Number(item.raw_density ?? item.density) === 0
+                        ? '< 30'
+                        : Number(item.density).toLocaleString()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600">
             <span>
               {isDemographicFiltered
-                ? 'จำนวนผู้ใช้งาน (ตามตัวกรอง)'
-                : 'จำนวนผู้ใช้งานระดับพิกัด'}
+                ? 'จำนวนผู้ใช้งานสะสม (ตามตัวกรอง)'
+                : 'จำนวนผู้ใช้งานสะสม (ต.ค. 68)'}
             </span>
-            <span className="font-mono text-[10px] font-medium text-zinc-500">
+            <span className="font-mono text-[11px] font-medium text-zinc-600">
               {Number(hotspot.lat).toFixed(5)}, {Number(hotspot.lng).toFixed(5)}
             </span>
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
             {Number(hotspot.raw_density ?? hotspot.density) === 0
-              ? '< 30 คน/ชั่วโมง'
-              : `${Number(hotspot.density).toLocaleString()} คน/ชั่วโมง`}
+              ? '< 30 คน'
+              : `${Number(hotspot.density).toLocaleString()} คน`}
             {isDemographicFiltered &&
               hotspot.raw_density !== undefined &&
               Number(hotspot.raw_density) > 0 && (
-                <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
+                <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
                   (ยอดเต็ม {Number(hotspot.raw_density).toLocaleString()})
                 </span>
               )}
@@ -142,10 +191,12 @@ export default function HotspotDetailCard({
               ข้อมูลย่อยถูกปกปิดเพื่อความเป็นส่วนตัว (&lt; 30 คน)
             </div>
           )}
-          {mergedCount > 1 && Number(hotspot.density) > 0 && (
-            <div className="mt-1 text-[11px] font-medium text-zinc-600">
-              เฉลี่ย ~{Math.round(Number(hotspot.density) / mergedCount).toLocaleString()} คน/จุด (จาก{' '}
-              {mergedCount.toLocaleString()} จุดพิกัด)
+          {Number(hotspot.density) > 0 && (
+            <div className="mt-0.5 text-[11px] font-medium text-zinc-600 tabular-nums">
+              เฉลี่ย ~{Math.round(Number(hotspot.density) / 31).toLocaleString()} คน/วัน
+              {mergedCount > 1 && (
+                <> • ค่าสูงสุดในกลุ่ม {mergedCount.toLocaleString()} จุด (ไม่นับซ้ำ)</>
+              )}
             </div>
           )}
           {missingInSlice ? (
@@ -157,7 +208,7 @@ export default function HotspotDetailCard({
             Number(hotspot.density) < minDensityThreshold && (
               <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
                 จุดนี้ถูกซ่อนจากแผนที่เนื่องจากต่ำกว่าเกณฑ์ขั้นต่ำ (
-                {minDensityThreshold.toLocaleString()} คน/ชม.)
+                {minDensityThreshold.toLocaleString()} คน)
               </div>
             )
           )}
@@ -169,7 +220,12 @@ export default function HotspotDetailCard({
           peakHour={hourlyTrend.peakHour}
           peakValue={hourlyTrend.peakValue}
           maxValue={hourlyTrend.maxValue}
-          unit="คน/ชม."
+          unit="คน"
+          subtitle={
+            mergedCount > 1
+              ? 'กราฟแสดงแนวโน้ม 24 ชม. ของจุดสูงสุดในกลุ่ม'
+              : undefined
+          }
           loading={hourlyTrend.loading}
           onSelectHour={onSelectHour}
         />
@@ -180,13 +236,13 @@ export default function HotspotDetailCard({
           <button
             type="button"
             onClick={() => onSelectDistrict(matchedDistrict)}
-            className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
+            className="w-full rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
           >
             ดูข้อมูลตำบล {matchedDistrict.tam_th}
           </button>
         )}
 
-        <p className="border-t border-zinc-200 pt-1.5 text-[11px] text-zinc-400">
+        <p className="border-t border-zinc-200 pt-1 text-[11px] text-zinc-600">
           ที่มา: ข้อมูลความหนาแน่นระดับพิกัด •{' '}
           {formatMobilityMonthTh(hotspot.month ?? '202510')}
         </p>

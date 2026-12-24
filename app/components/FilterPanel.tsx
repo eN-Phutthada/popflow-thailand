@@ -33,6 +33,9 @@ interface FilterPanelProps {
   onCloseMobile?: () => void;
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
+  onDensityViewModeChange?: (mode: 'polygon' | 'circles') => void;
+  mergeHotspots?: boolean;
+  onMergeHotspotsChange?: (merged: boolean) => void;
   hotspotMinDensity: number;
   onHotspotMinDensityChange?: (val: number) => void;
   routeMinCommuters: number;
@@ -66,6 +69,9 @@ const FilterPanel = memo(function FilterPanel({
   onCloseMobile,
   activeTab,
   densityViewMode,
+  onDensityViewModeChange,
+  mergeHotspots = true,
+  onMergeHotspotsChange,
   hotspotMinDensity,
   onHotspotMinDensityChange,
   routeMinCommuters,
@@ -399,6 +405,73 @@ const FilterPanel = memo(function FilterPanel({
             </>
           )}
 
+          {activeTab === 'density' && onDensityViewModeChange && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2 py-1.5">
+                <span className="text-[11px] font-medium text-zinc-700">
+                  มุมมอง
+                </span>
+                <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onDensityViewModeChange('polygon')}
+                    className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      densityViewMode === 'polygon'
+                        ? 'bg-zinc-900 text-white shadow-xs'
+                        : 'text-zinc-700 hover:text-zinc-900'
+                    }`}
+                  >
+                    รายตำบล
+                  </button>
+                  <button
+                    type="button"
+                    title="วงกลม Lat/Lng ความละเอียด 100 เมตร"
+                    onClick={() => onDensityViewModeChange('circles')}
+                    className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      densityViewMode === 'circles'
+                        ? 'bg-zinc-900 text-white shadow-xs'
+                        : 'text-zinc-700 hover:text-zinc-900'
+                    }`}
+                  >
+                    Grid 100 ม.
+                  </button>
+                </div>
+              </div>
+
+              {densityViewMode === 'circles' && onMergeHotspotsChange && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2 py-1.5">
+                  <span className="text-[11px] font-medium text-zinc-700">
+                    จุดพิกัด
+                  </span>
+                  <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onMergeHotspotsChange(false)}
+                      className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                        !mergeHotspots
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'text-zinc-700 hover:text-zinc-900'
+                      }`}
+                    >
+                      จุดจริง
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onMergeHotspotsChange(true)}
+                      className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                        mergeHotspots
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'text-zinc-700 hover:text-zinc-900'
+                      }`}
+                    >
+                      รวมกลุ่ม
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {activeTab === 'density' &&
             densityViewMode === 'circles' &&
             selectedProvinceCode === '51' &&
@@ -408,7 +481,7 @@ const FilterPanel = memo(function FilterPanel({
                 value={hotspotMinDensity}
                 max={2000}
                 step={50}
-                unit="คน/ชม."
+                unit="คน"
                 onChange={onHotspotMinDensityChange}
               />
             )}

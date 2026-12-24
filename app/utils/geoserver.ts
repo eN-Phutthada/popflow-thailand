@@ -99,7 +99,7 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network error');
 }
 
-export type BasemapMode = 'light' | 'dark' | 'satellite';
+export type BasemapMode = 'dark' | 'satellite';
 
 export const GEOSERVER_BASE_URL =
   process.env.NEXT_PUBLIC_GEOSERVER_PROXY_PATH ?? '/api/geo';
@@ -251,7 +251,7 @@ export function buildHotspotsWmsUrl(
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'image/png8',
+    format: 'image/png',
     transparent: 'true',
     buffer: isZoomedOut ? '128' : '256',
     format_options: 'antialiasing:on',
@@ -264,7 +264,7 @@ export function buildHotspotsWmsUrl(
   if (!filter && Math.abs(envScale - 1) > 0.005) {
     params.set('env', `scale:${envScale.toFixed(2)}`);
   }
-  params.set('v', 'c10');
+  params.set('v', '1');
   return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
@@ -304,6 +304,28 @@ export function buildTopHotspotsWfsUrl(
 export interface HourlyTrendRawPoint extends MobilityRawBreakdown {
   hour: number;
   rawCount: number;
+}
+
+export function buildHotspotByIdWfsUrl(
+  proCode: string,
+  hotspotId: string,
+  slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
+  mergeHotspots = true,
+): string {
+  const province = proCodeToMobilityProvince(proCode);
+  const safeHour = Math.min(23, Math.max(0, Math.round(slice.hour)));
+  const safeId = hotspotId.replace(/'/g, "''");
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '1.0.0',
+    request: 'GetFeature',
+    typeName: 'geonext:mobility_density_grid',
+    outputFormat: 'application/json',
+    maxFeatures: '1',
+    viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour};merge:${mergeHotspots ? 1 : 0}`,
+    cql_filter: `hotspot_id='${safeId}'`,
+  });
+  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
 }
 
 export function buildHotspotHourlyWfsUrl(
@@ -362,6 +384,7 @@ export function buildHotspotsFeatureInfoUrl(
     viewparamParts.push(`merge:${mergeHotspots ? 1 : 0}`);
   }
   const extra: Record<string, string> = {
+    feature_count: '12',
     viewparams: viewparamParts.join(';'),
   };
   const cql = buildHotspotsCqlFilter(envScale, minDensity, isZoomedOut);
@@ -377,14 +400,13 @@ export function buildHotspotsFeatureInfoUrl(
   );
 }
 
-export function parseHotspotFeatureInfo(
-  info: FeatureCollection<Geometry, HotspotProps>,
+function normalizeHotspotFeature(
+  feature: GeoJSON.Feature<Geometry, HotspotProps>,
   fallbackLngLat: { lng: number; lat: number },
   filter: DemographicFilter,
 ): { key: string; hotspotData: HotspotProps } | null {
-  const feature = info.features?.[0];
   const pt = feature?.properties;
-  if (!pt) return null;
+  if (!feature || !pt) return null;
 
   const geomCoords =
     feature.geometry?.type === 'Point'
@@ -405,6 +427,45 @@ export function parseHotspotFeatureInfo(
       raw_density: rawDensity,
       density: liveDensity,
     },
+  };
+}
+
+export function parseHotspotFeatureInfo(
+  info: FeatureCollection<Geometry, HotspotProps>,
+  fallbackLngLat: { lng: number; lat: number },
+  filter: DemographicFilter,
+  preferredHotspotId?: string,
+): {
+  key: string;
+  hotspotData: HotspotProps;
+  overlappingHotspots: HotspotProps[];
+} | null {
+  const features = info.features ?? [];
+  const seenKeys = new Set<string>();
+  const normalizedList: Array<{ key: string; hotspotData: HotspotProps }> = [];
+  for (const f of features) {
+    const item = normalizeHotspotFeature(f, fallbackLngLat, filter);
+    if (!item || seenKeys.has(item.key)) continue;
+    seenKeys.add(item.key);
+    normalizedList.push(item);
+  }
+  if (normalizedList.length === 0) return null;
+
+  normalizedList.sort(
+    (a, b) => Number(b.hotspotData.density) - Number(a.hotspotData.density),
+  );
+
+  const chosen =
+    (preferredHotspotId
+      ? normalizedList.find(
+          (item) => item.hotspotData.hotspot_id === preferredHotspotId,
+        )
+      : undefined) ?? normalizedList[0];
+
+  return {
+    key: chosen.key,
+    hotspotData: chosen.hotspotData,
+    overlappingHotspots: normalizedList.map((item) => item.hotspotData),
   };
 }
 
@@ -484,7 +545,7 @@ export function buildDistrictsWmsUrl(
     srs: 'EPSG:3857',
     width: '512',
     height: '512',
-    format: 'image/png8',
+    format: 'image/png',
     transparent: 'true',
     format_options: 'antialiasing:on',
     env: envParts.join(';'),

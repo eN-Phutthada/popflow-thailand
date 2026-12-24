@@ -22,7 +22,6 @@ import {
   BASEMAP_VECTOR_SOURCE_ID,
   buildBasemapVectorLayers,
   DARK_VECTOR_LAYER_IDS,
-  LIGHT_VECTOR_LAYER_IDS,
 } from '../utils/basemapStyles';
 import type {
   DemographicFilter,
@@ -115,6 +114,27 @@ const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
   ssr: false,
 });
 
+const THAILAND_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [97.0, 5.5],
+  [106.0, 21.0],
+];
+const PROVINCE_PAN_MARGIN_DEG = 0.45;
+
+function buildSoftProvinceBounds(
+  bbox: [[number, number], [number, number]],
+): [[number, number], [number, number]] {
+  return [
+    [
+      Math.max(THAILAND_MAX_BOUNDS[0][0], bbox[0][0] - PROVINCE_PAN_MARGIN_DEG),
+      Math.max(THAILAND_MAX_BOUNDS[0][1], bbox[0][1] - PROVINCE_PAN_MARGIN_DEG),
+    ],
+    [
+      Math.min(THAILAND_MAX_BOUNDS[1][0], bbox[1][0] + PROVINCE_PAN_MARGIN_DEG),
+      Math.min(THAILAND_MAX_BOUNDS[1][1], bbox[1][1] + PROVINCE_PAN_MARGIN_DEG),
+    ],
+  ];
+}
+
 export default function MapView() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -142,7 +162,7 @@ export default function MapView() {
   const selectedRouteIdRef = useRef<string | null>(null);
   const hotspotMinDensityRef = useRef<number>(0);
   const isHotspotZoomedOutRef = useRef<boolean>(true);
-  const mergeHotspotsRef = useRef<boolean>(true);
+  const mergeHotspotsRef = useRef<boolean>(false);
   const comparePrimaryRef = useRef<GeoServerDistrictProps | null>(null);
   const hoveredRouteIdRef = useRef<string | null>(null);
   const handleSelectProvinceRef = useRef<(proCode: string) => void>(() => { });
@@ -157,7 +177,7 @@ export default function MapView() {
   const failedWmsSourcesRef = useRef<Set<string>>(new Set());
 
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(
-    SATELLITE_TILE_URL ? 'satellite' : 'light',
+    SATELLITE_TILE_URL ? 'satellite' : 'dark',
   );
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [secondaryFilterOpen, setSecondaryFilterOpen] = useState(false);
@@ -170,7 +190,7 @@ export default function MapView() {
   const [hotspotMinDensity, setHotspotMinDensity] = useState<number>(0);
   const [loadingHotspots, setLoadingHotspots] = useState<boolean>(false);
   const [isHotspotZoomedOut, setIsHotspotZoomedOut] = useState<boolean>(true);
-  const [mergeHotspots, setMergeHotspots] = useState<boolean>(true);
+  const [mergeHotspots, setMergeHotspots] = useState<boolean>(false);
   const [mobilitySlice, setMobilitySlice] = useState<MobilitySliceState>(
     DEFAULT_MOBILITY_SLICE,
   );
@@ -261,6 +281,8 @@ export default function MapView() {
   const {
     setSelectedHotspot,
     activeSelectedHotspot,
+    overlappingHotspots,
+    setOverlappingHotspots,
     hotspotMissingInSlice,
     topHotspots,
     loadingHotspotsRanking,
@@ -402,14 +424,16 @@ export default function MapView() {
             id: 'background-layer',
             type: 'background',
             paint: {
-              'background-color': SATELLITE_TILE_URL ? '#1e293b' : '#f4f4f5',
+              'background-color': SATELLITE_TILE_URL ? '#1e293b' : '#0f172a',
             },
             layout: {
               visibility: 'visible',
             },
           },
           ...(BASEMAP_PMTILES_URL
-            ? buildBasemapVectorLayers('light')
+            ? buildBasemapVectorLayers(
+              SATELLITE_TILE_URL ? 'satellite' : 'dark',
+            )
             : []),
           ...(SATELLITE_TILE_URL
             ? [
@@ -417,6 +441,21 @@ export default function MapView() {
                 id: 'satellite-layer',
                 type: 'raster' as const,
                 source: 'satellite',
+                paint: {
+                  'raster-opacity': 1,
+                  'raster-fade-duration': 0,
+                },
+                layout: {
+                  visibility: 'visible' as const,
+                },
+              },
+              {
+                id: 'satellite-scrim-layer',
+                type: 'background' as const,
+                paint: {
+                  'background-color': '#09090b',
+                  'background-opacity': 0.36,
+                },
                 layout: {
                   visibility: 'visible' as const,
                 },
@@ -438,10 +477,7 @@ export default function MapView() {
       zoom: 11.4,
       minZoom: 10,
       maxZoom: 16,
-      maxBounds: [
-        [97.0, 5.5],
-        [106.0, 21.0],
-      ],
+      maxBounds: THAILAND_MAX_BOUNDS,
     });
 
     map.scrollZoom.setWheelZoomRate(1 / 600);
@@ -1483,7 +1519,7 @@ export default function MapView() {
                   filterRef.current,
                 );
                 if (parsed) {
-                  const { hotspotData } = parsed;
+                  const { hotspotData, overlappingHotspots: hits } = parsed;
                   (
                     map.getSource('selected-district-highlight') as
                     | GeoJSONSource
@@ -1495,6 +1531,7 @@ export default function MapView() {
                     mobilitySliceRef.current.hour,
                     mergeHotspotsRef.current,
                   );
+                  setOverlappingHotspots(hits);
                   setSelectedHotspot(hotspotData);
                   setMobileFilterOpen(false);
                   popup.remove();
@@ -1689,6 +1726,7 @@ export default function MapView() {
   }, [
     markHotspotSliceSynced,
     routeFilterMultiplierRef,
+    setOverlappingHotspots,
     setOverlappingRouteIds,
     setSelectedHotspot,
     setSelectedRouteBase,
@@ -1932,6 +1970,14 @@ export default function MapView() {
       ) => {
         const bbox = computeCollectionBbox(collection);
         if (!bbox) return;
+        const targetBounds =
+          proCode === 'ALL' ? THAILAND_MAX_BOUNDS : buildSoftProvinceBounds(bbox);
+        map.setMaxBounds(THAILAND_MAX_BOUNDS);
+        map.once('moveend', () => {
+          if (selectedProvinceCodeRef.current === proCode) {
+            map.setMaxBounds(targetBounds);
+          }
+        });
         map.fitBounds(bbox, {
           padding: getResponsiveMapPadding(),
           maxZoom: 12.2,
@@ -2222,10 +2268,11 @@ export default function MapView() {
       mobilitySliceRef.current.hour,
       mergeHotspotsRef.current,
     );
+    setOverlappingHotspots([]);
     setSelectedHotspot(hotspot);
     setShowRanking(false);
     setMobileFilterOpen(false);
-  }, [markHotspotSliceSynced, setSelectedHotspot]);
+  }, [markHotspotSliceSynced, setOverlappingHotspots, setSelectedHotspot]);
 
   const handleStartCompare = useCallback((district: GeoServerDistrictProps) => {
     setComparePrimary(district);
@@ -2463,11 +2510,7 @@ export default function MapView() {
         map.setPaintProperty(
           'background-layer',
           'background-color',
-          basemapMode === 'light'
-            ? '#f4f4f5'
-            : basemapMode === 'dark'
-              ? '#0f172a'
-              : '#1e293b',
+          basemapMode === 'dark' ? '#0f172a' : '#1e293b',
         );
       }
       const setLayerVisibility = (layerId: string, visible: boolean) => {
@@ -2480,15 +2523,12 @@ export default function MapView() {
         }
       };
 
-      for (const layerId of LIGHT_VECTOR_LAYER_IDS) {
-        setLayerVisibility(layerId, basemapMode === 'light');
-      }
       for (const layerId of DARK_VECTOR_LAYER_IDS) {
         setLayerVisibility(layerId, basemapMode === 'dark');
       }
-      setLayerVisibility('basemap-light-layer', basemapMode === 'light');
       setLayerVisibility('basemap-dark-layer', basemapMode === 'dark');
       setLayerVisibility('satellite-layer', basemapMode === 'satellite');
+      setLayerVisibility('satellite-scrim-layer', basemapMode === 'satellite');
     };
 
     if (map.isStyleLoaded()) {
@@ -2545,6 +2585,9 @@ export default function MapView() {
               onCloseMobile={handleCloseMobileFilter}
               activeTab={activeTab}
               densityViewMode={densityViewMode}
+              onDensityViewModeChange={handleDensityViewModeChange}
+              mergeHotspots={mergeHotspots}
+              onMergeHotspotsChange={handleMergeHotspotsChange}
               hotspotMinDensity={hotspotMinDensity}
               onHotspotMinDensityChange={setHotspotMinDensity}
               routeMinCommuters={routeMinCommuters}
@@ -2597,7 +2640,6 @@ export default function MapView() {
         densityViewMode={densityViewMode}
         basemapMode={basemapMode}
         hasSatelliteBasemap={Boolean(SATELLITE_TILE_URL)}
-        mergeHotspots={mergeHotspots}
         entryExitMode={mobilitySlice.entryExitMode}
         legendStops={legendStops}
         hour={mobilitySlice.hour}
@@ -2607,9 +2649,7 @@ export default function MapView() {
         onToggleTimelapse={handleToggleTimelapse}
         onTimelapseSpeedChange={setTimelapseSpeed}
         onStopTimelapse={handleStopTimelapse}
-        onDensityViewModeChange={handleDensityViewModeChange}
         onBasemapModeChange={setBasemapMode}
-        onMergeHotspotsChange={handleMergeHotspotsChange}
       />
 
       {showRanking ? (
@@ -2674,6 +2714,8 @@ export default function MapView() {
           onSelectOverlappingRoute={handleSelectOverlappingRoute}
           onHoverOverlappingRoute={handleHoverOverlappingRoute}
           activeSelectedHotspot={activeSelectedHotspot}
+          overlappingHotspots={overlappingHotspots}
+          onSelectOverlappingHotspot={setSelectedHotspot}
           districts={districts}
           isDemographicFiltered={isDemographicFiltered}
           filter={filter}

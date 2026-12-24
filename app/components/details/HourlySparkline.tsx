@@ -10,6 +10,7 @@ interface HourlySparklineProps {
   peakValue: number;
   maxValue: number;
   unit: string;
+  subtitle?: string;
   loading?: boolean;
   onSelectHour?: (hour: number) => void;
 }
@@ -21,6 +22,7 @@ const HourlySparkline = memo(function HourlySparkline({
   peakValue,
   maxValue,
   unit,
+  subtitle,
   loading = false,
   onSelectHour,
 }: HourlySparklineProps) {
@@ -36,30 +38,35 @@ const HourlySparkline = memo(function HourlySparkline({
       : `${bar.count.toLocaleString()} ${unit}`;
 
   return (
-    <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1.5">
+    <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
       <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
         <span className="font-semibold text-zinc-700">
           แนวโน้ม 24 ชม. (คลิกสลับเวลา)
         </span>
         {loading ? (
-          <span className="text-zinc-400">กำลังโหลด...</span>
+          <span className="text-zinc-500">กำลังโหลด...</span>
         ) : inspectedBar ? (
           <span className="font-semibold text-zinc-900 tabular-nums">
             {String(inspectedBar.hour).padStart(2, '0')}:00 น. •{' '}
             {formatBarValue(inspectedBar)}
           </span>
         ) : peakValue > 0 ? (
-          <span className="font-medium text-violet-700 tabular-nums">
+          <span className="font-semibold text-purple-800 tabular-nums">
             พีค {String(peakHour).padStart(2, '0')}:00 น. (
             {peakValue.toLocaleString()})
           </span>
         ) : (
-          <span className="text-zinc-400">ไม่มีข้อมูลรายชั่วโมง</span>
+          <span className="text-zinc-500">ไม่มีข้อมูลรายชั่วโมง</span>
         )}
       </div>
+      {subtitle && (
+        <p className="mb-1 text-[10px] font-medium text-zinc-600">
+          {subtitle}
+        </p>
+      )}
 
       {loading ? (
-        <div className="flex h-8 items-end gap-[2px]">
+        <div className="flex h-6 items-end gap-[2px]">
           {Array.from({ length: 24 }, (_, h) => (
             <div
               key={h}
@@ -70,7 +77,7 @@ const HourlySparkline = memo(function HourlySparkline({
         </div>
       ) : (
         <div
-          className="flex h-8 items-end gap-[2px]"
+          className="flex h-6 items-end gap-[2px]"
           onMouseLeave={() => setHoveredHour(null)}
         >
           {bars.map((bar) => {
@@ -114,12 +121,29 @@ const HourlySparkline = memo(function HourlySparkline({
         </div>
       )}
 
-      <div className="mt-0.5 flex justify-between text-[9px] font-medium text-zinc-400 tabular-nums">
-        <span>00</span>
-        <span>06</span>
-        <span>12</span>
-        <span>18</span>
-        <span>23 น.</span>
+      <div className="mt-1 flex gap-[2px] text-[9px] font-medium text-zinc-600 tabular-nums">
+        {Array.from({ length: 24 }, (_, h) => {
+          const label =
+            h === 0
+              ? '00'
+              : h === 6
+                ? '06'
+                : h === 12
+                  ? '12'
+                  : h === 18
+                    ? '18'
+                    : h === 23
+                      ? '23'
+                      : '';
+          return (
+            <span
+              key={h}
+              className="flex-1 text-center whitespace-nowrap"
+            >
+              {label}
+            </span>
+          );
+        })}
       </div>
     </div>
   );
