@@ -305,13 +305,6 @@ export default function MapView() {
     setMobilitySlice,
   });
 
-  useEffect(() => {
-    clearExternalSelectionsRef.current = () => {
-      setSelectedHotspot(null);
-      setSelectedRouteId(null);
-    };
-  }, [setSelectedHotspot, setSelectedRouteId]);
-
   const legendStops = useMemo(() => {
     if (activeTab === 'travel') return FIXED_TRAVEL_STOPS;
     if (activeTab === 'entry-exit' && mobilitySlice.entryExitMode === 'net') {
@@ -745,25 +738,56 @@ export default function MapView() {
     [clearHotspotSelection, highlightDistrictByCode, setIsTimelapsePlaying],
   );
 
-  const { searchingCoord, coordSearchError, handleSelectCoordinate } =
-    useCoordinateSearch({
-      mapRef,
-      softwareWebGLRef,
-      activeTabRef,
-      densityViewModeRef,
-      selectedProvinceCodeRef,
-      mobilitySliceRef,
-      filterRef,
-      setSelectedProvinceCode,
-      setDensityViewMode,
-      setSelectedDistrict,
-      setShowRanking,
-      markHotspotSliceSynced,
-      setOverlappingHotspots,
-      setSelectedHotspot,
-      clearHotspotSelection,
-      highlightDistrictByCode,
-    });
+  const {
+    searchingCoord,
+    coordSearchError,
+    handleSelectCoordinate,
+    clearCoordinateSearch,
+  } = useCoordinateSearch({
+    mapRef,
+    softwareWebGLRef,
+    activeTabRef,
+    densityViewModeRef,
+    selectedProvinceCodeRef,
+    mobilitySliceRef,
+    filterRef,
+    setSelectedProvinceCode,
+    setDensityViewMode,
+    setSelectedDistrict,
+    setShowRanking,
+    markHotspotSliceSynced,
+    setOverlappingHotspots,
+    setSelectedHotspot,
+    clearHotspotSelection,
+    highlightDistrictByCode,
+  });
+
+  useEffect(() => {
+    clearExternalSelectionsRef.current = () => {
+      clearHotspotSelection();
+      clearRouteSelection();
+      clearCoordinateSearch();
+      clearHoverPopupRef.current();
+      setCompareMonthsDistrict(null);
+      setFocusedTravelSubdistrict(null);
+      setFocusedTravelDirection('all');
+      setIsTimelapsePlaying(false);
+      setContextMenu(null);
+      setFilter((prev) => (prev.search ? { ...prev, search: '' } : prev));
+      hoveredRouteIdRef.current = null;
+      setHoveredRouteFilter(mapRef.current, null);
+      (
+        mapRef.current?.getSource('selected-route-highlight') as
+          | GeoJSONSource
+          | undefined
+      )?.setData({ type: 'FeatureCollection', features: [] });
+    };
+  }, [
+    clearCoordinateSearch,
+    clearHotspotSelection,
+    clearRouteSelection,
+    setIsTimelapsePlaying,
+  ]);
 
   const handleSelectRouteFromRanking = useCallback((route: TravelRouteStats) => {
     const feature = travelRoutesByIdRef.current.get(route.id);

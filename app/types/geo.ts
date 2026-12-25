@@ -42,6 +42,8 @@ export interface GeoServerDistrictProps {
   pro_en: string;
   area_sqkm: number;
   has_data: boolean;
+  has_grid_data?: boolean;
+  has_od_data?: boolean;
   migration: string;
   month: string;
   population: number;

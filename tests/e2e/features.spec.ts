@@ -377,4 +377,176 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       .click();
     await expect(menu).toBeHidden();
   });
+
+  test('allows searching and panning to a subdistrict in Grid 100m mode without opening DistrictDetailCard', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    await page.getByRole('button', { name: 'Grid 100 ม.' }).click();
+    const lamphunDistrictsRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.url().includes('LAMPHUN') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+    await lamphunDistrictsRes;
+
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('เมือง');
+    const districtOption = page.getByRole('option', { name: /^ต\./ }).first();
+    await expect(districtOption).toBeVisible();
+    await districtOption.click();
+
+    await expect(page.getByRole('heading', { name: /^ต\./ })).toBeHidden();
+  });
+
+  test('supports searching and focusing ODTrip subdistricts in Lamphun', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    await page.getByRole('button', { name: /2\. การเดินทาง/ }).click();
+
+    const lamphunOdRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.url().includes('LAMPHUN') &&
+        res.ok(),
+    );
+    const lamphunDistrictsRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.url().includes('LAMPHUN') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+    await Promise.all([lamphunOdRes, lamphunDistrictsRes]);
+
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('เมือง');
+    const districtOption = page.getByRole('option', { name: /^ต\./ }).first();
+    await expect(districtOption).toBeVisible();
+    await districtOption.click();
+
+    await expect(
+      page.getByRole('button', { name: 'ล้างการโฟกัสตำบล' }),
+    ).toBeVisible();
+    await expect(page.getByText(/\d+ เส้นทาง/)).toBeVisible();
+  });
+
+  test('clears district cards, compare modals, search query, and OD focus when switching provinces', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    // Open CompareMonthsCard and populate search in Chiang Mai
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('สุเทพ');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'ต.สุเทพ' })).toBeVisible();
+
+    const monthlyRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration_monthly'),
+    );
+    await page.getByRole('button', { name: /เทียบข้ามเดือน/ }).click();
+    await monthlyRes;
+    await expect(
+      page.getByRole('heading', { name: /เทียบข้ามเดือน • ต\.สุเทพ/ }),
+    ).toBeVisible();
+
+    // Switch province -> CompareMonthsCard, DistrictDetailCard, and search input must reset
+    const roiEtRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.url().includes('ROI') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: 'ร้อยเอ็ด', exact: true }).click();
+    await roiEtRes;
+
+    await expect(
+      page.getByRole('heading', { name: /เทียบข้ามเดือน/ }),
+    ).toBeHidden();
+    await expect(page.getByRole('heading', { name: /^ต\./ })).toBeHidden();
+    await expect(searchInput).toHaveValue('');
+
+    // Switch to Travel tab, focus a Roi Et subdistrict, then switch to Lamphun -> focus & route card must reset
+    const roiEtOdRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.url().includes('ROI') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: /2\. การเดินทาง/ }).click();
+    await roiEtOdRes;
+
+    await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
+    const firstRouteBtn = page
+      .getByRole('heading', { name: 'Top 10 เส้นทางหนาแน่นสุด' })
+      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]')
+      .locator('button')
+      .filter({ hasText: '→' })
+      .first();
+    await firstRouteBtn.click();
+    await page.getByRole('button', { name: /^ดูเส้นเข้า–ออกของ/ }).first().click();
+    await expect(
+      page.getByRole('button', { name: 'ล้างการโฟกัสตำบล' }),
+    ).toBeVisible();
+
+    const lamphunOdRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.url().includes('LAMPHUN') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+    await lamphunOdRes;
+
+    await expect(
+      page.getByRole('button', { name: 'ล้างการโฟกัสตำบล' }),
+    ).toBeHidden();
+    await expect(
+      page.getByText('ปริมาณการเดินทาง (ตามตัวกรอง)'),
+    ).toBeHidden();
+  });
 });

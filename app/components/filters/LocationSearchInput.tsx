@@ -14,6 +14,8 @@ import {
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
 import {
   type CoordinateSearchScope,
+  type DistrictSearchScope,
+  filterSearchableDistricts,
   MAX_SEARCH_LENGTH,
   parseCoordinateInput,
   type ParsedCoordinate,
@@ -42,6 +44,8 @@ interface LocationSearchInputProps {
   provinces: ProvinceOption[];
   districts: GeoServerDistrictProps[];
   coordScope?: CoordinateSearchScope;
+  districtSearchScope?: DistrictSearchScope;
+  resetKey?: string;
   searchingCoord?: boolean;
   coordError?: string | null;
   onChange: (nextSearch: string) => void;
@@ -56,6 +60,8 @@ export default function LocationSearchInput({
   provinces,
   districts,
   coordScope = 'all',
+  districtSearchScope = 'migration',
+  resetKey,
   searchingCoord = false,
   coordError = null,
   onChange,
@@ -66,7 +72,12 @@ export default function LocationSearchInput({
 }: LocationSearchInputProps) {
   const [localValue, setLocalValue] = useState(value);
   const [prevPropValue, setPrevPropValue] = useState(value);
-  if (value !== prevPropValue) {
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    setPrevPropValue(value);
+    setLocalValue('');
+  } else if (value !== prevPropValue) {
     setPrevPropValue(value);
     setLocalValue(value);
   }
@@ -151,14 +162,18 @@ export default function LocationSearchInput({
         }),
       );
 
-    const matchedDistricts = districts
+    const searchableDistricts = filterSearchableDistricts(
+      districts,
+      districtSearchScope,
+    );
+
+    const matchedDistricts = searchableDistricts
       .filter(
         (d) =>
-          d.has_data &&
-          (d.tam_th.toLowerCase().includes(searchLower) ||
-            d.tam_en.toLowerCase().includes(searchLower) ||
-            d.amp_th.toLowerCase().includes(searchLower) ||
-            d.amp_en.toLowerCase().includes(searchLower)),
+          d.tam_th.toLowerCase().includes(searchLower) ||
+          d.tam_en.toLowerCase().includes(searchLower) ||
+          d.amp_th.toLowerCase().includes(searchLower) ||
+          d.amp_en.toLowerCase().includes(searchLower),
       )
       .sort((a, b) => {
         const aStarts =
@@ -182,7 +197,14 @@ export default function LocationSearchInput({
       );
 
     return [...coordSuggestions, ...matchedProvinces, ...matchedDistricts];
-  }, [provinces, districts, searchLower, coordParse, onSelectCoordinate]);
+  }, [
+    provinces,
+    districts,
+    districtSearchScope,
+    searchLower,
+    coordParse,
+    onSelectCoordinate,
+  ]);
 
   useEffect(() => {
     if (activeIndex >= 0 && optionRefs.current[activeIndex]) {
@@ -198,8 +220,8 @@ export default function LocationSearchInput({
       onChange(item.coord.formatted);
       onSelectCoordinate?.(item.coord);
     } else if (item.type === 'province') {
-      setLocalValue(item.province.pro_th);
-      onChange(item.province.pro_th);
+      setLocalValue('');
+      onChange('');
       onSelectProvince(item.province.pro_code);
     } else {
       setLocalValue(item.district.tam_th);

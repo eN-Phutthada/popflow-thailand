@@ -1,4 +1,31 @@
+import type { GeoServerDistrictProps } from '../types/geo';
+
 export const MAX_SEARCH_LENGTH = 50;
+export type DistrictSearchScope = 'migration' | 'grid' | 'od';
+
+/**
+ * Filters loaded subdistricts eligible for search autocomplete based on the
+ * active map mode:
+ * - `migration`: subdistricts with population/migration data (`has_data`)
+ * - `od`: subdistricts with ODTrip corridors (`has_od_data`), enabling Lamphun OD search
+ * - `grid`: subdistricts with 100m Grid coverage (`has_grid_data`), falling back to
+ *   all subdistricts in the selected province when that province has no 100m grid data
+ */
+export function filterSearchableDistricts(
+  districts: GeoServerDistrictProps[],
+  scope: DistrictSearchScope = 'migration',
+): GeoServerDistrictProps[] {
+  if (scope === 'od') {
+    const withOd = districts.filter((d) => d.has_od_data === true);
+    if (withOd.length > 0) return withOd;
+    return districts.filter((d) => d.has_data);
+  }
+  if (scope === 'grid') {
+    const withGrid = districts.filter((d) => d.has_grid_data === true);
+    return withGrid.length > 0 ? withGrid : districts;
+  }
+  return districts.filter((d) => d.has_data);
+}
 
 /** Thailand bounding box (EPSG:4326) */
 const THAILAND_SEARCH_BBOX = {

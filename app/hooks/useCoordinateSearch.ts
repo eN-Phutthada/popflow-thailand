@@ -82,6 +82,13 @@ export function useCoordinateSearch({
   const [coordSearchError, setCoordSearchError] = useState<string | null>(null);
   const coordSearchAbortRef = useRef<AbortController | null>(null);
 
+  const clearCoordinateSearch = useCallback(() => {
+    coordSearchAbortRef.current?.abort();
+    coordSearchAbortRef.current = null;
+    setSearchingCoord(false);
+    setCoordSearchError(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       coordSearchAbortRef.current?.abort();
@@ -304,5 +311,6 @@ export function useCoordinateSearch({
     searchingCoord,
     coordSearchError,
     handleSelectCoordinate,
+    clearCoordinateSearch,
   };
 }

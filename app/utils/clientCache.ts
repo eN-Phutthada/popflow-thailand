@@ -1,4 +1,4 @@
-const SESSION_CACHE_PREFIX = 'geonext:wfs:v5:';
+const SESSION_CACHE_PREFIX = 'geonext:wfs:v6:';
 
 export function readSessionCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;

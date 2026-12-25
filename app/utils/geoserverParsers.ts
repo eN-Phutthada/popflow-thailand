@@ -158,6 +158,12 @@ export function parseDistrictsWfsCsv(
       pro_en: row.pro_en ?? '',
       area_sqkm: Number(row.area_sqkm ?? 0),
       has_data: row.has_data === 'true',
+      ...(row.has_grid_data !== undefined
+        ? { has_grid_data: row.has_grid_data === 'true' }
+        : {}),
+      ...(row.has_od_data !== undefined
+        ? { has_od_data: row.has_od_data === 'true' }
+        : {}),
       migration: row.migration ?? '',
       month: row.month ?? '',
       population: Number(row.population ?? 0),

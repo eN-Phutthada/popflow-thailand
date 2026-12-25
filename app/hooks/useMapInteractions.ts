@@ -216,7 +216,17 @@ export function registerMapInteractions({
   };
 
   if (clearHoverPopupRef) {
-    clearHoverPopupRef.current = clearHoverPopup;
+    clearHoverPopupRef.current = () => {
+      clearHoverPopup();
+      if (wmsClickAbort) {
+        wmsClickAbort.abort();
+        wmsClickAbort = null;
+      }
+      if (contextMenuAbort) {
+        contextMenuAbort.abort();
+        contextMenuAbort = null;
+      }
+    };
   }
 
   const trySwitchClickedProvince = async (

@@ -57,7 +57,7 @@ export const FIXED_ENTRY_EXIT_STOPS = [-6000, -3000, -1000, 0, 1000, 3000, 6000]
 export const FIXED_TRAVEL_STOPS = [0, 1000, 3000, 10000, 40000];
 
 const DISTRICT_WFS_PROPS =
-  'fid,tam_code,amp_code,pro_code,tam_th,amp_th,pro_th,tam_en,amp_en,pro_en,area_sqkm,has_data,migration,month,population,daily_entry,daily_exit,male_count,female_count,male_percent,female_percent,age_lessthan_18,age_18to25,age_26to35,age_36to45,age_46to60,age_morethan_60,age_lessthan_18_percent,age_18to25_percent,age_26to35_percent,age_36to45_percent,age_46to60_percent,age_morethan_60_percent,affordability_veryhigh,affordability_high,affordability_medium,affordability_low,affordability_veryhigh_percent,affordability_high_percent,affordability_medium_percent,affordability_low_percent,center_lng,center_lat';
+  'fid,tam_code,amp_code,pro_code,tam_th,amp_th,pro_th,tam_en,amp_en,pro_en,area_sqkm,has_data,has_grid_data,has_od_data,migration,month,population,daily_entry,daily_exit,male_count,female_count,male_percent,female_percent,age_lessthan_18,age_18to25,age_26to35,age_36to45,age_46to60,age_morethan_60,age_lessthan_18_percent,age_18to25_percent,age_26to35_percent,age_36to45_percent,age_46to60_percent,age_morethan_60_percent,affordability_veryhigh,affordability_high,affordability_medium,affordability_low,affordability_veryhigh_percent,affordability_high_percent,affordability_medium_percent,affordability_low_percent,center_lng,center_lat';
 
 export function resolveEffectiveMigrationParam(
   activeTab: MenuTab,

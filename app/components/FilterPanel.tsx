@@ -306,6 +306,14 @@ const FilterPanel = memo(function FilterPanel({
                 ? 'grid'
                 : 'all'
             }
+            districtSearchScope={
+              activeTab === 'travel'
+                ? 'od'
+                : activeTab === 'density' && densityViewMode === 'circles'
+                  ? 'grid'
+                  : 'migration'
+            }
+            resetKey={selectedProvinceCode}
             searchingCoord={searchingCoord}
             coordError={coordError}
             onChange={(search) => onFilterChange({ ...filter, search })}

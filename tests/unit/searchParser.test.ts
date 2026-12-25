@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { GeoServerDistrictProps } from '../../app/types/geo';
 import {
+  filterSearchableDistricts,
   MAX_SEARCH_LENGTH,
   parseCoordinateInput,
   sanitizeSearchQuery,
@@ -68,5 +70,51 @@ describe('searchParser', () => {
   it('truncates search input to MAX_SEARCH_LENGTH', () => {
     const long = 'a'.repeat(80);
     expect(sanitizeSearchQuery(long)).toHaveLength(MAX_SEARCH_LENGTH);
+  });
+
+  it('filters searchable districts per active map mode (migration, grid, od)', () => {
+    const mockDistricts = [
+      {
+        tam_code: '500101',
+        pro_code: '50',
+        has_data: true,
+        has_grid_data: false,
+        has_od_data: true,
+      },
+      {
+        tam_code: '510101',
+        pro_code: '51',
+        has_data: false,
+        has_grid_data: true,
+        has_od_data: true,
+      },
+      {
+        tam_code: '510201',
+        pro_code: '51',
+        has_data: false,
+        has_grid_data: false,
+        has_od_data: false,
+      },
+    ] as GeoServerDistrictProps[];
+
+    expect(
+      filterSearchableDistricts(mockDistricts, 'migration').map(
+        (d) => d.tam_code,
+      ),
+    ).toEqual(['500101']);
+
+    expect(
+      filterSearchableDistricts(mockDistricts, 'od').map((d) => d.tam_code),
+    ).toEqual(['500101', '510101']);
+
+    expect(
+      filterSearchableDistricts(mockDistricts, 'grid').map((d) => d.tam_code),
+    ).toEqual(['510101']);
+
+    // When a province has no grid data at all, grid mode falls back to all province subdistricts for panning
+    const chiangMaiOnly = [mockDistricts[0], mockDistricts[2]];
+    expect(
+      filterSearchableDistricts(chiangMaiOnly, 'grid').map((d) => d.tam_code),
+    ).toEqual(['500101', '510201']);
   });
 });
