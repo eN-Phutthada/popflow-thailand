@@ -8,12 +8,14 @@ interface SecondaryFilterPanelProps {
   filter: DemographicFilter;
   onFilterChange: (next: DemographicFilter) => void;
   onClose: () => void;
+  hasTimeControls?: boolean;
 }
 
 const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
   filter,
   onFilterChange,
   onClose,
+  hasTimeControls = false,
 }: SecondaryFilterPanelProps) {
   const activeFilterGroups = useMemo(() => {
     let count = 0;
@@ -40,8 +42,14 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
   }, [filter]);
 
   return (
-    <div className="animate-panel-in motion-reduce:animate-none w-full shrink-0 rounded-2xl border border-zinc-200/85 bg-white/95 p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-48">
-      <div className="mb-2 flex items-center justify-between gap-1.5 border-b border-zinc-100 pb-1.5">
+    <div
+      className={`animate-panel-in motion-reduce:animate-none flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-48 short:w-44 md:short:w-48 ${
+        hasTimeControls
+          ? 'max-h-[28dvh] md:max-h-[calc(100dvh-14rem)] short:max-h-[calc(100dvh-17.25rem)] md:short:max-h-[calc(100dvh-18.25rem)]'
+          : 'max-h-[28dvh] md:max-h-[calc(100dvh-12rem)] short:max-h-[calc(100dvh-9.75rem)]'
+      }`}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-semibold text-zinc-900">
             ตัวกรองเพิ่มเติม
@@ -75,7 +83,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
         </button>
       </div>
 
-      <div className="no-scrollbar flex max-h-[calc(100dvh-16rem)] flex-col gap-2 overflow-y-auto">
+      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 pt-2 pb-2.5">
         <DemographicFilters
           filter={filter}
           onFilterChange={onFilterChange}

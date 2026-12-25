@@ -549,4 +549,195 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       page.getByText('ปริมาณการเดินทาง (ตามตัวกรอง)'),
     ).toBeHidden();
   });
+
+  for (const vp of [
+    { width: 844, height: 390 },
+    { width: 667, height: 375 },
+  ]) {
+    test(`keeps RouteDetailCard, Time-Lapse ticks, and SecondaryFilterPanel overlap-free on ${vp.width}x${vp.height}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize(vp);
+      const initialLoadRes = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/geo/geonext/ows') &&
+          res.url().includes('mobility_migration') &&
+          res.ok(),
+      );
+      await page.goto('/');
+      await initialLoadRes;
+
+      const odRes = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/geo/geonext/ows') &&
+          res.url().includes('mobility_od_trips') &&
+          res.ok(),
+      );
+      await page.getByRole('button', { name: /2\. เดินทาง|2\. การเดินทาง/ }).click();
+      await odRes;
+
+      // 1. Time-Lapse tick labels 18:00 and 23:00 must not collide
+      const tick18 = await page
+        .getByText('18:00', { exact: true })
+        .boundingBox();
+      const tick23 = await page
+        .getByText('23:00', { exact: true })
+        .boundingBox();
+      expect(tick18).not.toBeNull();
+      expect(tick23).not.toBeNull();
+      if (tick18 && tick23) {
+        expect(tick18.x + tick18.width).toBeLessThanOrEqual(tick23.x - 1);
+      }
+
+      const legendBox = await page
+        .getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)')
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .boundingBox();
+      expect(legendBox).not.toBeNull();
+      if (legendBox) {
+        expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(vp.height);
+      }
+
+      // 2. RouteDetailCard must not overlap Time-Lapse/Legend and close button must work
+      await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
+      const firstRouteBtn = page
+        .getByRole('heading', { name: 'Top 10 เส้นทางหนาแน่นสุด' })
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .locator('button')
+        .filter({ hasText: '→' })
+        .first();
+      await expect(firstRouteBtn).toBeVisible();
+      await firstRouteBtn.click();
+
+      const routeCard = page
+        .getByText('ปริมาณการเดินทาง (ตามตัวกรอง)')
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+      await expect(routeCard).toBeVisible();
+      const routeCardBox = await routeCard.boundingBox();
+      expect(routeCardBox).not.toBeNull();
+      if (routeCardBox && legendBox) {
+        expect(routeCardBox.y).toBeGreaterThanOrEqual(0);
+        expect(routeCardBox.y + routeCardBox.height).toBeLessThanOrEqual(
+          legendBox.y + 1,
+        );
+      }
+
+      const closeRouteBtn = page.getByRole('button', {
+        name: 'ปิดรายละเอียดเส้นทาง',
+      });
+      await expect(closeRouteBtn).toBeVisible();
+      await closeRouteBtn.click();
+      await expect(routeCard).toBeHidden();
+
+      // 3. FilterPanel + SecondaryFilterPanel must stay within viewport and not overlap Play button / Legend
+      await page.getByRole('button', { name: /ตัวกรอง/ }).click();
+      await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
+
+      const filterCard = page
+        .getByText('ค้นหาและตัวกรอง')
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+      const secondaryCard = page
+        .getByText('ตัวกรองเพิ่มเติม', { exact: true })
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+      const playBtn = page.getByRole('button', {
+        name: 'เล่น Time-Lapse 24 ชั่วโมง',
+      });
+
+      const filterBox = await filterCard.boundingBox();
+      const secondaryBox = await secondaryCard.boundingBox();
+      const playBox = await playBtn.boundingBox();
+
+      expect(filterBox).not.toBeNull();
+      expect(secondaryBox).not.toBeNull();
+      expect(playBox).not.toBeNull();
+
+      // Both cards must clip inner scroll body cleanly so all 4 corners remain rounded
+      for (const card of [filterCard, secondaryCard]) {
+        const style = await card.evaluate((el) => {
+          const cs = window.getComputedStyle(el);
+          return {
+            overflowX: cs.overflowX,
+            overflowY: cs.overflowY,
+            tl: cs.borderTopLeftRadius,
+            tr: cs.borderTopRightRadius,
+            bl: cs.borderBottomLeftRadius,
+            br: cs.borderBottomRightRadius,
+          };
+        });
+        expect(style.overflowX).toBe('hidden');
+        expect(style.overflowY).toBe('hidden');
+        expect(style.tl).toBe(style.tr);
+        expect(style.tl).toBe(style.bl);
+        expect(style.tl).toBe(style.br);
+        expect(parseFloat(style.tl)).toBeGreaterThanOrEqual(16);
+
+        const body = card.locator('.overflow-y-auto').first();
+        await expect(body).toBeVisible();
+        await body.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+      }
+      await expect(page.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+      await expect(
+        page.getByText('ตัวกรองเพิ่มเติม', { exact: true }),
+      ).toBeVisible();
+
+      if (filterBox && secondaryBox && playBox && legendBox) {
+        expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(vp.height);
+        expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
+          vp.height,
+        );
+        // SecondaryFilterPanel must not overlap Time-Lapse Legend or Play button
+        const overlapsLegend =
+          secondaryBox.x < legendBox.x + legendBox.width &&
+          secondaryBox.x + secondaryBox.width > legendBox.x &&
+          secondaryBox.y < legendBox.y + legendBox.height &&
+          secondaryBox.y + secondaryBox.height > legendBox.y;
+        expect(overlapsLegend).toBe(false);
+        expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
+          playBox.y + 1,
+        );
+      }
+    });
+  }
+
+  test('keeps Basemap switcher and SecondaryFilterPanel separated from MapLegend on Mobile Portrait (390x844)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const legendBox = await page
+      .getByText('ประชากรในพื้นที่ (คน)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const basemapBox = await page
+      .getByText('พื้นหลัง', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+
+    expect(legendBox).not.toBeNull();
+    expect(basemapBox).not.toBeNull();
+    if (legendBox && basemapBox) {
+      expect(basemapBox.y + basemapBox.height).toBeLessThanOrEqual(
+        legendBox.y - 2,
+      );
+    }
+
+    await page.getByRole('button', { name: /ตัวกรอง/ }).click();
+    await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
+
+    const secondaryBox = await page
+      .getByText('ตัวกรองเพิ่มเติม', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+
+    expect(secondaryBox).not.toBeNull();
+    if (secondaryBox && legendBox) {
+      expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
+        legendBox.y + 1,
+      );
+    }
+  });
 });

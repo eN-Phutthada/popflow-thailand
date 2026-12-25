@@ -238,9 +238,10 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       await filterToggle.click();
       const filterHeading = page.getByText('ค้นหาและตัวกรอง');
       await expect(filterHeading).toBeVisible();
-      const filterScrollBox = await filterHeading
-        .locator('xpath=ancestor::div[contains(@class,"overflow-y-auto")][1]')
-        .boundingBox();
+      const filterCard = filterHeading.locator(
+        'xpath=ancestor::div[contains(@class,"rounded-2xl")][1]',
+      );
+      const filterScrollBox = await filterCard.boundingBox();
       expect(filterScrollBox).not.toBeNull();
       if (filterScrollBox) {
         expect(filterScrollBox.y + filterScrollBox.height).toBeLessThanOrEqual(

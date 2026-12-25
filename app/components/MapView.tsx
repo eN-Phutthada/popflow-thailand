@@ -1056,10 +1056,11 @@ export default function MapView() {
         </div>
 
         <div
-          className={`thin-scrollbar pointer-events-auto w-full max-w-sm max-h-[calc(100dvh-160px)] flex-col gap-2 overflow-y-auto pb-3 md:pointer-events-none md:max-w-none md:max-h-none md:flex-row md:items-start md:gap-2 md:overflow-visible md:pb-0 short:pointer-events-auto short:max-w-[calc(100vw-4rem)] short:max-h-[calc(100dvh-152px)] short:flex-col short:overflow-y-auto short:pb-2 md:short:flex-row ${mobileFilterOpen ? 'flex' : 'hidden md:flex short:hidden'
-            }`}
+          className={`pointer-events-none w-full max-w-sm flex-col gap-2 md:max-w-none md:flex-row md:items-start short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start ${
+            mobileFilterOpen ? 'flex' : 'hidden md:flex short:hidden'
+          }`}
         >
-          <div className="pointer-events-auto w-full shrink-0 md:w-72">
+          <div className="pointer-events-auto w-full shrink-0 md:w-72 short:w-64 md:short:w-72">
             <FilterPanel
               filter={filter}
               onFilterChange={setFilter}
@@ -1100,11 +1101,12 @@ export default function MapView() {
             />
           </div>
           {secondaryFilterOpen && (
-            <div className="pointer-events-auto w-full shrink-0 md:w-48">
+            <div className="pointer-events-auto w-full shrink-0 md:w-48 short:w-44 md:short:w-48">
               <SecondaryFilterPanel
                 filter={filter}
                 onFilterChange={setFilter}
                 onClose={handleCloseSecondary}
+                hasTimeControls={activeTab === 'travel' || isGridCirclesMode}
               />
             </div>
           )}

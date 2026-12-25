@@ -183,8 +183,16 @@ const FilterPanel = memo(function FilterPanel({
     Boolean(focusedTravelSubdistrict);
 
   return (
-    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
-      <div className="sticky top-0 z-10 -mx-2.5 -mt-2.5 mb-1.5 flex items-center justify-between gap-1 rounded-t-2xl border-b border-zinc-100 bg-white px-2.5 py-1.5">
+    <div
+      className={`flex w-full flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:max-h-[calc(100dvh-17.5rem)] short:max-h-[calc(100dvh-9.75rem)] ${
+        secondaryOpen ? 'max-h-[30dvh]' : 'max-h-[calc(100dvh-18rem)]'
+      }`}
+    >
+      <div
+        className={`flex shrink-0 items-center justify-between gap-1 px-2.5 py-1.5 ${
+          collapsed ? '' : 'border-b border-zinc-100'
+        }`}
+      >
         <span className="truncate font-semibold text-zinc-900">
           ค้นหาและตัวกรอง
         </span>
@@ -256,7 +264,7 @@ const FilterPanel = memo(function FilterPanel({
             size="icon-xs"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? 'ขยายตัวกรอง' : 'พับตัวกรอง'}
-            className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+            className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:hidden"
           >
             <ChevronUp
               className={`h-4 w-4 transition-transform ${collapsed ? 'rotate-180' : ''}`}
@@ -269,7 +277,7 @@ const FilterPanel = memo(function FilterPanel({
               size="icon-xs"
               onClick={onCloseMobile}
               aria-label="ปิดตัวกรอง"
-              className="text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:hidden"
+              className="text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:hidden short:flex"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -278,7 +286,7 @@ const FilterPanel = memo(function FilterPanel({
       </div>
 
       {!collapsed && (
-        <div className="flex flex-col gap-1.5">
+        <div className="thin-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain p-2.5 pt-1.5">
           <ProvinceSelector
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}

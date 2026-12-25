@@ -137,22 +137,14 @@ const MapLegend = memo(function MapLegend({
                     }}
                     className="modern-range block w-full cursor-pointer"
                   />
-                  <div className="relative mt-1 h-3.5 text-[10px] font-medium text-zinc-600 tabular-nums">
-                    {[
-                      { h: 0, label: '00:00', align: 'translate-x-0' },
-                      { h: 6, label: '06:00', align: '-translate-x-1/2' },
-                      { h: 12, label: '12:00', align: '-translate-x-1/2' },
-                      { h: 18, label: '18:00', align: '-translate-x-1/2' },
-                      { h: 23, label: '23:00', align: '-translate-x-full' },
-                    ].map((tick) => (
-                      <span
-                        key={tick.h}
-                        style={{ left: `${(tick.h / 23) * 100}%` }}
-                        className={`absolute top-0 whitespace-nowrap ${tick.align}`}
-                      >
-                        {tick.label}
-                      </span>
-                    ))}
+                  <div className="mt-1 flex items-center justify-between gap-1 text-[9.5px] font-medium text-zinc-600 tabular-nums sm:text-[10px]">
+                    {['00:00', '06:00', '12:00', '18:00', '23:00'].map(
+                      (label) => (
+                        <span key={label} className="shrink-0 whitespace-nowrap">
+                          {label}
+                        </span>
+                      ),
+                    )}
                   </div>
                 </div>
                 <span className="shrink-0 font-mono text-xs font-bold text-zinc-900 tabular-nums">
@@ -162,7 +154,7 @@ const MapLegend = memo(function MapLegend({
             </div>
           )}
           {showTimeControls && onBasemapModeChange && (
-            <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden">
+            <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden short:mb-1 short:flex short:pb-1">
               <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
                 พื้นหลัง
               </span>
@@ -233,9 +225,15 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-20 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:p-1 ${
-            showTimeControls ? 'hidden short:hidden' : 'flex'
-          } ${legendStops.length === 0 ? 'bottom-2 short:bottom-1.5' : 'bottom-16 short:bottom-12'}`}
+          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:p-1 ${
+            showTimeControls
+              ? 'hidden md:bottom-[7.75rem] short:hidden'
+              : 'flex md:bottom-[5.25rem]'
+          } ${
+            legendStops.length === 0
+              ? 'bottom-2 short:bottom-1.5'
+              : 'bottom-[4.75rem] short:bottom-[4.25rem]'
+          }`}
         >
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
             พื้นหลัง
