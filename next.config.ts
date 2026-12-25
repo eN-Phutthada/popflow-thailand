@@ -9,9 +9,13 @@ const nextConfig: NextConfig = {
       ignore: [/^\/api\/geo\//],
     },
   },
-  experimental: {
-    agentFeedback: true,
-  },
+  ...(process.env.NODE_ENV !== "production"
+    ? {
+        experimental: {
+          agentFeedback: true,
+        },
+      }
+    : {}),
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

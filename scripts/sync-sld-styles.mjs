@@ -8,8 +8,15 @@ const dryRun = args.includes('--dry-run');
 const geoserverBase =
   process.env.GEOSERVER_INTERNAL_URL ?? 'http://localhost:8080/geoserver';
 const authUser = process.env.GEOSERVER_ADMIN_USER ?? 'admin';
-const authPass = process.env.GEOSERVER_ADMIN_PASSWORD ?? 'myawesomegeoserver';
-const AUTH = 'Basic ' + Buffer.from(`${authUser}:${authPass}`).toString('base64');
+const authPass = process.env.GEOSERVER_ADMIN_PASSWORD;
+if (!dryRun && !authPass) {
+  throw new Error(
+    'GEOSERVER_ADMIN_PASSWORD environment variable is required to sync SLD styles.',
+  );
+}
+const AUTH = authPass
+  ? 'Basic ' + Buffer.from(`${authUser}:${authPass}`).toString('base64')
+  : '';
 const STYLES_BASE = `${geoserverBase}/rest/workspaces/geonext/styles`;
 
 const geoserverTsPath = path.resolve(process.cwd(), 'app/utils/geoserver.ts');

@@ -3,7 +3,12 @@
 const geoserverBase =
   process.env.GEOSERVER_INTERNAL_URL ?? 'http://localhost:8080/geoserver';
 const authUser = process.env.GEOSERVER_ADMIN_USER ?? 'admin';
-const authPass = process.env.GEOSERVER_ADMIN_PASSWORD ?? 'myawesomegeoserver';
+const authPass = process.env.GEOSERVER_ADMIN_PASSWORD;
+if (!authPass) {
+  throw new Error(
+    'GEOSERVER_ADMIN_PASSWORD environment variable is required to configure GeoServer views.',
+  );
+}
 const AUTH = 'Basic ' + Buffer.from(`${authUser}:${authPass}`).toString('base64');
 const FT_BASE = `${geoserverBase}/rest/workspaces/geonext/datastores/mobility_postgis/featuretypes`;
 
