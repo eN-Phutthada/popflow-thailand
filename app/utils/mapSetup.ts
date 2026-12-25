@@ -102,59 +102,6 @@ export function registerMapLayers({
     },
   });
 
-  map.addSource('hotspots-wms', {
-    type: 'raster',
-    tiles: [initialHotspotsWmsUrl],
-    tileSize: 512,
-    maxzoom: 18,
-  });
-
-  map.addLayer({
-    id: 'hotspots-wms-layer',
-    type: 'raster',
-    source: 'hotspots-wms',
-    layout: {
-      visibility: 'none',
-    },
-    paint: {
-      'raster-opacity': 1,
-      'raster-fade-duration': vectorTransitionMs,
-    },
-  });
-
-  map.addSource('selected-hotspot-highlight', {
-    type: 'geojson',
-    data: { type: 'FeatureCollection', features: [] },
-  });
-
-  map.addLayer({
-    id: 'hotspots-selected-halo',
-    type: 'circle',
-    source: 'selected-hotspot-highlight',
-    paint: {
-      'circle-radius': 15,
-      'circle-color': 'transparent',
-      'circle-stroke-color': '#0f172a',
-      'circle-stroke-width': 5,
-      'circle-stroke-opacity': 0.75,
-      'circle-stroke-opacity-transition': opacityTransition,
-    },
-  });
-
-  map.addLayer({
-    id: 'hotspots-selected-ring',
-    type: 'circle',
-    source: 'selected-hotspot-highlight',
-    paint: {
-      'circle-radius': 15,
-      'circle-color': 'transparent',
-      'circle-stroke-color': '#facc15',
-      'circle-stroke-width': 2.5,
-      'circle-stroke-opacity': 1,
-      'circle-stroke-opacity-transition': opacityTransition,
-    },
-  });
-
   const routeLineOffsetExpr = [
     'step',
     ['zoom'],
@@ -371,8 +318,61 @@ export function registerMapLayers({
     },
   });
 
-  // Place basemap labels above district polygons (so choropleth keeps its labels)
-  // but below 100m grid hotspots/routes (so area names don't cover circle numbers).
+  map.addSource('hotspots-wms', {
+    type: 'raster',
+    tiles: [initialHotspotsWmsUrl],
+    tileSize: 512,
+    maxzoom: 18,
+  });
+
+  map.addLayer({
+    id: 'hotspots-wms-layer',
+    type: 'raster',
+    source: 'hotspots-wms',
+    layout: {
+      visibility: 'none',
+    },
+    paint: {
+      'raster-opacity': 1,
+      'raster-fade-duration': vectorTransitionMs,
+    },
+  });
+
+  map.addSource('selected-hotspot-highlight', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] },
+  });
+
+  map.addLayer({
+    id: 'hotspots-selected-halo',
+    type: 'circle',
+    source: 'selected-hotspot-highlight',
+    paint: {
+      'circle-radius': 15,
+      'circle-color': 'transparent',
+      'circle-stroke-color': '#0f172a',
+      'circle-stroke-width': 5,
+      'circle-stroke-opacity': 0.75,
+      'circle-stroke-opacity-transition': opacityTransition,
+    },
+  });
+
+  map.addLayer({
+    id: 'hotspots-selected-ring',
+    type: 'circle',
+    source: 'selected-hotspot-highlight',
+    paint: {
+      'circle-radius': 15,
+      'circle-color': 'transparent',
+      'circle-stroke-color': '#facc15',
+      'circle-stroke-width': 2.5,
+      'circle-stroke-opacity': 1,
+      'circle-stroke-opacity-transition': opacityTransition,
+    },
+  });
+
+  // Keep basemap labels above district polygons, OD travel routes, and 100m
+  // grid WMS layer, while keeping hotspot selection halo/ring above labels.
   if (map.getLayer('satellite-labels-layer')) {
     map.moveLayer('satellite-labels-layer', 'hotspots-selected-halo');
   }
