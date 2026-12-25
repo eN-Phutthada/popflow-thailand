@@ -279,7 +279,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     );
     await page.goto('/');
     await initialLoadRes;
-    await expect(page.getByText(/ตำบล/).first()).toBeVisible();
+    await expect(page.getByText(/\d+ ตำบล/).first()).toBeVisible();
 
     const canvas = page.locator('.maplibregl-canvas');
     await expect(canvas).toBeVisible();
