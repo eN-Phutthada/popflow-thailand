@@ -275,15 +275,15 @@ export function registerMapLayers({
     },
   });
 
-  map.addSource('hovered-route-highlight', {
-    type: 'geojson',
-    data: { type: 'FeatureCollection', features: [] },
-  });
-
   map.addLayer({
     id: 'travel-routes-hover',
     type: 'line',
-    source: 'hovered-route-highlight',
+    source: 'travel-routes-hit-source',
+    filter: [
+      '==',
+      ['to-string', ['coalesce', ['get', 'id'], ['id']]],
+      '__none__',
+    ] as unknown as ExpressionSpecification,
     layout: {
       'line-cap': 'round',
       'line-join': 'round',

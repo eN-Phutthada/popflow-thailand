@@ -69,6 +69,7 @@ import {
   SATELLITE_ATTRIBUTION,
   SATELLITE_TILE_URL,
   SCOPED_PROVINCE_CODES,
+  setBoundedCache,
   writeSessionCache,
 } from '../utils/geoserver';
 import { useDistrictHighlight } from '../hooks/useDistrictHighlight';
@@ -77,6 +78,7 @@ import { registerMapInteractions } from '../hooks/useMapInteractions';
 import { useTravelRoutes } from '../hooks/useTravelRoutes';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import {
+  CACHE_LIMITS,
   computeHotspotRadiusMeters,
   DEFAULT_PROVINCE_CODE,
   MAP_DEFAULTS,
@@ -87,6 +89,7 @@ import {
   isSoftwareWebGL,
   moveCameraSmooth,
   prefersReducedMotion,
+  setHoveredRouteFilter,
 } from '../utils/mapLayers';
 import { registerMapLayers } from '../utils/mapSetup';
 import {
@@ -191,6 +194,8 @@ export default function MapView() {
   });
   const failedWmsSourcesRef = useRef<Set<string>>(new Set());
   const coordSearchAbortRef = useRef<AbortController | null>(null);
+  const districtsAbortRef = useRef<AbortController | null>(null);
+  const pendingFitProvinceRef = useRef<string | null>(null);
 
   const [searchingCoord, setSearchingCoord] = useState(false);
   const [coordSearchError, setCoordSearchError] = useState<string | null>(null);
@@ -591,6 +596,7 @@ export default function MapView() {
     });
 
     let cleanupInteractions: (() => void) | null = null;
+    const initAbort = new AbortController();
 
     map.on('load', async () => {
       if (softwareWebGL) {
@@ -615,7 +621,12 @@ export default function MapView() {
             : { type: 'FeatureCollection', features: [] };
 
         if (cachedInitial) {
-          provinceCacheRef.current.set(initialCacheKey, initialDistricts);
+          setBoundedCache(
+            provinceCacheRef.current,
+            initialCacheKey,
+            initialDistricts,
+            CACHE_LIMITS.provinces,
+          );
         }
 
         const initialDistrictsWmsUrl = buildDistrictsWmsUrl(
@@ -716,27 +727,40 @@ export default function MapView() {
           setContextMenu,
         });
 
+        let didInitialFit = false;
+        map.setPadding(getResponsiveMapPadding());
+
         if (cachedInitial) {
           setRawGeoJson(initialDistricts);
           const initBbox = computeCollectionBbox(initialDistricts);
           if (initBbox && selectedProvinceCodeRef.current === DEFAULT_PROVINCE_CODE) {
             map.setMaxBounds(buildSoftProvinceBounds(initBbox));
+            map.fitBounds(initBbox, {
+              padding: getResponsiveMapPadding(),
+              maxZoom: 12.2,
+              duration: 0,
+            });
+            didInitialFit = true;
           }
         }
-        map.setPadding(getResponsiveMapPadding());
 
         const [provRes, distRes] = await Promise.all([
-          fetchWithRetry(GEOSERVER_PROVINCES_WFS_URL),
+          fetchWithRetry(GEOSERVER_PROVINCES_WFS_URL, {
+            signal: initAbort.signal,
+          }),
           fetchWithRetry(
             buildDistrictsWfsUrl(DEFAULT_PROVINCE_CODE, DEFAULT_MOBILITY_SLICE),
+            { signal: initAbort.signal },
           ),
         ]);
+        if (initAbort.signal.aborted) return;
 
         if (provRes.ok) {
           const provJson = (await provRes.json()) as FeatureCollection<
             Geometry,
             ProvinceOption
           >;
+          if (initAbort.signal.aborted) return;
           const list = provJson.features
             .map((f) => f.properties)
             .filter((p) =>
@@ -752,19 +776,40 @@ export default function MapView() {
             Geometry,
             GeoServerDistrictProps
           >;
+          if (initAbort.signal.aborted) return;
           const withCenters = normalizeDistrictsCollection(data);
-          provinceCacheRef.current.set(initialCacheKey, withCenters);
+          setBoundedCache(
+            provinceCacheRef.current,
+            initialCacheKey,
+            withCenters,
+            CACHE_LIMITS.provinces,
+          );
           writeSessionCache(`districts:${initialCacheKey}`, withCenters);
           setRawGeoJson(withCenters);
           const initBbox = computeCollectionBbox(withCenters);
           if (initBbox && selectedProvinceCodeRef.current === DEFAULT_PROVINCE_CODE) {
             map.setMaxBounds(buildSoftProvinceBounds(initBbox));
+            if (!didInitialFit) {
+              map.fitBounds(initBbox, {
+                padding: getResponsiveMapPadding(),
+                maxZoom: 12.2,
+                duration: getMotionDuration(900, softwareWebGL),
+                easing: easeOutCubic,
+              });
+              didInitialFit = true;
+            }
           }
           setGeoserverError(null);
         } else if (!cachedInitial) {
           throw new Error(`GeoServer WFS error (${distRes.status})`);
         }
       } catch (err) {
+        if (
+          initAbort.signal.aborted ||
+          (err as { name?: string })?.name === 'AbortError'
+        ) {
+          return;
+        }
         if (process.env.NODE_ENV !== 'production') {
           console.error('Error loading GeoServer WFS data:', err);
         }
@@ -782,6 +827,11 @@ export default function MapView() {
     mapRef.current = map;
 
     return () => {
+      initAbort.abort();
+      districtsAbortRef.current?.abort();
+      districtsAbortRef.current = null;
+      coordSearchAbortRef.current?.abort();
+      coordSearchAbortRef.current = null;
       cleanupInteractions?.();
       window.removeEventListener('resize', handleResizePadding);
       map.remove();
@@ -969,6 +1019,13 @@ export default function MapView() {
         .addTo(map);
       endpointMarkersRef.current.push(marker);
     }
+
+    return () => {
+      for (const marker of endpointMarkersRef.current) {
+        marker.remove();
+      }
+      endpointMarkersRef.current = [];
+    };
   }, [
     selectedRouteId,
     selectedRoute,
@@ -1014,6 +1071,9 @@ export default function MapView() {
       const cacheKey = `${proCode}:${slice.migrationMonth}:${migrationParam}`;
       const cached = provinceCacheRef.current.get(cacheKey);
       if (cached) {
+        districtsAbortRef.current?.abort();
+        districtsAbortRef.current = null;
+        setLoadingProvince(false);
         setRawGeoJson(cached);
         if (fitToBounds) {
           fitCollectionToViewport(cached);
@@ -1021,12 +1081,21 @@ export default function MapView() {
         return;
       }
 
+      districtsAbortRef.current?.abort();
+      const controller = new AbortController();
+      districtsAbortRef.current = controller;
+
       const sessionCached = readSessionCache<
         FeatureCollection<Geometry, GeoServerDistrictProps>
       >(`districts:${cacheKey}`);
       if (sessionCached) {
         const normalized = normalizeDistrictsCollection(sessionCached);
-        provinceCacheRef.current.set(cacheKey, normalized);
+        setBoundedCache(
+          provinceCacheRef.current,
+          cacheKey,
+          normalized,
+          CACHE_LIMITS.provinces,
+        );
         setRawGeoJson(normalized);
         if (fitToBounds) {
           fitCollectionToViewport(normalized);
@@ -1040,9 +1109,16 @@ export default function MapView() {
           proCode,
           slice,
           migrationParam,
+          controller.signal,
         );
+        if (controller.signal.aborted) return;
 
-        provinceCacheRef.current.set(cacheKey, withCenters);
+        setBoundedCache(
+          provinceCacheRef.current,
+          cacheKey,
+          withCenters,
+          CACHE_LIMITS.provinces,
+        );
         writeSessionCache(`districts:${cacheKey}`, withCenters);
         setRawGeoJson(withCenters);
         setGeoserverError(null);
@@ -1051,6 +1127,12 @@ export default function MapView() {
           fitCollectionToViewport(withCenters);
         }
       } catch (err) {
+        if (
+          controller.signal.aborted ||
+          (err as { name?: string })?.name === 'AbortError'
+        ) {
+          return;
+        }
         if (!sessionCached) {
           if (process.env.NODE_ENV !== 'production') {
             console.error('Error loading province subdistricts:', err);
@@ -1060,7 +1142,10 @@ export default function MapView() {
           );
         }
       } finally {
-        setLoadingProvince(false);
+        if (districtsAbortRef.current === controller) {
+          districtsAbortRef.current = null;
+          setLoadingProvince(false);
+        }
       }
     },
     [],
@@ -1068,6 +1153,7 @@ export default function MapView() {
 
   const handleSelectProvince = useCallback(
     async (proCode: string) => {
+      const isSameProvince = proCode === selectedProvinceCodeRef.current;
       setSelectedProvinceCode(proCode);
       setSelectedDistrict(null);
       setSelectedHotspot(null);
@@ -1076,12 +1162,18 @@ export default function MapView() {
       setCompareSecondary(null);
       setMobileFilterOpen(false);
       popupRef.current?.remove();
-      await loadDistrictsForSlice(
-        proCode,
-        mobilitySliceRef.current,
-        activeTabRef.current,
-        true,
-      );
+
+      if (isSameProvince || activeTabRef.current === 'travel') {
+        await loadDistrictsForSlice(
+          proCode,
+          mobilitySliceRef.current,
+          activeTabRef.current,
+          true,
+        );
+        return;
+      }
+
+      pendingFitProvinceRef.current = proCode;
     },
     [loadDistrictsForSlice, setSelectedHotspot, setSelectedRouteId],
   );
@@ -1090,11 +1182,15 @@ export default function MapView() {
     const map = mapRef.current;
     if (!map || !map.getSource('districts-wms')) return;
     if (activeTab === 'travel') return;
+    const shouldFit = pendingFitProvinceRef.current === selectedProvinceCode;
+    if (shouldFit) {
+      pendingFitProvinceRef.current = null;
+    }
     void loadDistrictsForSlice(
       selectedProvinceCode,
       mobilitySlice,
       activeTab,
-      false,
+      shouldFit,
     );
   }, [
     selectedProvinceCode,
@@ -1144,11 +1240,8 @@ export default function MapView() {
       setFocusedTravelSubdistrict(name);
       setFocusedTravelDirection('all');
       clearRouteSelection();
-      (
-        mapRef.current?.getSource('hovered-route-highlight') as
-        | GeoJSONSource
-        | undefined
-      )?.setData({ type: 'FeatureCollection', features: [] });
+      hoveredRouteIdRef.current = null;
+      setHoveredRouteFilter(mapRef.current, null);
     },
     [clearRouteSelection],
   );
@@ -1245,11 +1338,8 @@ export default function MapView() {
   const handleCloseDistrict = useCallback(() => setSelectedDistrict(null), []);
   const handleCloseRoute = useCallback(() => {
     clearRouteSelection();
-    (
-      mapRef.current?.getSource('hovered-route-highlight') as
-      | GeoJSONSource
-      | undefined
-    )?.setData({ type: 'FeatureCollection', features: [] });
+    hoveredRouteIdRef.current = null;
+    setHoveredRouteFilter(mapRef.current, null);
   }, [clearRouteSelection]);
   const handleCloseHotspot = useCallback(() => {
     clearHotspotSelection();
@@ -1714,11 +1804,8 @@ export default function MapView() {
           | GeoJSONSource
           | undefined
         )?.setData({ type: 'FeatureCollection', features: [feature] });
-        (
-          map.getSource('hovered-route-highlight') as
-          | GeoJSONSource
-          | undefined
-        )?.setData({ type: 'FeatureCollection', features: [] });
+        hoveredRouteIdRef.current = null;
+        setHoveredRouteFilter(map, null);
       }
       setSelectedRouteId(route.id);
       setSelectedRouteBase(route);
@@ -1728,19 +1815,11 @@ export default function MapView() {
 
   const handleHoverOverlappingRoute = useCallback(
     (hovered: TravelRouteStats | null) => {
-      const hoverSource = mapRef.current?.getSource(
-        'hovered-route-highlight',
-      ) as GeoJSONSource | undefined;
-      if (!hoverSource) return;
-      const feature = hovered
-        ? travelRoutesByIdRef.current.get(hovered.id)
-        : undefined;
-      hoverSource.setData({
-        type: 'FeatureCollection',
-        features: feature ? [feature] : [],
-      });
+      const nextId = hovered?.id ?? null;
+      hoveredRouteIdRef.current = nextId;
+      setHoveredRouteFilter(mapRef.current, nextId);
     },
-    [travelRoutesByIdRef],
+    [],
   );
 
   useEffect(() => {
@@ -1768,7 +1847,6 @@ export default function MapView() {
       for (const layerId of DARK_VECTOR_LAYER_IDS) {
         setLayerVisibility(layerId, basemapMode === 'dark');
       }
-      setLayerVisibility('basemap-dark-layer', basemapMode === 'dark');
       setLayerVisibility('satellite-layer', basemapMode === 'satellite');
       setLayerVisibility('satellite-scrim-layer', basemapMode === 'satellite');
       if (map.getLayer('districts-wms-layer')) {
@@ -1809,6 +1887,7 @@ export default function MapView() {
           <SidebarPanel
             activeTab={activeTab}
             onTabChange={handleTabChange}
+            loadingRoutes={loadingTravelRoutes}
             mobileFilterOpen={mobileFilterOpen}
             onToggleMobileFilter={handleToggleMobileFilter}
             hasActiveFilter={isDemographicFiltered}
@@ -1921,7 +2000,7 @@ export default function MapView() {
           />
         </div>
       ) : compareMonthsDistrict ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
           <CompareMonthsCard
             district={compareMonthsDistrict}
             initialMonthA={mobilitySlice.migrationMonth}
@@ -1936,7 +2015,7 @@ export default function MapView() {
           />
         </div>
       ) : comparePrimary ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
           <CompareDistrictsCard
             primary={comparePrimary}
             secondary={compareSecondary}

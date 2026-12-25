@@ -16,6 +16,7 @@ import type {
   MenuTab,
   ProvinceOption,
 } from '../types/geo';
+import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
 import type { MobilitySliceState } from '../utils/dataSources';
 import {
   buildDistrictsWmsUrl,
@@ -77,8 +78,8 @@ export function useWmsLayerSync({
   handleSelectProvince,
 }: UseWmsLayerSyncParams) {
   const prevWmsContextRef = useRef({
-    districts: '50:density:polygon',
-    hotspots: '50:density:polygon',
+    districts: `${DEFAULT_PROVINCE_CODE}:density:polygon`,
+    hotspots: `${DEFAULT_PROVINCE_CODE}:density:polygon`,
   });
 
   useEffect(() => {

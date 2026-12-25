@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { GeoServerDistrictProps } from '../../app/types/geo';
+import { CACHE_LIMITS } from '../../app/config/map.config';
 import {
   buildDistrictsWfsUrl,
   buildDistrictsWmsUrl,
@@ -14,6 +15,7 @@ import {
   formatHourRange,
   parseDistrictsWfsCsv,
   resolveEffectiveMigrationParam,
+  setBoundedCache,
 } from '../../app/utils/geoserver';
 import {
   DEFAULT_MOBILITY_SLICE,
@@ -262,5 +264,29 @@ describe('geoserver utilities', () => {
       expect(focusedBbox[0][0]).toBeGreaterThan(98.8);
       expect(focusedBbox[1][1]).toBeLessThan(19.0);
     }
+  });
+
+  it('bounds province cache size with CACHE_LIMITS.provinces and evicts oldest entries', () => {
+    const cache = new Map<string, number>();
+    const limit = CACHE_LIMITS.provinces;
+    expect(limit).toBeGreaterThan(0);
+
+    for (let i = 0; i < limit + 5; i++) {
+      setBoundedCache(cache, `slice-${i}`, i, limit);
+    }
+
+    expect(cache.size).toBe(limit);
+    expect(cache.has('slice-0')).toBe(false);
+    expect(cache.has('slice-4')).toBe(false);
+    expect(cache.has('slice-5')).toBe(true);
+    expect(cache.has(`slice-${limit + 4}`)).toBe(true);
+
+    // Refreshing an existing key promotes it to most-recently-used
+    setBoundedCache(cache, 'slice-5', 500, limit);
+    setBoundedCache(cache, 'slice-new', 999, limit);
+    expect(cache.size).toBe(limit);
+    expect(cache.has('slice-5')).toBe(true);
+    expect(cache.get('slice-5')).toBe(500);
+    expect(cache.has('slice-6')).toBe(false);
   });
 });

@@ -38,6 +38,7 @@ import {
   computeFilteredCountFromBreakdown,
   computeFilteredPopulation,
 } from '../utils/population';
+import { setHoveredRouteFilter } from '../utils/mapLayers';
 
 interface TravelFeatureProps {
   id?: string;
@@ -184,6 +185,7 @@ export function registerMapInteractions({
   let hoverAbort: AbortController | null = null;
   let hoverRafId: number | null = null;
   let wmsClickAbort: AbortController | null = null;
+  let contextMenuAbort: AbortController | null = null;
   let latestHoverLngLat: { lng: number; lat: number } | null = null;
   let isDraggingMap = false;
   let lastHoverCursor = '';
@@ -468,18 +470,18 @@ export function registerMapInteractions({
     popup.remove();
   };
 
-  map.on('dragstart', () => {
+  const onDragStart = () => {
     isDraggingMap = true;
     clearHoverPopup();
     setMapCursor('grabbing');
-  });
+  };
 
-  map.on('dragend', () => {
+  const onDragEnd = () => {
     isDraggingMap = false;
     setMapCursor(lastHoverCursor || 'grab');
-  });
+  };
 
-  map.on('mousemove', (e) => {
+  const onMouseMove = (e: MapLayerMouseEvent) => {
     if (isDraggingMap) return;
 
     if (activeTabRef.current === 'travel' && map.getLayer('travel-routes-hit')) {
@@ -498,17 +500,7 @@ export function registerMapInteractions({
           : null;
         if (hitId !== hoveredRouteIdRef.current) {
           hoveredRouteIdRef.current = hitId;
-          const hoverSource = map.getSource('hovered-route-highlight') as
-            | GeoJSONSource
-            | undefined;
-          const full = hitId
-            ? (travelRoutesByIdRef.current.get(hitId) ?? top)
-            : null;
-          hoverSource?.setData(
-            full
-              ? { type: 'FeatureCollection', features: [full] }
-              : { type: 'FeatureCollection', features: [] },
-          );
+          setHoveredRouteFilter(map, hitId);
         }
         if (top && !popup.isOpen()) {
           const p = top.properties as TravelFeatureProps;
@@ -665,20 +657,20 @@ export function registerMapInteractions({
         // Ignore hover abort/network errors
       }
     }, MAP_DEFAULTS.hoverDebounceMs);
-  });
+  };
 
-  map.on('mouseout', () => {
+  const onMouseOut = () => {
     isDraggingMap = false;
     lastHoverCursor = '';
     setMapCursor('');
     clearHoverPopup();
     if (hoveredRouteIdRef.current) {
       hoveredRouteIdRef.current = null;
-      clearSource(map, 'hovered-route-highlight');
+      setHoveredRouteFilter(map, null);
     }
-  });
+  };
 
-  map.on('zoom', () => {
+  const onZoom = () => {
     if (
       activeTabRef.current === 'density' &&
       densityViewModeRef.current === 'circles'
@@ -692,9 +684,9 @@ export function registerMapInteractions({
     if (activeTabRef.current === 'travel') {
       syncSelectedRouteOffset(map);
     }
-  });
+  };
 
-  map.on('click', async (e) => {
+  const onClick = async (e: MapLayerMouseEvent) => {
     clearHoverPopup();
     if (wmsClickAbort) wmsClickAbort.abort();
     const controller = new AbortController();
@@ -717,14 +709,24 @@ export function registerMapInteractions({
     }
 
     await handleDistrictClick(e, currentTab, proCode, controller.signal);
-  });
+  };
 
-  map.on('movestart', () => {
+  const onMoveStart = () => {
+    if (contextMenuAbort) {
+      contextMenuAbort.abort();
+      contextMenuAbort = null;
+    }
     setContextMenu(null);
-  });
+  };
 
-  map.on('contextmenu', async (e) => {
+  const onContextMenu = async (e: MapLayerMouseEvent) => {
     e.preventDefault();
+    if (contextMenuAbort) {
+      contextMenuAbort.abort();
+    }
+    const controller = new AbortController();
+    contextMenuAbort = controller;
+
     const baseMenu: MapContextMenuState = {
       x: e.originalEvent.clientX,
       y: e.originalEvent.clientY,
@@ -746,12 +748,13 @@ export function registerMapInteractions({
           mobilitySliceRef.current,
         ),
       );
-      const res = await fetch(distUrl);
-      if (!res.ok) return;
+      const res = await fetch(distUrl, { signal: controller.signal });
+      if (!res.ok || controller.signal.aborted) return;
       const info = (await res.json()) as FeatureCollection<
         Geometry,
         GeoServerDistrictProps
       >;
+      if (controller.signal.aborted) return;
       const feature = info.features?.[0];
       const tamCode = String(
         feature?.properties?.tam_code ?? feature?.id ?? '',
@@ -765,15 +768,36 @@ export function registerMapInteractions({
         );
       }
     } catch {
-      // Ignore right-click feature lookup errors
+      // Ignore right-click feature lookup errors (including AbortError)
     }
-  });
+  };
+
+  map.on('dragstart', onDragStart);
+  map.on('dragend', onDragEnd);
+  map.on('mousemove', onMouseMove);
+  map.on('mouseout', onMouseOut);
+  map.on('zoom', onZoom);
+  map.on('click', onClick);
+  map.on('movestart', onMoveStart);
+  map.on('contextmenu', onContextMenu);
 
   return () => {
+    map.off('dragstart', onDragStart);
+    map.off('dragend', onDragEnd);
+    map.off('mousemove', onMouseMove);
+    map.off('mouseout', onMouseOut);
+    map.off('zoom', onZoom);
+    map.off('click', onClick);
+    map.off('movestart', onMoveStart);
+    map.off('contextmenu', onContextMenu);
     clearHoverPopup();
     if (wmsClickAbort) {
       wmsClickAbort.abort();
       wmsClickAbort = null;
+    }
+    if (contextMenuAbort) {
+      contextMenuAbort.abort();
+      contextMenuAbort = null;
     }
   };
 }

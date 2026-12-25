@@ -222,7 +222,7 @@ function buildWmsFeatureInfoUrl(
     feature_count: '1',
     ...extra,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?${params.toString()}`;
 }
 
 function buildDemographicEnvParts(filter: DemographicFilter): string[] {
@@ -258,20 +258,7 @@ export function buildHotspotsWmsUrl(
     `hour:${safeHour}`,
   ];
   if (filter) {
-    viewparamParts.push(
-      `m:${filter.male ? 1 : 0}`,
-      `f:${filter.female ? 1 : 0}`,
-      `a1:${filter.ageLessthan18 ? 1 : 0}`,
-      `a2:${filter.age18To25 ? 1 : 0}`,
-      `a3:${filter.age26To35 ? 1 : 0}`,
-      `a4:${filter.age36To45 ? 1 : 0}`,
-      `a5:${filter.age46To60 ? 1 : 0}`,
-      `a6:${filter.ageMorethan60 ? 1 : 0}`,
-      `af1:${filter.affVeryHigh ? 1 : 0}`,
-      `af2:${filter.affHigh ? 1 : 0}`,
-      `af3:${filter.affMedium ? 1 : 0}`,
-      `af4:${filter.affLow ? 1 : 0}`,
-    );
+    viewparamParts.push(...buildDemographicEnvParts(filter));
   }
   const params = new URLSearchParams({
     service: 'WMS',
@@ -296,7 +283,7 @@ export function buildHotspotsWmsUrl(
     params.set('env', `scale:${envScale.toFixed(2)}`);
   }
   params.set('v', '1');
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
 export function buildTopHotspotsWfsUrl(
@@ -327,7 +314,7 @@ export function buildTopHotspotsWfsUrl(
   if (cql) {
     params.set('cql_filter', cql);
   }
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export interface HourlyTrendRawPoint extends MobilityRawBreakdown {
@@ -354,7 +341,7 @@ export function buildHotspotNearPointWfsUrl(
     viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
     cql_filter: `BBOX(geom, ${(lng - delta).toFixed(5)}, ${(lat - delta).toFixed(5)}, ${(lng + delta).toFixed(5)}, ${(lat + delta).toFixed(5)})`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildDistrictAtPointWfsUrl(
@@ -376,7 +363,7 @@ export function buildDistrictAtPointWfsUrl(
     viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
     cql_filter: `INTERSECTS(geom, POINT(${lng.toFixed(5)} ${lat.toFixed(5)})) AND has_data=true`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildHotspotByIdWfsUrl(
@@ -397,7 +384,7 @@ export function buildHotspotByIdWfsUrl(
     viewparams: `province:${province};month:${slice.densityMonth};hour:${safeHour}`,
     cql_filter: `hotspot_id='${safeId}'`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildHotspotHourlyWfsUrl(
@@ -414,7 +401,7 @@ export function buildHotspotHourlyWfsUrl(
     outputFormat: 'application/json',
     viewparams: `province:${province};month:${month};grid_id:${gridId}`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildRouteHourlyWfsUrl(
@@ -431,7 +418,7 @@ export function buildRouteHourlyWfsUrl(
     outputFormat: 'application/json',
     viewparams: `province:${province};trip_date:${tripDate};route_id:${routeId}`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildHotspotsFeatureInfoUrl(
@@ -571,7 +558,7 @@ export function buildTravelCorridorsWfsUrl(
     outputFormat: 'application/json',
     viewparams: `province:${province};trip_date:${slice.tripDate};hour:${safeHour}`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 const DISTRICT_WFS_PROPS =
@@ -625,7 +612,7 @@ export function buildDistrictsWmsUrl(
     params.set('cql_filter', 'has_grid_data=true');
   }
 
-  return `${GEOSERVER_BASE_URL}/geonext/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?${params.toString()}&bbox={bbox-epsg-3857}`;
 }
 
 export function buildDistrictsFeatureInfoUrl(
@@ -675,7 +662,7 @@ export function buildDistrictsWfsUrl(
     propertyName: DISTRICT_WFS_PROPS,
     viewparams: `province:${province};month:${slice.migrationMonth};migration:${migrationParam}`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 function parseCsvRow(line: string): string[] {
@@ -792,9 +779,11 @@ export async function fetchDistrictsCollection(
   proCode: string,
   slice: MobilitySliceState = DEFAULT_MOBILITY_SLICE,
   migrationParam: MigrationType = 'present',
+  signal?: AbortSignal,
 ): Promise<FeatureCollection<Geometry, GeoServerDistrictProps>> {
   const res = await fetchWithRetry(
     buildDistrictsWfsUrl(proCode, slice, migrationParam),
+    signal ? { signal } : undefined,
   );
   if (!res.ok) throw new Error(`GeoServer WFS error (${res.status})`);
   if (proCode === 'ALL') {
@@ -822,7 +811,7 @@ export function buildSingleSubdistrictHighlightWfsUrl(
     viewparams: `province:ALL;month:${slice.migrationMonth};migration:${migrationParam}`,
     cql_filter: `tam_code='${tamCode}'`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function buildDistrictMonthlyWfsUrl(
@@ -837,7 +826,7 @@ export function buildDistrictMonthlyWfsUrl(
     outputFormat: 'application/json',
     viewparams: `tam_code:${tamCode};migration:${migrationParam}`,
   });
-  return `${GEOSERVER_BASE_URL}/geonext/ows?${params.toString()}`;
+  return `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?${params.toString()}`;
 }
 
 export function computeCollectionBbox(
@@ -944,16 +933,16 @@ export function normalizeDistrictsCollection(
 }
 
 export function getResponsiveMapPadding(
-  vertical = 56,
-  horizontal = 48,
+  vertical = 16,
+  horizontal = 24,
 ): { top: number; bottom: number; left: number; right: number } {
-  const isDesktop =
-    typeof window !== 'undefined' && window.innerWidth > 767;
+  const isWideDesktop =
+    typeof window !== 'undefined' && window.innerWidth >= 1024;
 
   return {
-    top: vertical,
-    bottom: isDesktop ? 92 : 110,
-    left: isDesktop ? 320 : horizontal,
-    right: horizontal,
+    top: isWideDesktop ? vertical : 28,
+    bottom: isWideDesktop ? 48 : 76,
+    left: isWideDesktop ? 80 : 28,
+    right: isWideDesktop ? horizontal : 28,
   };
 }

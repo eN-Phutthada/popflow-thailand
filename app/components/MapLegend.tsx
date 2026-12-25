@@ -15,7 +15,6 @@ interface MapLegendProps {
   densityViewMode: 'polygon' | 'circles';
   basemapMode?: BasemapMode;
   hasSatelliteBasemap?: boolean;
-  isClusterZoom?: boolean;
   entryExitMode?: EntryExitViewMode;
   legendStops: number[];
   hour?: number;
@@ -33,7 +32,6 @@ const MapLegend = memo(function MapLegend({
   densityViewMode,
   basemapMode = 'satellite',
   hasSatelliteBasemap = true,
-  isClusterZoom = false,
   entryExitMode = 'net',
   legendStops,
   hour = 8,
@@ -54,9 +52,7 @@ const MapLegend = memo(function MapLegend({
           ? 'สุทธิย้ายเข้า (+) / ย้ายออก (–) (คน)'
           : `${ENTRY_EXIT_MODE_LABELS[entryExitMode]} (คน)`
         : densityViewMode === 'circles'
-          ? isClusterZoom
-            ? 'ความหนาแน่นกลุ่ม ~500 ม. (สะสม ต.ค. 68)'
-            : 'ความหนาแน่น Grid 100 ม. (สะสม ต.ค. 68)'
+          ? 'ความหนาแน่น Grid 100 ม. (สะสม ต.ค. 68)'
           : 'ประชากรในพื้นที่ (คน)';
 
   const sourceText =
@@ -67,9 +63,7 @@ const MapLegend = memo(function MapLegend({
           ? 'เทียบย้ายเข้ากับย้ายออก'
           : 'ข้อมูลการย้ายถิ่นรายตำบล'
         : densityViewMode === 'circles'
-          ? isClusterZoom
-            ? 'กลุ่มรวม ~500 ม. (ซูมเข้าเพื่อดูจุด 100 ม.)'
-            : 'ยอดสะสม ต.ค. 68 แยกตามช่วงเวลา'
+          ? 'ยอดสะสม ต.ค. 68 แยกตามช่วงเวลา'
           : 'ไม่ย้าย + ย้ายเข้า + ย้ายในเขต';
 
   const showTimeControls =

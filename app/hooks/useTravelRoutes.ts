@@ -35,6 +35,7 @@ import {
 import {
   buildTravelLineColorExpr,
   buildTravelLineWidthExpr,
+  setHoveredRouteFilter,
 } from '../utils/mapLayers';
 import {
   computeFilteredCountFromBreakdown,
@@ -248,13 +249,11 @@ export function useTravelRoutes({
       (
         map.getSource('selected-route-highlight') as GeoJSONSource | undefined
       )?.setData({ type: 'FeatureCollection', features: [] });
-      (
-        map.getSource('hovered-route-highlight') as GeoJSONSource | undefined
-      )?.setData({ type: 'FeatureCollection', features: [] });
+      setHoveredRouteFilter(map, null);
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     const applyTravelHitGeoJson = (fc: FeatureCollection<Geometry>) => {
       const enrichedFeatures = fc.features.map((f) => {
         const p = (f.properties ?? {}) as Record<string, unknown>;
@@ -280,6 +279,8 @@ export function useTravelRoutes({
         );
         if (rid) byId.set(rid, f);
       }
+      hoveredRouteIdRef.current = null;
+      setHoveredRouteFilter(map, null);
       travelRoutesByIdRef.current = byId;
       setTravelFeatures(enrichedFeatures);
       (
@@ -291,13 +292,13 @@ export function useTravelRoutes({
     const cached = travelRoutesCacheRef.current.get(cacheKey);
     if (cached) {
       const frame = requestAnimationFrame(() => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           applyTravelHitGeoJson(cached);
           setLoadedCacheKey(cacheKey);
         }
       });
       return () => {
-        cancelled = true;
+        controller.abort();
         cancelAnimationFrame(frame);
       };
     }
@@ -308,19 +309,17 @@ export function useTravelRoutes({
           selectedProvinceCode,
           mobilitySlice,
         );
-        const res = await fetchWithRetry(wfsUrl);
+        const res = await fetchWithRetry(wfsUrl, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         if (!res.ok) {
-          if (!cancelled) {
-            setLoadedCacheKey(cacheKey);
-            onGeoserverError(
-              'ไม่สามารถโหลดข้อมูลเส้นทางจาก GeoServer ได้ — ระบบจะลองใหม่อัตโนมัติ',
-            );
-          }
+          setLoadedCacheKey(cacheKey);
+          onGeoserverError(
+            'ไม่สามารถโหลดข้อมูลเส้นทางจาก GeoServer ได้ — ระบบจะลองใหม่อัตโนมัติ',
+          );
           return;
         }
-        if (cancelled) return;
         const fc = (await res.json()) as FeatureCollection<Geometry>;
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setBoundedCache(
           travelRoutesCacheRef.current,
           cacheKey,
@@ -331,20 +330,24 @@ export function useTravelRoutes({
         setLoadedCacheKey(cacheKey);
         onGeoserverError(null);
       } catch (err) {
+        if (
+          controller.signal.aborted ||
+          (err as { name?: string })?.name === 'AbortError'
+        ) {
+          return;
+        }
         if (process.env.NODE_ENV !== 'production') {
           console.error('Error loading travel corridors WFS:', err);
         }
-        if (!cancelled) {
-          setLoadedCacheKey(cacheKey);
-          onGeoserverError(
-            'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-          );
-        }
+        setLoadedCacheKey(cacheKey);
+        onGeoserverError(
+          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
+        );
       }
     })();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [
     mapRef,
@@ -459,7 +462,6 @@ export function useTravelRoutes({
   return {
     travelFeatures,
     loadingTravelRoutes,
-    travelRoutesCacheRef,
     travelRoutesByIdRef,
     routeFilterMultiplier,
     routeFilterMultiplierRef,
