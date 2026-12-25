@@ -86,8 +86,8 @@ export function isSoftwareWebGL(): boolean {
     const dbg = webgl.getExtension('WEBGL_debug_renderer_info');
     const renderer = String(
       (dbg ? webgl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null) ??
-        webgl.getParameter(webgl.RENDERER) ??
-        '',
+      webgl.getParameter(webgl.RENDERER) ??
+      '',
     );
     return /swiftshader|llvmpipe|software|microsoft basic render/i.test(
       renderer,
@@ -127,15 +127,15 @@ export function buildTravelLineWidthExpr(
   const s = FIXED_TRAVEL_STOPS;
   const w = isCasing
     ? [
-        [2.2, 3.0, 3.8, 4.5, 5.2],
-        [3.5, 4.5, 5.5, 6.5, 7.5],
-        [5.5, 6.8, 8.2, 9.5, 11.0],
-      ]
+      [2.2, 3.0, 3.8, 4.5, 5.2],
+      [3.5, 4.5, 5.5, 6.5, 7.5],
+      [5.5, 6.8, 8.2, 9.5, 11.0],
+    ]
     : [
-        [1.2, 1.8, 2.4, 3.0, 3.6],
-        [2.2, 3.0, 3.8, 4.5, 5.2],
-        [3.6, 4.8, 5.8, 6.8, 8.0],
-      ];
+      [1.2, 1.8, 2.4, 3.0, 3.6],
+      [2.2, 3.0, 3.8, 4.5, 5.2],
+      [3.6, 4.8, 5.8, 6.8, 8.0],
+    ];
   const byStop = (widths: number[]) => [
     'interpolate',
     ['linear'],
@@ -173,8 +173,8 @@ export function buildHotspotHighlightRadiusExpr(
   lat: number,
 ): ExpressionSpecification {
   const d = Math.max(0, density);
-  const stops = FIXED_HOTSPOT_STOPS;
-  const interpPx = (sizes: number[]) => {
+  const farStops = [...FIXED_HOTSPOT_STOPS, 150000, 300000];
+  const interpPx = (stops: readonly number[], sizes: readonly number[]) => {
     if (d >= stops[stops.length - 1]) return sizes[sizes.length - 1];
     if (d <= stops[0]) return sizes[0];
     for (let i = 0; i < stops.length - 1; i++) {
@@ -185,8 +185,12 @@ export function buildHotspotHighlightRadiusExpr(
     }
     return sizes[0];
   };
-  const rFar = interpPx([1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0]) / 2 + 2;
-  const rMid = interpPx([1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4]) / 2 + 2;
+  const rFar =
+    interpPx(farStops, [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0, 26.0, 36.7]) / 2 +
+    0.5;
+  const rMid =
+    interpPx(FIXED_HOTSPOT_STOPS, [1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4]) / 2 +
+    0.5;
 
   const radiusMeters = computeHotspotRadiusMeters(d);
   const cosLat = Math.cos((lat * Math.PI) / 180);
@@ -210,8 +214,26 @@ export function buildHotspotHighlightRadiusExpr(
     zMeter - 0.01,
     rMid,
     zMeter,
-    rAtMeter + 1.5,
+    rAtMeter + 0,
     18,
-    rAt18 + 1.5,
+    rAt18 + 0,
   ] as unknown as ExpressionSpecification;
+}
+
+/**
+ * Updates the GPU-side filter on `travel-routes-hover` (which shares
+ * `travel-routes-hit-source`) without calling `GeoJSONSource.setData()`.
+ */
+export function setHoveredRouteFilter(
+  map: MapLibreMap | null | undefined,
+  routeId: string | number | null,
+): void {
+  if (!map || !map.getLayer('travel-routes-hover')) return;
+  const normalized = routeId !== null ? String(routeId) : '';
+  const target = normalized.length > 0 ? normalized : '__none__';
+  map.setFilter('travel-routes-hover', [
+    '==',
+    ['to-string', ['coalesce', ['get', 'id'], ['id']]],
+    target,
+  ] as unknown as ExpressionSpecification);
 }

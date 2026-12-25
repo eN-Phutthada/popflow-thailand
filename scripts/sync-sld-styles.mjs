@@ -74,6 +74,8 @@ const HOTSPOT_STROKE_OPACITIES = [0.0, 0.05, 0.12, 0.20, 0.30, 0.45, 0.60];
 const HOTSPOT_PIXEL_SIZES_MID = [1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4];
 const HOTSPOT_FAR_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
 const HOTSPOT_PIXEL_SIZES_FAR = [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0, 26.0, 36.7];
+const HOTSPOT_METER_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
+const HOTSPOT_METER_SIZES = [12, 12, 17, 29.4, 53.7, 103.9, 260, 420, 560];
 
 const ENTRY_EXIT_COLORS = [
   '#c2410c',
@@ -164,26 +166,21 @@ function buildInterpolatePairs(stops, values) {
 function buildHotspotSymbolizer(pixelMode = 'meter') {
   const isPixel = pixelMode !== 'meter';
   const sizeStops =
-    pixelMode === 'far' ? HOTSPOT_FAR_SIZE_STOPS : HOTSPOT_STOPS;
-  const pixelSizes =
-    pixelMode === 'far' ? HOTSPOT_PIXEL_SIZES_FAR : HOTSPOT_PIXEL_SIZES_MID;
-  const sizeExpr = isPixel
-    ? `                <ogc:Function name="Interpolate">
+    pixelMode === 'far'
+      ? HOTSPOT_FAR_SIZE_STOPS
+      : isPixel
+        ? HOTSPOT_STOPS
+        : HOTSPOT_METER_SIZE_STOPS;
+  const sizeValues =
+    pixelMode === 'far'
+      ? HOTSPOT_PIXEL_SIZES_FAR
+      : isPixel
+        ? HOTSPOT_PIXEL_SIZES_MID
+        : HOTSPOT_METER_SIZES;
+  const sizeExpr = `                <ogc:Function name="Interpolate">
                   ${SCALED_DENSITY_EXPR}
-${buildInterpolatePairs(sizeStops, pixelSizes)}
+${buildInterpolatePairs(sizeStops, sizeValues)}
                   <ogc:Literal>numeric</ogc:Literal>
-                </ogc:Function>`
-    : `                <ogc:Function name="max">
-                  <ogc:Literal>12</ogc:Literal>
-                  <ogc:Mul>
-                    <ogc:Literal>6</ogc:Literal>
-                    <ogc:Function name="sqrt">
-                      <ogc:Div>
-                        ${SCALED_DENSITY_EXPR}
-                        <ogc:Literal>50</ogc:Literal>
-                      </ogc:Div>
-                    </ogc:Function>
-                  </ogc:Mul>
                 </ogc:Function>`;
 
   const strokeBlock = isPixel
@@ -363,36 +360,13 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
           </sld:PointSymbolizer>
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>low_density_zoomed_in</sld:Name>
+          <sld:Name>all_density_zoomed_in</sld:Name>
           <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
           <ogc:Filter>
-            <ogc:And>
-              <ogc:PropertyIsGreaterThan>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>0</ogc:Literal>
-              </ogc:PropertyIsGreaterThan>
-              <ogc:PropertyIsLessThan>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[1]}</ogc:Literal>
-              </ogc:PropertyIsLessThan>
-            </ogc:And>
-          </ogc:Filter>
-${buildHotspotSymbolizer('meter')}
-        </sld:Rule>
-        <sld:Rule>
-          <sld:Name>mid_density_zoomed_in</sld:Name>
-          <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
-          <ogc:Filter>
-            <ogc:And>
-              <ogc:PropertyIsGreaterThanOrEqualTo>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[1]}</ogc:Literal>
-              </ogc:PropertyIsGreaterThanOrEqualTo>
-              <ogc:PropertyIsLessThan>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
-              </ogc:PropertyIsLessThan>
-            </ogc:And>
+            <ogc:PropertyIsGreaterThan>
+              <ogc:PropertyName>density</ogc:PropertyName>
+              <ogc:Literal>0</ogc:Literal>
+            </ogc:PropertyIsGreaterThan>
           </ogc:Filter>
 ${buildHotspotSymbolizer('meter')}
         </sld:Rule>
@@ -415,34 +389,6 @@ ${buildHotspotSymbolizer('meter')}
 ${buildHotspotSymbolizer('mid')}
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>mid_density_zoomed_out</sld:Name>
-          <sld:MinScaleDenominator>60000</sld:MinScaleDenominator>
-          <ogc:Filter>
-            <ogc:And>
-              <ogc:PropertyIsGreaterThanOrEqualTo>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[2]}</ogc:Literal>
-              </ogc:PropertyIsGreaterThanOrEqualTo>
-              <ogc:PropertyIsLessThan>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
-              </ogc:PropertyIsLessThan>
-            </ogc:And>
-          </ogc:Filter>
-${buildHotspotSymbolizer('far')}
-        </sld:Rule>
-        <sld:Rule>
-          <sld:Name>high_density_zoomed_in</sld:Name>
-          <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
-          <ogc:Filter>
-            <ogc:PropertyIsGreaterThanOrEqualTo>
-              <ogc:PropertyName>density</ogc:PropertyName>
-              <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
-            </ogc:PropertyIsGreaterThanOrEqualTo>
-          </ogc:Filter>
-${buildHotspotSymbolizer('meter')}
-        </sld:Rule>
-        <sld:Rule>
           <sld:Name>high_density_mid_zoom</sld:Name>
           <sld:MinScaleDenominator>35000</sld:MinScaleDenominator>
           <sld:MaxScaleDenominator>60000</sld:MaxScaleDenominator>
@@ -455,12 +401,12 @@ ${buildHotspotSymbolizer('meter')}
 ${buildHotspotSymbolizer('meter')}
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>high_density_zoomed_out</sld:Name>
+          <sld:Name>all_density_zoomed_out</sld:Name>
           <sld:MinScaleDenominator>60000</sld:MinScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThanOrEqualTo>
               <ogc:PropertyName>density</ogc:PropertyName>
-              <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+              <ogc:Literal>${HOTSPOT_STOPS[2]}</ogc:Literal>
             </ogc:PropertyIsGreaterThanOrEqualTo>
           </ogc:Filter>
 ${buildHotspotSymbolizer('far')}

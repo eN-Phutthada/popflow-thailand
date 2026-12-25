@@ -43,13 +43,35 @@ export const MAP_DEFAULTS = {
 } as const;
 
 export const CACHE_LIMITS = {
+  provinces: 24,
   travelRoutes: 24,
   hotspots: 32,
   hourlyTrend: 48,
   monthlyTrend: 48,
 } as const;
 
-/** Computes the ground-scale radius (meters) for a 100m grid hotspot circle. */
+const HOTSPOT_METER_STOPS = [
+  50, 150, 400, 1200, 4000, 15000, 50000, 150000, 300000,
+] as const;
+const HOTSPOT_METER_RADII = [
+  6, 6, 8.5, 14.7, 26.85, 51.95, 130, 210, 280,
+] as const;
+
 export function computeHotspotRadiusMeters(density: number): number {
-  return Math.max(6, 3 * Math.sqrt(Math.max(0, density) / 50));
+  const d = Math.max(0, density);
+  if (d <= HOTSPOT_METER_STOPS[0]) return HOTSPOT_METER_RADII[0];
+  const lastIdx = HOTSPOT_METER_STOPS.length - 1;
+  if (d >= HOTSPOT_METER_STOPS[lastIdx]) return HOTSPOT_METER_RADII[lastIdx];
+  for (let i = 0; i < lastIdx; i += 1) {
+    const lo = HOTSPOT_METER_STOPS[i];
+    const hi = HOTSPOT_METER_STOPS[i + 1];
+    if (d >= lo && d <= hi) {
+      const t = (d - lo) / (hi - lo);
+      return (
+        HOTSPOT_METER_RADII[i] +
+        t * (HOTSPOT_METER_RADII[i + 1] - HOTSPOT_METER_RADII[i])
+      );
+    }
+  }
+  return HOTSPOT_METER_RADII[0];
 }
