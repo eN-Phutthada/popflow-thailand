@@ -53,7 +53,7 @@ export default function FilterSummaryBox({
         }`}
       >
         <div className="min-w-0">
-          <div className="truncate text-[10px] text-zinc-500">
+          <div className="truncate text-[10px] text-zinc-600">
             {isDemographicFiltered || routeMinCommuters > 0
               ? 'เที่ยวเดินทางรวม (ตามตัวกรอง)'
               : 'เที่ยวเดินทางรวม (ชม.นี้)'}
@@ -78,7 +78,7 @@ export default function FilterSummaryBox({
           }`}
         >
           <div className="min-w-0">
-            <div className="truncate text-[10px] text-zinc-500">
+            <div className="truncate text-[10px] text-zinc-600">
               ข้อมูลพิกัด Grid 100 ม. (ลำพูน)
             </div>
             <div className="text-xs font-bold text-zinc-900 tabular-nums">
@@ -119,7 +119,7 @@ export default function FilterSummaryBox({
           }`}
         >
           <div className="min-w-0">
-            <div className="truncate text-[10px] text-zinc-500">
+            <div className="truncate text-[10px] text-zinc-600">
               {isDemographicFiltered
                 ? 'สุทธิเข้า–ออกทั้งจังหวัด (ตามตัวกรอง)'
                 : 'สุทธิ (เข้า − ออก) ทั้งจังหวัด'}
@@ -129,7 +129,7 @@ export default function FilterSummaryBox({
                 {provinceNetFlow > 0 ? '+' : ''}
                 {provinceNetFlow.toLocaleString()} คน
               </span>
-              <span className="text-[10px] font-normal text-zinc-500">
+              <span className="text-[10px] font-normal text-zinc-600">
                 (เข้า–ออกรวม {provinceTotalEntryExit.toLocaleString()})
               </span>
             </div>
@@ -148,7 +148,7 @@ export default function FilterSummaryBox({
         }`}
       >
         <div className="min-w-0">
-          <div className="truncate text-[10px] text-zinc-500">
+          <div className="truncate text-[10px] text-zinc-600">
             {selectedProvinceCode === 'ALL'
               ? isDemographicFiltered
                 ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
@@ -160,7 +160,7 @@ export default function FilterSummaryBox({
           <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
             <span>{provinceFilteredPop.toLocaleString()} คน</span>
             {isDemographicFiltered && (
-              <span className="text-[10px] font-normal text-zinc-500">
+              <span className="text-[10px] font-normal text-zinc-600">
                 / {provinceTotalPop.toLocaleString()}
               </span>
             )}

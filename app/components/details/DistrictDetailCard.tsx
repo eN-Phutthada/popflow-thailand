@@ -168,7 +168,7 @@ export default function DistrictDetailCard({
           <h2 className="text-base font-bold text-zinc-900">
             ต.{district.tam_th}
           </h2>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-600">
             รหัส {district.tam_code} • อ.{district.amp_th} • {district.pro_th}
           </p>
           {districtInsights.badges.length > 0 && (
@@ -206,7 +206,7 @@ export default function DistrictDetailCard({
           {!showNetFlowSection && (
             <>
               <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600">
                   <span>
                     {isDemographicFiltered
                       ? 'จำนวนตามตัวกรอง'
@@ -228,7 +228,7 @@ export default function DistrictDetailCard({
                   <div className="text-lg font-bold text-zinc-900 tabular-nums">
                     {filteredPop.toLocaleString()} คน
                     {isDemographicFiltered && (
-                      <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
+                      <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
                         (ยอดเต็ม {Number(district.population).toLocaleString()})
                       </span>
                     )}
@@ -260,7 +260,7 @@ export default function DistrictDetailCard({
           {showNetFlowSection && (
             <div className="space-y-3">
               <div className="rounded-lg bg-zinc-50 p-3">
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-zinc-600">
                   การย้ายถิ่นเข้า–ออกรวม (ตามตัวกรอง)
                 </div>
                 <div className="text-xl font-bold text-zinc-900">
@@ -295,7 +295,7 @@ export default function DistrictDetailCard({
                         }}
                       />
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] font-medium text-zinc-500">
+                    <div className="mt-1 flex justify-between text-[10px] font-medium text-zinc-600">
                       <span className="text-emerald-700">
                         ย้ายเข้า{' '}
                         {Math.round(

@@ -58,7 +58,7 @@ export default function DemographicFilters({
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                 isFiltered
                   ? 'bg-zinc-900 text-white'
-                  : 'bg-white text-zinc-500 ring-1 ring-zinc-200'
+                  : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
               }`}
             >
               {isFiltered ? 'กำลังกรอง' : 'ทั้งหมด'}
@@ -100,7 +100,7 @@ export default function DemographicFilters({
                   className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight whitespace-nowrap transition-colors ${
                     filter[key]
                       ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
+                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
                   }`}
                 >
                   <input
@@ -133,7 +133,7 @@ export default function DemographicFilters({
                   className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 text-[10.5px] leading-tight whitespace-nowrap transition-colors ${
                     filter[key]
                       ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
+                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
                   }`}
                 >
                   <input
@@ -161,7 +161,7 @@ export default function DemographicFilters({
                   className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 text-[10.5px] leading-tight whitespace-nowrap transition-colors ${
                     filter[key]
                       ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800'
+                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
                   }`}
                 >
                   <input

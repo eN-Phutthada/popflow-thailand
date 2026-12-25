@@ -44,7 +44,7 @@ const HourlySparkline = memo(function HourlySparkline({
           แนวโน้ม 24 ชม. (คลิกสลับเวลา)
         </span>
         {loading ? (
-          <span className="text-zinc-500">กำลังโหลด...</span>
+          <span className="text-zinc-600">กำลังโหลด...</span>
         ) : inspectedBar ? (
           <span className="font-semibold text-zinc-900 tabular-nums">
             {String(inspectedBar.hour).padStart(2, '0')}:00 น. •{' '}
@@ -56,7 +56,7 @@ const HourlySparkline = memo(function HourlySparkline({
             {peakValue.toLocaleString()})
           </span>
         ) : (
-          <span className="text-zinc-500">ไม่มีข้อมูลรายชั่วโมง</span>
+          <span className="text-zinc-600">ไม่มีข้อมูลรายชั่วโมง</span>
         )}
       </div>
       {subtitle && (

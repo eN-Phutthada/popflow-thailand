@@ -3,7 +3,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
+import { DEFAULT_PROVINCE_CODE } from '../../config/map.config';
 import type { DemographicFilter, TravelRouteStats } from '../../types/geo';
+import { DEFAULT_MOBILITY_SLICE } from '../../utils/dataSources';
 import CloseIcon from './CloseIcon';
 import HourlySparkline from './HourlySparkline';
 
@@ -34,7 +36,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
   onSelectOverlappingRoute,
   onHoverOverlappingRoute,
   minCommutersThreshold = 0,
-  tripDate = '2025-09-01',
+  tripDate = DEFAULT_MOBILITY_SLICE.tripDate,
   filter,
   onSelectHour,
   onClose,
@@ -53,7 +55,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
   const [showBottomFade, setShowBottomFade] = useState(false);
   const hourlyTrend = useHourlyTrend({
     kind: 'route',
-    proCode: route.proCode || '50',
+    proCode: route.proCode || DEFAULT_PROVINCE_CODE,
     targetId: route.id,
     sliceKey: tripDate,
     filter,
@@ -109,7 +111,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
               <span>{route.toName}</span>
             </span>
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
+          <p className="mt-0.5 text-xs text-zinc-600">
             เส้นทางเดินทาง • {route.city || 'ข้อมูลการเคลื่อนที่'}
           </p>
         </div>
@@ -117,7 +119,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
           type="button"
           onClick={onClose}
           aria-label="ปิดรายละเอียดเส้นทาง"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
         </button>
@@ -125,7 +127,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
       <div className="mt-3 space-y-2 text-sm">
         {overlappingRoutes.length > 1 && onSelectOverlappingRoute && (
           <div className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-2">
-            <div className="mb-1.5 text-[11px] font-medium text-zinc-500">
+            <div className="mb-1.5 text-[11px] font-medium text-zinc-600">
               พบ {overlappingRoutes.length} เส้นทางซ้อนกัน (เลือกดูข้อมูล):
             </div>
             <div
@@ -161,7 +163,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
                       </span>
                       <span
                         className={`shrink-0 tabular-nums ${
-                          active ? 'text-zinc-200' : 'text-zinc-500'
+                          active ? 'text-zinc-200' : 'text-zinc-600'
                         }`}
                       >
                         {item.filteredCommuters.toLocaleString()}
@@ -179,12 +181,12 @@ const RouteDetailCard = memo(function RouteDetailCard({
           </div>
         )}
         <div className="rounded-lg bg-zinc-50 p-3">
-          <div className="text-xs text-zinc-500">ปริมาณการเดินทาง (ตามตัวกรอง)</div>
+          <div className="text-xs text-zinc-600">ปริมาณการเดินทาง (ตามตัวกรอง)</div>
           <div className="text-xl font-bold text-zinc-900 tabular-nums">
             {Number(route.filteredCommuters).toLocaleString()} เที่ยว/ชั่วโมง
           </div>
           {route.filteredCommuters !== route.commuters && (
-            <div className="mt-0.5 text-[11px] text-zinc-500">
+            <div className="mt-0.5 text-[11px] text-zinc-600">
               ยอดเต็ม {Number(route.commuters).toLocaleString()} เที่ยว
             </div>
           )}

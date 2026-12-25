@@ -69,7 +69,7 @@ const SidebarPanel = memo(function SidebarPanel({
                 </TooltipContent>
               </Tooltip>
             </div>
-            <div className="hidden text-xs text-zinc-500 md:mt-0.5 md:block short:hidden">
+            <div className="hidden text-xs text-zinc-600 md:mt-0.5 md:block short:hidden">
               แผนที่ประชากรและการเดินทาง
             </div>
           </div>

@@ -177,10 +177,10 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
     <div
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[26rem] lg:p-4 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[26rem] lg:p-4 short:max-h-[calc(100dvh-1.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
         {...handlePointerHandlers}
       >
         <button
@@ -202,7 +202,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
           <h2 className="text-base font-bold text-zinc-900">
             เทียบข้ามเดือน • ต.{district.tam_th}
           </h2>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-600">
             อ.{district.amp_th} • {district.pro_th} (พ.ย. 67 – ต.ค. 68)
           </p>
         </div>
@@ -210,7 +210,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
           type="button"
           onClick={onClose}
           aria-label="ปิดการเปรียบเทียบข้ามเดือน"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
         </button>
@@ -235,7 +235,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
             <div className="flex items-center justify-between gap-1">
               <label
                 htmlFor="compare-month-a"
-                className="block text-[10px] font-semibold text-zinc-500"
+                className="block text-[10px] font-semibold text-zinc-600"
               >
                 เดือนหลัก (A)
               </label>
@@ -316,7 +316,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
         </div>
 
         {monthlyTrend.loading ? (
-          <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+          <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-600">
             กำลังโหลดข้อมูลเปรียบเทียบ 12 เดือน...
           </div>
         ) : rows.length > 0 ? (
@@ -324,7 +324,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
             {rows.map((r) => (
               <div key={r.label} className="px-2.5 py-1.5 text-xs">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-zinc-500">{r.label}</span>
+                  <span className="text-zinc-600">{r.label}</span>
                   <span className={`font-semibold tabular-nums ${r.deltaColor}`}>
                     {r.delta}
                   </span>

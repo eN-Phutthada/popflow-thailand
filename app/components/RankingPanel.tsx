@@ -159,7 +159,7 @@ const RankingPanel = memo(function RankingPanel({
                   ? 'Top 10 จุดพิกัดหนาแน่นสุด'
                   : 'Top 10 ตำบลยอดสูงสุด'}
           </h2>
-          <p className="text-xs text-zinc-500">{selectedProvinceLabel}</p>
+          <p className="text-xs text-zinc-600">{selectedProvinceLabel}</p>
         </div>
         <Button
           type="button"
@@ -199,7 +199,7 @@ const RankingPanel = memo(function RankingPanel({
       <div className="mt-2.5 space-y-1">
         {isCirclesMode ? (
           loadingHotspotsRanking ? (
-            <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+            <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-600">
               กำลังโหลดอันดับจุดพิกัด...
             </div>
           ) : topHotspots.length > 0 ? (
@@ -245,7 +245,7 @@ const RankingPanel = memo(function RankingPanel({
               );
             })
           ) : (
-            <div className="rounded-lg bg-zinc-50 p-3 text-center text-xs text-zinc-500">
+            <div className="rounded-lg bg-zinc-50 p-3 text-center text-xs text-zinc-600">
               ไม่มีข้อมูลจุดพิกัดสำหรับจังหวัด/ตัวกรองนี้
             </div>
           )
@@ -272,7 +272,7 @@ const RankingPanel = memo(function RankingPanel({
                     <div className="truncate font-semibold text-zinc-900">
                       {route.fromName} → {route.toName}
                     </div>
-                    <div className="truncate text-[10px] text-zinc-500">
+                    <div className="truncate text-[10px] text-zinc-600">
                       {route.peakHour}
                     </div>
                   </div>
@@ -283,7 +283,7 @@ const RankingPanel = memo(function RankingPanel({
               </button>
             ))
           ) : (
-            <p className="py-4 text-center text-xs text-zinc-500">
+            <p className="py-4 text-center text-xs text-zinc-600">
               ไม่พบเส้นทางที่ตรงกับตัวกรอง
             </p>
           )
@@ -315,7 +315,7 @@ const RankingPanel = memo(function RankingPanel({
                   <div className="truncate font-semibold text-zinc-900">
                     ต.{district.tam_th}
                   </div>
-                  <div className="truncate text-[10px] text-zinc-500">
+                  <div className="truncate text-[10px] text-zinc-600">
                     อ.{district.amp_th} • {district.pro_th}
                   </div>
                 </div>
@@ -335,7 +335,7 @@ const RankingPanel = memo(function RankingPanel({
             </button>
           ))
         ) : (
-          <p className="py-4 text-center text-xs text-zinc-500">
+          <p className="py-4 text-center text-xs text-zinc-600">
             ยังไม่มีข้อมูลตำบลในเงื่อนไขนี้
           </p>
         )}

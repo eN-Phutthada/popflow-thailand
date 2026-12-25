@@ -16,6 +16,7 @@ import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import {
+  DEFAULT_MOBILITY_SLICE,
   formatMobilityMonthTh,
   formatMobilityProvinceTh,
 } from '../../utils/dataSources';
@@ -76,7 +77,7 @@ export default function HotspotDetailCard({
     kind: 'hotspot',
     proCode: hotspot.pro_code ?? '51',
     targetId: hotspot.hotspot_id,
-    sliceKey: hotspot.month ?? '202510',
+    sliceKey: hotspot.month ?? DEFAULT_MOBILITY_SLICE.densityMonth,
     filter,
   });
 
@@ -275,7 +276,7 @@ export default function HotspotDetailCard({
               )}
           </div>
           {Number(hotspot.raw_density ?? hotspot.density) === 0 && (
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1 text-[11px] text-zinc-600">
               ข้อมูลย่อยถูกปกปิดเพื่อความเป็นส่วนตัว (&lt; 30 คน)
             </div>
           )}
@@ -325,7 +326,9 @@ export default function HotspotDetailCard({
 
         <p className="border-t border-zinc-200 pt-1 text-[11px] text-zinc-600">
           ที่มา: ข้อมูลความหนาแน่นระดับพิกัด •{' '}
-          {formatMobilityMonthTh(hotspot.month ?? '202510')}
+          {formatMobilityMonthTh(
+            hotspot.month ?? DEFAULT_MOBILITY_SLICE.densityMonth,
+          )}
         </p>
       </div>
     </Card>

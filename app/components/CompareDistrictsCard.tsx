@@ -150,10 +150,10 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
     <div
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[27rem] lg:p-5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[27rem] lg:p-5 short:max-h-[calc(100dvh-1.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
         {...handlePointerHandlers}
       >
         <button
@@ -174,7 +174,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           <h2 className="text-base font-bold text-zinc-900">
             เปรียบเทียบ 2 ตำบล
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600">
             {secondary
               ? `ต.${primary.tam_th} เทียบกับ ต.${secondary.tam_th}`
               : 'คลิกตำบลที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง'}
@@ -184,7 +184,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           type="button"
           onClick={onClose}
           aria-label="ปิดโหมดเปรียบเทียบ"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           ✕
         </button>
@@ -283,7 +283,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           </div>
         </div>
       ) : (
-        <div className="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+        <div className="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-center text-xs text-zinc-600">
           กำลังรอเลือกตำบลที่ 2 — คลิกบนแผนที่ได้เลยครับ
         </div>
       )}
