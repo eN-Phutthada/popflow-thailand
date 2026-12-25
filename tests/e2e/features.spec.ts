@@ -1,4 +1,96 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function assertSliderTicksAlignedAndSeparated(
+  page: Page,
+  options: { expectMinutesSuffix: boolean; restoreHour?: number },
+) {
+  const { expectMinutesSuffix, restoreHour } = options;
+  const hourSlider = page.locator('#legend-hour-slider');
+  const sliderBox = await hourSlider.boundingBox();
+  expect(sliderBox).not.toBeNull();
+
+  const thumbPx = await page.evaluate(() => {
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if (
+          rule instanceof CSSStyleRule &&
+          rule.selectorText.includes('.modern-range::-webkit-slider-thumb')
+        ) {
+          const w = parseFloat(rule.style.width);
+          if (Number.isFinite(w) && w > 0) return w;
+        }
+      }
+    }
+    return 16;
+  });
+  expect(thumbPx).toBe(16);
+
+  const ticks = [
+    { hour: 0, text: '00', ariaName: 'ไปยังเวลา 00:00 น.', title: '00:00 น.' },
+    { hour: 6, text: '06', ariaName: 'ไปยังเวลา 06:00 น.', title: '06:00 น.' },
+    { hour: 12, text: '12', ariaName: 'ไปยังเวลา 12:00 น.', title: '12:00 น.' },
+    { hour: 18, text: '18', ariaName: 'ไปยังเวลา 18:00 น.', title: '18:00 น.' },
+    { hour: 23, text: '23', ariaName: 'ไปยังเวลา 23:00 น.', title: '23:00 น.' },
+  ] as const;
+
+  const boxes = [];
+  for (const tick of ticks) {
+    const btn = page.getByRole('button', { name: tick.ariaName });
+    const expectedText = expectMinutesSuffix ? `${tick.text}:00` : tick.text;
+    const visibleText = await btn.evaluate((el) =>
+      (el as HTMLElement).innerText.trim(),
+    );
+    expect(visibleText).toBe(expectedText);
+    await expect(btn).toHaveAttribute('title', tick.title);
+    const box = await btn.boundingBox();
+    expect(box).not.toBeNull();
+    boxes.push(box!);
+  }
+
+  if (sliderBox) {
+    // Edge labels stay within slider bounds
+    expect(boxes[0].x).toBeGreaterThanOrEqual(sliderBox.x - 1);
+    expect(boxes[4].x + boxes[4].width).toBeLessThanOrEqual(
+      sliderBox.x + sliderBox.width + 1,
+    );
+    // Clear horizontal separation between every adjacent pair
+    for (let i = 0; i < boxes.length - 1; i++) {
+      expect(boxes[i].x + boxes[i].width).toBeLessThanOrEqual(
+        boxes[i + 1].x - 4,
+      );
+    }
+
+    // Slide to 6, 12, 18 and assert tick center matches slider thumb center within 2px
+    for (const tick of ticks.slice(1, 4)) {
+      await hourSlider.fill(String(tick.hour));
+      await expect(hourSlider).toHaveValue(String(tick.hour));
+      const activeBox = await page
+        .getByRole('button', { name: tick.ariaName })
+        .boundingBox();
+      expect(activeBox).not.toBeNull();
+      if (activeBox) {
+        const expectedThumbCenterX =
+          sliderBox.x +
+          thumbPx / 2 +
+          (tick.hour / 23) * (sliderBox.width - thumbPx);
+        const tickCenterX = activeBox.x + activeBox.width / 2;
+        expect(Math.abs(tickCenterX - expectedThumbCenterX)).toBeLessThanOrEqual(
+          2,
+        );
+      }
+    }
+
+    if (restoreHour !== undefined) {
+      await hourSlider.fill(String(restoreHour));
+    }
+  }
+}
 
 test.describe('PopFlow Thailand API security & healthcheck', () => {
   test('serves GET /api/health with minimal status payload', async ({
@@ -117,8 +209,30 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await playBtn.click();
     const pauseBtn = page.getByRole('button', { name: 'หยุดเล่น Time-Lapse' });
     await expect(pauseBtn).toBeVisible();
-    await pauseBtn.click();
+
+    // Selecting an hour from the dropdown stops Time-Lapse and updates the slider
+    const hourSelect = page.getByRole('combobox', {
+      name: 'เลือกชั่วโมงข้อมูล',
+    });
+    await hourSelect.click();
+    await page.getByRole('option', { name: '17:00 น.' }).click();
     await expect(playBtn).toBeVisible();
+    await expect(hourSelect).toContainText('17:00 น.');
+    await expect(hourSlider).toHaveValue('17');
+
+    // Clicking a slider tick jumps directly to that hour and stops Time-Lapse
+    await playBtn.click();
+    await expect(pauseBtn).toBeVisible();
+    await page.getByRole('button', { name: 'ไปยังเวลา 06:00 น.' }).click();
+    await expect(playBtn).toBeVisible();
+    await expect(hourSelect).toContainText('06:00 น.');
+    await expect(hourSlider).toHaveValue('6');
+
+    // Verify HH:00 tick alignment and clear separation on Desktop (1280x800)
+    await assertSliderTicksAlignedAndSeparated(page, {
+      expectMinutesSuffix: true,
+      restoreHour: 6,
+    });
 
     const topHotspotsRes = page.waitForResponse(
       (res) =>
@@ -577,18 +691,11 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       await page.getByRole('button', { name: /2\. เดินทาง|2\. การเดินทาง/ }).click();
       await odRes;
 
-      // 1. Time-Lapse tick labels 18:00 and 23:00 must not collide
-      const tick18 = await page
-        .getByText('18:00', { exact: true })
-        .boundingBox();
-      const tick23 = await page
-        .getByText('23:00', { exact: true })
-        .boundingBox();
-      expect(tick18).not.toBeNull();
-      expect(tick23).not.toBeNull();
-      if (tick18 && tick23) {
-        expect(tick18.x + tick18.width).toBeLessThanOrEqual(tick23.x - 1);
-      }
+      // 1. Time-Lapse tick labels must show compact HH on short viewports, align to thumb center (<=2px), and have clear separation
+      await assertSliderTicksAlignedAndSeparated(page, {
+        expectMinutesSuffix: false,
+        restoreHour: 8,
+      });
 
       const legendBox = await page
         .getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)')

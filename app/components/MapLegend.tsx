@@ -2,6 +2,13 @@
 
 import { memo } from 'react';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -9,6 +16,21 @@ import {
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
 import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
 import type { BasemapMode } from '../utils/geoserver';
+
+const SLIDER_THUMB_PX = 16;
+
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, idx) => ({
+  value: String(idx),
+  label: `${String(idx).padStart(2, '0')}:00 น.`,
+}));
+
+const HOUR_TICK_MARKS = [
+  { hour: 0, label: '00', fullLabel: '00:00 น.', align: 'left' },
+  { hour: 6, label: '06', fullLabel: '06:00 น.', align: 'center' },
+  { hour: 12, label: '12', fullLabel: '12:00 น.', align: 'center' },
+  { hour: 18, label: '18', fullLabel: '18:00 น.', align: 'center' },
+  { hour: 23, label: '23', fullLabel: '23:00 น.', align: 'right' },
+] as const;
 
 interface MapLegendProps {
   activeTab: MenuTab;
@@ -79,7 +101,7 @@ const MapLegend = memo(function MapLegend({
         >
           {showTimeControls && (
             <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
-              <div className="flex items-start gap-1.5">
+              <div className="flex items-start gap-1.5 short:gap-1">
                 {onToggleTimelapse && (
                   <button
                     type="button"
@@ -137,19 +159,87 @@ const MapLegend = memo(function MapLegend({
                     }}
                     className="modern-range block w-full cursor-pointer"
                   />
-                  <div className="mt-1 flex items-center justify-between gap-1 text-[9.5px] font-medium text-zinc-600 tabular-nums sm:text-[10px]">
-                    {['00:00', '06:00', '12:00', '18:00', '23:00'].map(
-                      (label) => (
-                        <span key={label} className="shrink-0 whitespace-nowrap">
-                          {label}
-                        </span>
-                      ),
-                    )}
+                  <div className="relative mt-1 h-3.5 text-[10px] leading-none font-medium text-zinc-600 tabular-nums">
+                    {HOUR_TICK_MARKS.map((tick) => {
+                      const isActive = hour === tick.hour;
+                      const ratio = tick.hour / 23;
+                      const positionStyle =
+                        tick.align === 'left'
+                          ? { left: '0px' }
+                          : tick.align === 'right'
+                            ? { right: '0px' }
+                            : {
+                                left: `calc(${ratio * 100}% + ${(0.5 - ratio) * SLIDER_THUMB_PX}px)`,
+                              };
+                      return (
+                        <button
+                          key={tick.label}
+                          type="button"
+                          onClick={() => {
+                            onStopTimelapse?.();
+                            onHourChange?.(tick.hour);
+                          }}
+                          title={tick.fullLabel}
+                          aria-label={`ไปยังเวลา ${tick.fullLabel}`}
+                          aria-pressed={isActive}
+                          style={positionStyle}
+                          className={`absolute top-0 cursor-pointer border-0 bg-transparent p-0 whitespace-nowrap transition-colors hover:text-zinc-900 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
+                            tick.align === 'center' ? '-translate-x-1/2' : ''
+                          } ${
+                            isActive
+                              ? 'font-bold text-zinc-900'
+                              : 'text-zinc-600'
+                          }`}
+                        >
+                          {tick.label}
+                          <span className="hidden md:inline short:hidden">
+                            :00
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <span className="shrink-0 font-mono text-xs font-bold text-zinc-900 tabular-nums">
-                  {String(hour).padStart(2, '0')}:00 น.
-                </span>
+                <Select
+                  value={String(hour)}
+                  onValueChange={(val) => {
+                    const parsed = Number(val);
+                    if (
+                      !Number.isInteger(parsed) ||
+                      parsed < 0 ||
+                      parsed > 23
+                    ) {
+                      return;
+                    }
+                    onStopTimelapse?.();
+                    onHourChange?.(parsed);
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    aria-label="เลือกชั่วโมงข้อมูล"
+                    className="h-6 shrink-0 gap-0.5 rounded-md border-zinc-200 bg-zinc-50 px-1.5 py-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums shadow-none hover:bg-zinc-100 data-[size=sm]:h-6 [&_svg]:size-3 [&_svg]:text-zinc-600"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    side="top"
+                    align="end"
+                    sideOffset={6}
+                    className="z-50 max-h-56 min-w-[6.5rem] bg-white short:max-h-44"
+                  >
+                    {HOUR_OPTIONS.map((opt) => (
+                      <SelectItem
+                        key={opt.value}
+                        value={opt.value}
+                        className="font-mono text-xs tabular-nums"
+                      >
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
