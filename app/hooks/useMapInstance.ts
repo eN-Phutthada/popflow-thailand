@@ -1,0 +1,747 @@
+'use client';
+
+import {
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+  useEffect,
+  useState,
+} from 'react';
+import {
+  addProtocol,
+  type ExpressionSpecification,
+  type IControl,
+  Map as MapLibreMap,
+  NavigationControl,
+  Popup,
+  ScaleControl,
+  setWorkerUrl,
+} from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
+import type { FeatureCollection, Geometry } from 'geojson';
+import type { MapContextMenuState } from '../components/MapContextMenu';
+import {
+  CACHE_LIMITS,
+  DEFAULT_PROVINCE_CODE,
+  MAP_DEFAULTS,
+} from '../config/map.config';
+import type {
+  DemographicFilter,
+  GeoServerDistrictProps,
+  MenuTab,
+  ProvinceOption,
+  TravelRouteStats,
+} from '../types/geo';
+import {
+  BASEMAP_PMTILES_URL,
+  BASEMAP_VECTOR_SOURCE_ID,
+  buildBasemapVectorLayers,
+  DARK_VECTOR_LAYER_IDS,
+} from '../utils/basemapStyles';
+import {
+  DEFAULT_MOBILITY_SLICE,
+  type MobilitySliceState,
+} from '../utils/dataSources';
+import {
+  type BasemapMode,
+  buildDistrictsWfsUrl,
+  buildDistrictsWmsUrl,
+  buildHotspotsWmsUrl,
+  buildLabelsTileUrl,
+  computeCollectionBbox,
+  easeOutCubic,
+  fetchWithRetry,
+  GEOSERVER_PROVINCES_WFS_URL,
+  getResponsiveMapPadding,
+  type HotspotProps,
+  LABELS_TILE_URL,
+  normalizeDistrictsCollection,
+  readSessionCache,
+  SATELLITE_ATTRIBUTION,
+  SATELLITE_TILE_URL,
+  SCOPED_PROVINCE_CODES,
+  setBoundedCache,
+  writeSessionCache,
+} from '../utils/geoserver';
+import {
+  getMotionDuration,
+  isSoftwareWebGL,
+  prefersReducedMotion,
+} from '../utils/mapLayers';
+import { registerMapLayers } from '../utils/mapSetup';
+import { DEFAULT_DEMOGRAPHIC_FILTER } from '../utils/population';
+import { registerMapInteractions } from './useMapInteractions';
+import { buildSoftProvinceBounds } from './useProvinceData';
+
+const THAILAND_MAX_BOUNDS = MAP_DEFAULTS.thailandMaxBounds;
+
+interface UseMapInstanceParams {
+  mapContainerRef: MutableRefObject<HTMLDivElement | null>;
+  mapRef: MutableRefObject<MapLibreMap | null>;
+  softwareWebGLRef: MutableRefObject<boolean>;
+  popupRef: MutableRefObject<Popup | null>;
+  rawGeoJsonRef: MutableRefObject<FeatureCollection<
+    Geometry,
+    GeoServerDistrictProps
+  > | null>;
+  provinceCacheRef: MutableRefObject<
+    Map<string, FeatureCollection<Geometry, GeoServerDistrictProps>>
+  >;
+  lastWmsUrlsRef: MutableRefObject<{
+    districts: string;
+    hotspots: string;
+    labels: string;
+  }>;
+  failedWmsSourcesRef: MutableRefObject<Set<string>>;
+  activeTabRef: MutableRefObject<MenuTab>;
+  densityViewModeRef: MutableRefObject<'polygon' | 'circles'>;
+  selectedProvinceCodeRef: MutableRefObject<string>;
+  mobilitySliceRef: MutableRefObject<MobilitySliceState>;
+  filterRef: MutableRefObject<DemographicFilter>;
+  hotspotMinDensityRef: MutableRefObject<number>;
+  isHotspotZoomedOutRef: MutableRefObject<boolean>;
+  hoveredRouteIdRef: MutableRefObject<string | null>;
+  travelRoutesByIdRef: MutableRefObject<
+    Map<string, FeatureCollection<Geometry>['features'][number]>
+  >;
+  routeFilterMultiplierRef: MutableRefObject<number>;
+  districtsByCodeRef: MutableRefObject<Map<string, GeoServerDistrictProps>>;
+  comparePrimaryRef: MutableRefObject<GeoServerDistrictProps | null>;
+  handleSelectProvinceRef: MutableRefObject<(proCode: string) => void>;
+  highlightDistrictByCodeRef: MutableRefObject<
+    (tamCode: string, sourceId?: string) => Promise<void>
+  >;
+  markHotspotSliceSynced: (month: string, hour: number) => void;
+  setProvinces: Dispatch<SetStateAction<ProvinceOption[]>>;
+  setRawGeoJson: Dispatch<
+    SetStateAction<FeatureCollection<Geometry, GeoServerDistrictProps> | null>
+  >;
+  setLoadingHotspots: Dispatch<SetStateAction<boolean>>;
+  setGeoserverError: Dispatch<SetStateAction<string | null>>;
+  setIsHotspotZoomedOut: Dispatch<SetStateAction<boolean>>;
+  setSelectedDistrict: Dispatch<SetStateAction<GeoServerDistrictProps | null>>;
+  setCompareSecondary: Dispatch<SetStateAction<GeoServerDistrictProps | null>>;
+  setSelectedRouteId: (id: string | null) => void;
+  setSelectedRouteBase: (route: TravelRouteStats | null) => void;
+  setOverlappingRouteIds: (ids: string[]) => void;
+  setOverlappingHotspots: (hits: HotspotProps[]) => void;
+  setSelectedHotspot: (hotspot: HotspotProps | null) => void;
+  setMobileFilterOpen: Dispatch<SetStateAction<boolean>>;
+  setContextMenu: Dispatch<SetStateAction<MapContextMenuState | null>>;
+}
+
+export function useMapInstance({
+  mapContainerRef,
+  mapRef,
+  softwareWebGLRef,
+  popupRef,
+  rawGeoJsonRef,
+  provinceCacheRef,
+  lastWmsUrlsRef,
+  failedWmsSourcesRef,
+  activeTabRef,
+  densityViewModeRef,
+  selectedProvinceCodeRef,
+  mobilitySliceRef,
+  filterRef,
+  hotspotMinDensityRef,
+  isHotspotZoomedOutRef,
+  hoveredRouteIdRef,
+  travelRoutesByIdRef,
+  routeFilterMultiplierRef,
+  districtsByCodeRef,
+  comparePrimaryRef,
+  handleSelectProvinceRef,
+  highlightDistrictByCodeRef,
+  markHotspotSliceSynced,
+  setProvinces,
+  setRawGeoJson,
+  setLoadingHotspots,
+  setGeoserverError,
+  setIsHotspotZoomedOut,
+  setSelectedDistrict,
+  setCompareSecondary,
+  setSelectedRouteId,
+  setSelectedRouteBase,
+  setOverlappingRouteIds,
+  setOverlappingHotspots,
+  setSelectedHotspot,
+  setMobileFilterOpen,
+  setContextMenu,
+}: UseMapInstanceParams) {
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>(
+    SATELLITE_TILE_URL ? 'satellite' : 'dark',
+  );
+  const [softwareRendererNotice, setSoftwareRendererNotice] = useState(false);
+
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    setWorkerUrl('/maplibre-gl-worker.mjs');
+
+    if (
+      BASEMAP_PMTILES_URL &&
+      !(globalThis as { __pmtilesReady?: boolean }).__pmtilesReady
+    ) {
+      const protocol = new Protocol();
+      addProtocol('pmtiles', protocol.tile);
+      (globalThis as { __pmtilesReady?: boolean }).__pmtilesReady = true;
+    }
+
+    const softwareWebGL = isSoftwareWebGL();
+    softwareWebGLRef.current = softwareWebGL;
+    const vectorTransitionMs = getMotionDuration(
+      MAP_DEFAULTS.vectorTransitionMs,
+      softwareWebGL,
+    );
+
+    const map = new MapLibreMap({
+      container: mapContainerRef.current,
+      attributionControl: false,
+      dragRotate: false,
+      dragPan: {
+        linearity: 0.25,
+        deceleration: 2200,
+        maxSpeed: 1600,
+      },
+      scrollZoom: {
+        around: 'center',
+      },
+      fadeDuration: softwareWebGL || prefersReducedMotion() ? 0 : 150,
+      maxTileCacheSize: softwareWebGL ? 80 : 150,
+      pixelRatio: softwareWebGL
+        ? 1
+        : typeof window !== 'undefined'
+          ? Math.min(window.devicePixelRatio, 1.5)
+          : 1,
+      style: {
+        version: 8,
+        sources: {
+          ...(BASEMAP_PMTILES_URL
+            ? {
+                [BASEMAP_VECTOR_SOURCE_ID]: {
+                  type: 'vector' as const,
+                  url: `pmtiles://${BASEMAP_PMTILES_URL}`,
+                  attribution: '© OpenStreetMap contributors',
+                },
+              }
+            : {}),
+          ...(SATELLITE_TILE_URL
+            ? {
+                satellite: {
+                  type: 'raster' as const,
+                  tiles: [SATELLITE_TILE_URL],
+                  tileSize: 256,
+                  maxzoom: SATELLITE_TILE_URL.includes('eox.at') ? 14 : 18,
+                  ...(SATELLITE_ATTRIBUTION
+                    ? { attribution: SATELLITE_ATTRIBUTION }
+                    : {}),
+                },
+              }
+            : {}),
+          ...(LABELS_TILE_URL
+            ? {
+                satelliteLabels: {
+                  type: 'raster' as const,
+                  tiles: [buildLabelsTileUrl(DEFAULT_PROVINCE_CODE)],
+                  bounds: [97.34, 5.61, 105.64, 20.47] as [
+                    number,
+                    number,
+                    number,
+                    number,
+                  ],
+                  tileSize: 512,
+                  maxzoom: 16,
+                },
+              }
+            : {}),
+        },
+        layers: [
+          {
+            id: 'background-layer',
+            type: 'background',
+            paint: {
+              'background-color': SATELLITE_TILE_URL ? '#1e293b' : '#0f172a',
+            },
+            layout: {
+              visibility: 'visible',
+            },
+          },
+          ...(BASEMAP_PMTILES_URL
+            ? buildBasemapVectorLayers(
+                SATELLITE_TILE_URL ? 'satellite' : 'dark',
+              )
+            : []),
+          ...(SATELLITE_TILE_URL
+            ? [
+                {
+                  id: 'satellite-layer',
+                  type: 'raster' as const,
+                  source: 'satellite',
+                  paint: {
+                    'raster-opacity': 1,
+                    'raster-fade-duration': 0,
+                  },
+                  layout: {
+                    visibility: 'visible' as const,
+                  },
+                },
+                {
+                  id: 'satellite-scrim-layer',
+                  type: 'background' as const,
+                  paint: {
+                    'background-color': '#09090b',
+                    'background-opacity': 0.36,
+                  },
+                  layout: {
+                    visibility: 'visible' as const,
+                  },
+                },
+              ]
+            : []),
+          ...(LABELS_TILE_URL
+            ? [
+                {
+                  id: 'satellite-labels-layer',
+                  type: 'raster' as const,
+                  source: 'satelliteLabels',
+                },
+              ]
+            : []),
+        ],
+      },
+      center: MAP_DEFAULTS.center,
+      zoom: MAP_DEFAULTS.zoom,
+      minZoom: MAP_DEFAULTS.minZoom,
+      maxZoom: MAP_DEFAULTS.maxZoom,
+      maxBounds: THAILAND_MAX_BOUNDS,
+    });
+
+    map.scrollZoom.setWheelZoomRate(1 / 600);
+    map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    const fitProvinceControl: IControl = {
+      onAdd(m) {
+        const container = document.createElement('div');
+        container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = 'ซูมกลับพอดีจังหวัด';
+        btn.setAttribute('aria-label', 'ซูมกลับพอดีจังหวัด');
+        btn.style.display = 'flex';
+        btn.style.alignItems = 'center';
+        btn.style.justifyContent = 'center';
+        btn.innerHTML =
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
+        btn.onclick = () => {
+          const fc = rawGeoJsonRef.current;
+          const bbox = fc ? computeCollectionBbox(fc) : null;
+          if (bbox) {
+            m.fitBounds(bbox, {
+              padding: getResponsiveMapPadding(),
+              maxZoom: 12.2,
+              duration: getMotionDuration(750, softwareWebGL),
+              bearing: 0,
+              pitch: 0,
+              easing: easeOutCubic,
+            });
+          } else {
+            m.easeTo({
+              bearing: 0,
+              pitch: 0,
+              duration: getMotionDuration(500, softwareWebGL),
+            });
+          }
+        };
+        container.appendChild(btn);
+        return container;
+      },
+      onRemove() {},
+    };
+    map.addControl(fitProvinceControl, 'top-right');
+    map.addControl(new ScaleControl(), 'bottom-left');
+
+    const popup = new Popup({
+      closeButton: false,
+      closeOnClick: true,
+      offset: 18,
+    });
+    popupRef.current = popup;
+
+    map.on('sourcedataloading', (ev) => {
+      const srcId = (ev as { sourceId?: string }).sourceId;
+      if (
+        srcId === 'hotspots-wms' &&
+        activeTabRef.current === 'density' &&
+        densityViewModeRef.current === 'circles'
+      ) {
+        setLoadingHotspots(true);
+      }
+    });
+
+    map.on('sourcedata', (ev) => {
+      const srcId = (ev as { sourceId?: string; isSourceLoaded?: boolean })
+        .sourceId;
+      if (
+        srcId === 'hotspots-wms' &&
+        (ev as { isSourceLoaded?: boolean }).isSourceLoaded
+      ) {
+        setLoadingHotspots(false);
+      }
+    });
+
+    map.on('idle', () => {
+      setLoadingHotspots(false);
+    });
+
+    map.on('error', (ev) => {
+      const srcId = (ev as { sourceId?: string }).sourceId;
+      if (
+        srcId === 'districts-wms' ||
+        srcId === 'hotspots-wms' ||
+        srcId === 'satelliteLabels'
+      ) {
+        failedWmsSourcesRef.current.add(srcId);
+        setGeoserverError(
+          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
+        );
+      }
+    });
+
+    let cleanupInteractions: (() => void) | null = null;
+    const initAbort = new AbortController();
+
+    map.on('load', async () => {
+      if (softwareWebGL) {
+        setSoftwareRendererNotice(true);
+      }
+      try {
+        const cachedProvinces = readSessionCache<ProvinceOption[]>('provinces');
+        if (cachedProvinces && cachedProvinces.length > 0) {
+          setProvinces(cachedProvinces);
+        }
+
+        const initialCacheKey = `${DEFAULT_PROVINCE_CODE}:${DEFAULT_MOBILITY_SLICE.migrationMonth}:present`;
+        const cachedInitial = readSessionCache<
+          FeatureCollection<Geometry, GeoServerDistrictProps>
+        >(`districts:${initialCacheKey}`);
+
+        const initialDistricts: FeatureCollection<
+          Geometry,
+          GeoServerDistrictProps
+        > = cachedInitial
+          ? normalizeDistrictsCollection(cachedInitial)
+          : { type: 'FeatureCollection', features: [] };
+
+        if (cachedInitial) {
+          setBoundedCache(
+            provinceCacheRef.current,
+            initialCacheKey,
+            initialDistricts,
+            CACHE_LIMITS.provinces,
+          );
+        }
+
+        const initialDistrictsWmsUrl = buildDistrictsWmsUrl(
+          DEFAULT_PROVINCE_CODE,
+          'density',
+          'polygon',
+          DEFAULT_DEMOGRAPHIC_FILTER,
+          DEFAULT_MOBILITY_SLICE,
+        );
+        lastWmsUrlsRef.current.districts = initialDistrictsWmsUrl;
+
+        const initialHotspotsWmsUrl = buildHotspotsWmsUrl(
+          DEFAULT_PROVINCE_CODE,
+          1,
+          0,
+          DEFAULT_MOBILITY_SLICE,
+          true,
+          DEFAULT_DEMOGRAPHIC_FILTER,
+        );
+        lastWmsUrlsRef.current.hotspots = initialHotspotsWmsUrl;
+
+        registerMapLayers({
+          map,
+          initialDistrictsWmsUrl,
+          initialHotspotsWmsUrl,
+          vectorTransitionMs,
+        });
+        for (const hlLayer of [
+          'districts-selected-outline',
+          'districts-compare-outline',
+          'travel-routes-hover',
+          'travel-routes-selected',
+          'travel-routes-selected-arrows',
+          'travel-route-endpoints-circle',
+        ]) {
+          if (map.getLayer(hlLayer)) {
+            map.moveLayer(hlLayer);
+          }
+        }
+
+        let lastAppliedRouteOffset: number | null = null;
+        const syncSelectedRouteOffset = (m: MapLibreMap) => {
+          const z = m.getZoom();
+          const zTile = Math.floor(z);
+          const baseOffset =
+            zTile >= 13 ? 4.5 : zTile >= 11 ? 3 : zTile >= 9 ? 1.75 : 0;
+          const stretch = baseOffset > 0 ? Math.pow(2, z - zTile) : 0;
+          const nextOffset = Math.round(baseOffset * stretch * 4) / 4;
+          if (nextOffset === lastAppliedRouteOffset) return;
+          lastAppliedRouteOffset = nextOffset;
+
+          const offsetExpr = [
+            '*',
+            ['coalesce', ['get', 'lane_index'], 0],
+            nextOffset,
+          ] as unknown as ExpressionSpecification;
+          for (const layerId of [
+            'travel-routes-casing',
+            'travel-routes-line',
+            'travel-routes-selected',
+            'travel-routes-hover',
+            'travel-routes-hit',
+          ]) {
+            if (m.getLayer(layerId)) {
+              m.setPaintProperty(layerId, 'line-offset', offsetExpr);
+            }
+          }
+        };
+
+        cleanupInteractions = registerMapInteractions({
+          map,
+          popup,
+          activeTabRef,
+          densityViewModeRef,
+          selectedProvinceCodeRef,
+          mobilitySliceRef,
+          filterRef,
+          hotspotMinDensityRef,
+          isHotspotZoomedOutRef,
+          hoveredRouteIdRef,
+          travelRoutesByIdRef,
+          routeFilterMultiplierRef,
+          districtsByCodeRef,
+          comparePrimaryRef,
+          handleSelectProvinceRef,
+          highlightDistrictByCodeRef,
+          syncSelectedRouteOffset,
+          markHotspotSliceSynced,
+          setIsHotspotZoomedOut,
+          setSelectedDistrict,
+          setCompareSecondary,
+          setSelectedRouteId,
+          setSelectedRouteBase,
+          setOverlappingRouteIds,
+          setOverlappingHotspots,
+          setSelectedHotspot,
+          setMobileFilterOpen,
+          setContextMenu,
+        });
+
+        let didInitialFit = false;
+        map.setPadding(getResponsiveMapPadding());
+
+        if (cachedInitial) {
+          setRawGeoJson(initialDistricts);
+          const initBbox = computeCollectionBbox(initialDistricts);
+          if (
+            initBbox &&
+            selectedProvinceCodeRef.current === DEFAULT_PROVINCE_CODE
+          ) {
+            map.setMaxBounds(buildSoftProvinceBounds(initBbox));
+            map.fitBounds(initBbox, {
+              padding: getResponsiveMapPadding(),
+              maxZoom: 12.2,
+              duration: 0,
+            });
+            didInitialFit = true;
+          }
+        }
+
+        const [provRes, distRes] = await Promise.all([
+          fetchWithRetry(GEOSERVER_PROVINCES_WFS_URL, {
+            signal: initAbort.signal,
+          }),
+          fetchWithRetry(
+            buildDistrictsWfsUrl(DEFAULT_PROVINCE_CODE, DEFAULT_MOBILITY_SLICE),
+            { signal: initAbort.signal },
+          ),
+        ]);
+        if (initAbort.signal.aborted) return;
+
+        if (provRes.ok) {
+          const provJson = (await provRes.json()) as FeatureCollection<
+            Geometry,
+            ProvinceOption
+          >;
+          if (initAbort.signal.aborted) return;
+          const list = provJson.features
+            .map((f) => f.properties)
+            .filter((p) =>
+              (SCOPED_PROVINCE_CODES as readonly string[]).includes(p.pro_code),
+            )
+            .sort((a, b) => a.pro_th.localeCompare(b.pro_th, 'th'));
+          writeSessionCache('provinces', list);
+          setProvinces(list);
+        }
+
+        if (distRes.ok) {
+          const data = (await distRes.json()) as FeatureCollection<
+            Geometry,
+            GeoServerDistrictProps
+          >;
+          if (initAbort.signal.aborted) return;
+          const withCenters = normalizeDistrictsCollection(data);
+          setBoundedCache(
+            provinceCacheRef.current,
+            initialCacheKey,
+            withCenters,
+            CACHE_LIMITS.provinces,
+          );
+          writeSessionCache(`districts:${initialCacheKey}`, withCenters);
+          setRawGeoJson(withCenters);
+          const initBbox = computeCollectionBbox(withCenters);
+          if (
+            initBbox &&
+            selectedProvinceCodeRef.current === DEFAULT_PROVINCE_CODE
+          ) {
+            map.setMaxBounds(buildSoftProvinceBounds(initBbox));
+            if (!didInitialFit) {
+              map.fitBounds(initBbox, {
+                padding: getResponsiveMapPadding(),
+                maxZoom: 12.2,
+                duration: getMotionDuration(900, softwareWebGL),
+                easing: easeOutCubic,
+              });
+              didInitialFit = true;
+            }
+          }
+          setGeoserverError(null);
+        } else if (!cachedInitial) {
+          throw new Error(`GeoServer WFS error (${distRes.status})`);
+        }
+      } catch (err) {
+        if (
+          initAbort.signal.aborted ||
+          (err as { name?: string })?.name === 'AbortError'
+        ) {
+          return;
+        }
+        if (process.env.NODE_ENV !== 'production') {
+          console.error('Error loading GeoServer WFS data:', err);
+        }
+        setGeoserverError(
+          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
+        );
+      }
+    });
+
+    const handleResizePadding = () => {
+      map.setPadding(getResponsiveMapPadding());
+    };
+    window.addEventListener('resize', handleResizePadding);
+
+    mapRef.current = map;
+
+    return () => {
+      initAbort.abort();
+      cleanupInteractions?.();
+      window.removeEventListener('resize', handleResizePadding);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [
+    activeTabRef,
+    comparePrimaryRef,
+    densityViewModeRef,
+    districtsByCodeRef,
+    failedWmsSourcesRef,
+    filterRef,
+    handleSelectProvinceRef,
+    highlightDistrictByCodeRef,
+    hotspotMinDensityRef,
+    hoveredRouteIdRef,
+    isHotspotZoomedOutRef,
+    lastWmsUrlsRef,
+    mapContainerRef,
+    mapRef,
+    markHotspotSliceSynced,
+    mobilitySliceRef,
+    popupRef,
+    provinceCacheRef,
+    rawGeoJsonRef,
+    routeFilterMultiplierRef,
+    selectedProvinceCodeRef,
+    setCompareSecondary,
+    setContextMenu,
+    setGeoserverError,
+    setIsHotspotZoomedOut,
+    setLoadingHotspots,
+    setMobileFilterOpen,
+    setOverlappingHotspots,
+    setOverlappingRouteIds,
+    setProvinces,
+    setRawGeoJson,
+    setSelectedDistrict,
+    setSelectedHotspot,
+    setSelectedRouteBase,
+    setSelectedRouteId,
+    softwareWebGLRef,
+    travelRoutesByIdRef,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const applyBasemap = () => {
+      if (map.getLayer('background-layer')) {
+        map.setPaintProperty(
+          'background-layer',
+          'background-color',
+          basemapMode === 'dark' ? '#0f172a' : '#1e293b',
+        );
+      }
+      const setLayerVisibility = (layerId: string, visible: boolean) => {
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(
+            layerId,
+            'visibility',
+            visible ? 'visible' : 'none',
+          );
+        }
+      };
+
+      for (const layerId of DARK_VECTOR_LAYER_IDS) {
+        setLayerVisibility(layerId, basemapMode === 'dark');
+      }
+      setLayerVisibility('satellite-layer', basemapMode === 'satellite');
+      setLayerVisibility('satellite-scrim-layer', basemapMode === 'satellite');
+      if (map.getLayer('districts-wms-layer')) {
+        map.setPaintProperty(
+          'districts-wms-layer',
+          'raster-opacity',
+          basemapMode === 'satellite' ? 0.7 : 1,
+        );
+      }
+    };
+
+    if (map.isStyleLoaded()) {
+      applyBasemap();
+      return;
+    }
+
+    map.once('styledata', applyBasemap);
+    return () => {
+      map.off('styledata', applyBasemap);
+    };
+  }, [basemapMode, mapRef]);
+
+  return {
+    basemapMode,
+    setBasemapMode,
+    softwareRendererNotice,
+    setSoftwareRendererNotice,
+  };
+}
