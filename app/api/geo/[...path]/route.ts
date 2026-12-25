@@ -4,6 +4,7 @@ import {
   GEOSERVER_WORKSPACE,
   MAP_DEFAULTS,
 } from '../../../config/map.config';
+import { validateGeoProxyQuery } from '../../../utils/geoProxySecurity';
 
 const ALLOWED_UPSTREAM_PATHS = new Set([
   `${GEOSERVER_WORKSPACE}/wms`,
@@ -92,6 +93,11 @@ export async function GET(
   const upstreamPath = (path ?? []).join('/');
   if (!ALLOWED_UPSTREAM_PATHS.has(upstreamPath)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const queryValidationError = validateGeoProxyQuery(req.nextUrl.searchParams);
+  if (queryValidationError) {
+    return NextResponse.json({ error: queryValidationError }, { status: 400 });
   }
 
   const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
