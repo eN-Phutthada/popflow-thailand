@@ -111,6 +111,7 @@ interface UseMapInstanceParams {
   highlightDistrictByCodeRef: MutableRefObject<
     (tamCode: string, sourceId?: string) => Promise<void>
   >;
+  clearHoverPopupRef: MutableRefObject<() => void>;
   markHotspotSliceSynced: (month: string, hour: number) => void;
   setProvinces: Dispatch<SetStateAction<ProvinceOption[]>>;
   setRawGeoJson: Dispatch<
@@ -153,6 +154,7 @@ export function useMapInstance({
   comparePrimaryRef,
   handleSelectProvinceRef,
   highlightDistrictByCodeRef,
+  clearHoverPopupRef,
   markHotspotSliceSynced,
   setProvinces,
   setRawGeoJson,
@@ -525,6 +527,7 @@ export function useMapInstance({
           comparePrimaryRef,
           handleSelectProvinceRef,
           highlightDistrictByCodeRef,
+          clearHoverPopupRef,
           syncSelectedRouteOffset,
           markHotspotSliceSynced,
           setIsHotspotZoomedOut,
@@ -653,6 +656,7 @@ export function useMapInstance({
     };
   }, [
     activeTabRef,
+    clearHoverPopupRef,
     comparePrimaryRef,
     densityViewModeRef,
     districtsByCodeRef,

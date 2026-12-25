@@ -87,6 +87,7 @@ export interface RegisterMapInteractionsParams {
   comparePrimaryRef: MutableRefObject<GeoServerDistrictProps | null>;
   handleSelectProvinceRef: MutableRefObject<(proCode: string) => void>;
   highlightDistrictByCodeRef: MutableRefObject<(tamCode: string) => Promise<void>>;
+  clearHoverPopupRef?: MutableRefObject<() => void>;
   syncSelectedRouteOffset: (m: MapLibreMap) => void;
   markHotspotSliceSynced: (month: string, hour: number) => void;
   setIsHotspotZoomedOut: Dispatch<SetStateAction<boolean>>;
@@ -162,6 +163,7 @@ export function registerMapInteractions({
   comparePrimaryRef,
   handleSelectProvinceRef,
   highlightDistrictByCodeRef,
+  clearHoverPopupRef,
   syncSelectedRouteOffset,
   markHotspotSliceSynced,
   setIsHotspotZoomedOut,
@@ -212,6 +214,10 @@ export function registerMapInteractions({
     }
     hoverPopup.remove();
   };
+
+  if (clearHoverPopupRef) {
+    clearHoverPopupRef.current = clearHoverPopup;
+  }
 
   const trySwitchClickedProvince = async (
     point: { x: number; y: number },
@@ -472,6 +478,9 @@ export function registerMapInteractions({
 
   const onDragStart = () => {
     isDraggingMap = true;
+    if (clearHoverPopupRef) {
+      clearHoverPopupRef.current = () => {};
+    }
     clearHoverPopup();
     setMapCursor('grabbing');
   };
@@ -542,7 +551,10 @@ export function registerMapInteractions({
     setMapCursor(lastHoverCursor);
 
     if (!inThailand || popup.isOpen()) {
-      clearHoverPopup();
+      if (clearHoverPopupRef) {
+      clearHoverPopupRef.current = () => {};
+    }
+    clearHoverPopup();
       return;
     }
 
@@ -604,6 +616,8 @@ export function registerMapInteractions({
               return;
             }
           }
+          hoverPopup.remove();
+          return;
         }
 
         const dUrl = buildDistrictsFeatureInfoUrl(
@@ -663,6 +677,9 @@ export function registerMapInteractions({
     isDraggingMap = false;
     lastHoverCursor = '';
     setMapCursor('');
+    if (clearHoverPopupRef) {
+      clearHoverPopupRef.current = () => {};
+    }
     clearHoverPopup();
     if (hoveredRouteIdRef.current) {
       hoveredRouteIdRef.current = null;
@@ -687,6 +704,9 @@ export function registerMapInteractions({
   };
 
   const onClick = async (e: MapLayerMouseEvent) => {
+    if (clearHoverPopupRef) {
+      clearHoverPopupRef.current = () => {};
+    }
     clearHoverPopup();
     if (wmsClickAbort) wmsClickAbort.abort();
     const controller = new AbortController();
@@ -702,9 +722,20 @@ export function registerMapInteractions({
 
     if (
       currentTab === 'density' &&
-      densityViewModeRef.current === 'circles' &&
-      (await handleHotspotClick(e, proCode, controller.signal))
+      densityViewModeRef.current === 'circles'
     ) {
+      const hitHotspot = await handleHotspotClick(
+        e,
+        proCode,
+        controller.signal,
+      );
+      if (hitHotspot || controller.signal.aborted) return;
+      if (await trySwitchClickedProvince(e.point, proCode, controller.signal)) {
+        return;
+      }
+      setSelectedHotspot(null);
+      setOverlappingHotspots([]);
+      popup.remove();
       return;
     }
 
@@ -721,6 +752,7 @@ export function registerMapInteractions({
 
   const onContextMenu = async (e: MapLayerMouseEvent) => {
     e.preventDefault();
+    clearHoverPopup();
     if (contextMenuAbort) {
       contextMenuAbort.abort();
     }
@@ -736,7 +768,13 @@ export function registerMapInteractions({
     };
     setContextMenu(baseMenu);
 
-    if (activeTabRef.current === 'travel') return;
+    if (
+      activeTabRef.current === 'travel' ||
+      (activeTabRef.current === 'density' &&
+        densityViewModeRef.current === 'circles')
+    ) {
+      return;
+    }
     try {
       const distUrl = buildDistrictsFeatureInfoUrl(
         map,
@@ -790,6 +828,9 @@ export function registerMapInteractions({
     map.off('click', onClick);
     map.off('movestart', onMoveStart);
     map.off('contextmenu', onContextMenu);
+    if (clearHoverPopupRef) {
+      clearHoverPopupRef.current = () => {};
+    }
     clearHoverPopup();
     if (wmsClickAbort) {
       wmsClickAbort.abort();

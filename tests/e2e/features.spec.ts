@@ -308,4 +308,73 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       .click();
     await expect(menu).toBeHidden();
   });
+
+  test('isolates Grid 100m mode from district cards, compare modals, and context menu compare action', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+    await expect(page.getByText(/\d+ ตำบล/).first()).toBeVisible();
+
+    // Open CompareMonthsCard in polygon mode
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('สุเทพ');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'ต.สุเทพ' })).toBeVisible();
+
+    const monthlyRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration_monthly'),
+    );
+    await page.getByRole('button', { name: /เทียบข้ามเดือน/ }).click();
+    await monthlyRes;
+    await expect(
+      page.getByRole('heading', { name: /เทียบข้ามเดือน • ต\.สุเทพ/ }),
+    ).toBeVisible();
+
+    // Switch to Grid 100m mode -> CompareMonthsCard and DistrictDetailCard must close immediately
+    await page.getByRole('button', { name: 'Grid 100 ม.' }).click();
+    await expect(
+      page.getByRole('heading', { name: /เทียบข้ามเดือน • ต\.สุเทพ/ }),
+    ).toBeHidden();
+    await expect(page.getByRole('heading', { name: /^ต\./ })).toBeHidden();
+
+    // Clicking empty map area in Grid 100m mode must NOT open DistrictDetailCard
+    const canvas = page.locator('.maplibregl-canvas');
+    const hotspotClickRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/wms') &&
+        res.url().includes('GetFeatureInfo') &&
+        res.url().includes('mobility_density_grid'),
+    );
+    await canvas.click({ position: { x: 760, y: 400 } });
+    await hotspotClickRes;
+    await expect(page.getByRole('heading', { name: /^ต\./ })).toBeHidden();
+
+    // Right-clicking in Grid 100m mode must NOT show district compare action
+    await canvas.click({ button: 'right', position: { x: 760, y: 400 } });
+    const menu = page.getByRole('menu', { name: 'เมนูคลิกขวาบนแผนที่' });
+    await expect(menu).toBeVisible();
+    await expect(
+      menu.getByRole('menuitem', { name: 'ซูมเข้าบริเวณนี้' }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole('menuitem', { name: /เปรียบเทียบตำบล|เทียบกับ ต\./ }),
+    ).toHaveCount(0);
+
+    await menu
+      .getByRole('menuitem', { name: 'ล้างการเลือก / รีเซ็ตมุมมอง' })
+      .click();
+    await expect(menu).toBeHidden();
+  });
 });

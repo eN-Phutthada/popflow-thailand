@@ -110,6 +110,7 @@ export default function MapView() {
   const hoveredRouteIdRef = useRef<string | null>(null);
   const handleSelectProvinceRef = useRef<(proCode: string) => void>(() => { });
   const clearExternalSelectionsRef = useRef<() => void>(() => { });
+  const clearHoverPopupRef = useRef<() => void>(() => { });
   const highlightDistrictByCodeRef = useRef<
     (tamCode: string, sourceId?: string) => Promise<void>
   >(async () => { });
@@ -350,6 +351,7 @@ export default function MapView() {
     comparePrimaryRef,
     handleSelectProvinceRef,
     highlightDistrictByCodeRef,
+    clearHoverPopupRef,
     markHotspotSliceSynced,
     setProvinces,
     setRawGeoJson,
@@ -631,6 +633,26 @@ export default function MapView() {
         }
         return;
       }
+      if (
+        activeTabRef.current === 'density' &&
+        densityViewModeRef.current === 'circles'
+      ) {
+        setMobileFilterOpen(false);
+        if (district.center_lng && district.center_lat && mapRef.current) {
+          moveCameraSmooth(
+            mapRef.current,
+            {
+              center: [district.center_lng, district.center_lat],
+              padding: { top: 0, bottom: 0, left: 0, right: 0 },
+              zoom: Math.max(mapRef.current.getZoom(), 12.8),
+              duration: 1000,
+              easing: easeOutCubic,
+            },
+            softwareWebGLRef.current,
+          );
+        }
+        return;
+      }
       if (comparePrimaryRef.current) {
         if (district.tam_code !== comparePrimaryRef.current.tam_code) {
           setCompareSecondary(district);
@@ -684,16 +706,20 @@ export default function MapView() {
   const handleDensityViewModeChange = useCallback(
     (mode: 'polygon' | 'circles') => {
       setDensityViewMode(mode);
+      clearHoverPopupRef.current();
+      setContextMenu(null);
+      popupRef.current?.remove();
       if (mode === 'polygon') {
         setIsTimelapsePlaying(false);
-        setSelectedHotspot(null);
+        clearHotspotSelection();
       } else {
         setSelectedDistrict(null);
         setComparePrimary(null);
         setCompareSecondary(null);
+        setCompareMonthsDistrict(null);
       }
     },
-    [setIsTimelapsePlaying, setSelectedHotspot],
+    [clearHotspotSelection, setIsTimelapsePlaying],
   );
 
   const handleCloseDistrict = useCallback(() => setSelectedDistrict(null), []);
@@ -708,11 +734,15 @@ export default function MapView() {
   }, [clearHotspotSelection]);
   const handleSelectDistrictFromHotspot = useCallback(
     (district: GeoServerDistrictProps) => {
+      setIsTimelapsePlaying(false);
       clearHotspotSelection();
+      clearHoverPopupRef.current();
+      popupRef.current?.remove();
+      setDensityViewMode('polygon');
       setSelectedDistrict(district);
       void highlightDistrictByCode(district.tam_code);
     },
-    [clearHotspotSelection, highlightDistrictByCode],
+    [clearHotspotSelection, highlightDistrictByCode, setIsTimelapsePlaying],
   );
 
   const { searchingCoord, coordSearchError, handleSelectCoordinate } =
@@ -969,6 +999,8 @@ export default function MapView() {
   );
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
+  const isGridCirclesMode =
+    activeTab === 'density' && densityViewMode === 'circles';
 
   const selectedFilteredPop = activeSelectedDistrict
     ? computeFilteredPopulation(activeSelectedDistrict, filter)
@@ -1102,7 +1134,7 @@ export default function MapView() {
             onClose={handleCloseRanking}
           />
         </div>
-      ) : compareMonthsDistrict ? (
+      ) : !isGridCirclesMode && compareMonthsDistrict ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
           <CompareMonthsCard
             district={compareMonthsDistrict}
@@ -1117,7 +1149,7 @@ export default function MapView() {
             onClose={handleCloseCompareMonths}
           />
         </div>
-      ) : comparePrimary ? (
+      ) : !isGridCirclesMode && comparePrimary ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
           <CompareDistrictsCard
             primary={comparePrimary}
