@@ -5,10 +5,25 @@ import { chromium } from '@playwright/test';
 
 const argv = process.argv.slice(2);
 
+const VALID_SECTIONS = [
+  'global',
+  'tab1',
+  'compare',
+  'tab2',
+  'tab3',
+  'responsive',
+];
+
+const DESKTOP_SECTIONS = ['global', 'tab1', 'compare', 'tab2', 'tab3'];
+
 function parseArgs(args) {
   let url = 'http://localhost:3000';
   let lang = 'both';
   let allViewports = false;
+  let onlyResponsive = false;
+  let viewport = null;
+  let sections = null;
+  let parallel = false;
   let headed = false;
 
   for (const arg of args) {
@@ -23,6 +38,43 @@ function parseArgs(args) {
       }
     } else if (arg === '--all-viewports') {
       allViewports = true;
+    } else if (arg === '--only-responsive') {
+      onlyResponsive = true;
+    } else if (arg.startsWith('--viewport=')) {
+      const val = arg.slice('--viewport='.length).toLowerCase();
+      if (
+        val === 'all' ||
+        val === 'desktop' ||
+        val === 'mobile' ||
+        val === 'landscape'
+      ) {
+        viewport = val;
+      } else {
+        throw new Error(
+          `Invalid --viewport value "${val}". Expected all|desktop|mobile|landscape.`,
+        );
+      }
+    } else if (arg.startsWith('--section=')) {
+      const rawList = arg
+        .slice('--section='.length)
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (rawList.length === 0) {
+        throw new Error(
+          `Empty --section value. Expected one or more of: ${VALID_SECTIONS.join(', ')}.`,
+        );
+      }
+      for (const item of rawList) {
+        if (!VALID_SECTIONS.includes(item)) {
+          throw new Error(
+            `Invalid --section "${item}". Expected one or more of: ${VALID_SECTIONS.join(', ')}.`,
+          );
+        }
+      }
+      sections = [...new Set([...(sections ?? []), ...rawList])];
+    } else if (arg === '--parallel') {
+      parallel = true;
     } else if (arg === '--headed') {
       headed = true;
     } else if (arg === '--help' || arg === '-h') {
@@ -31,17 +83,86 @@ function parseArgs(args) {
           'Usage: node scripts/ui-button-audit.mjs [options]',
           '',
           'Options:',
-          '  --url=<url>        Base URL to audit (default: http://localhost:3000)',
-          '  --lang=both|th|en  Languages to audit (default: both)',
-          '  --all-viewports    Also run Mobile Portrait (390x844) & Short Landscape (667x375)',
-          '  --headed           Show live browser window while auditing',
+          '  --url=<url>                         Base URL to audit (default: http://localhost:3000)',
+          '  --lang=both|th|en                   Languages to audit (default: both)',
+          '  --all-viewports                     Run Desktop (1440x900) + Mobile (390x844) + Landscape (667x375)',
+          '  --only-responsive                   Skip Desktop and run only 390x844 & 667x375',
+          '  --viewport=all|desktop|mobile|landscape',
+          '                                      Target a specific viewport set',
+          '  --section=<name[,name...]>          Run specific self-contained sections:',
+          '                                      global, tab1, compare, tab2, tab3, responsive',
+          '  --parallel                          Run TH & EN locales concurrently (opt-in)',
+          '  --headed                            Show live browser window while auditing',
         ].join('\n'),
       );
       process.exit(0);
+    } else {
+      throw new Error(`Unknown option "${arg}". Run with --help to see options.`);
     }
   }
 
-  return { url, lang, allViewports, headed };
+  // Resolve target viewports cleanly
+  let runDesktop = true;
+  let responsiveViewports = [];
+
+  if (onlyResponsive) {
+    runDesktop = false;
+    responsiveViewports = [
+      { key: 'mobile', width: 390, height: 844 },
+      { key: 'landscape', width: 667, height: 375 },
+    ];
+  } else if (viewport === 'all' || allViewports) {
+    runDesktop = true;
+    responsiveViewports = [
+      { key: 'mobile', width: 390, height: 844 },
+      { key: 'landscape', width: 667, height: 375 },
+    ];
+  } else if (viewport === 'mobile') {
+    runDesktop = false;
+    responsiveViewports = [{ key: 'mobile', width: 390, height: 844 }];
+  } else if (viewport === 'landscape') {
+    runDesktop = false;
+    responsiveViewports = [{ key: 'landscape', width: 667, height: 375 }];
+  } else if (viewport === 'desktop') {
+    runDesktop = true;
+    responsiveViewports = [];
+  }
+
+  // Reconcile --section with viewport flags
+  let activeDesktopSections = runDesktop ? [...DESKTOP_SECTIONS] : [];
+  if (sections) {
+    const requestedDesktop = sections.filter((s) =>
+      DESKTOP_SECTIONS.includes(s),
+    );
+    const requestedResponsive = sections.includes('responsive');
+    runDesktop = requestedDesktop.length > 0 && !onlyResponsive && viewport !== 'mobile' && viewport !== 'landscape';
+    activeDesktopSections = runDesktop ? requestedDesktop : [];
+    if (requestedResponsive && responsiveViewports.length === 0) {
+      responsiveViewports = [
+        { key: 'mobile', width: 390, height: 844 },
+        { key: 'landscape', width: 667, height: 375 },
+      ];
+    } else if (!requestedResponsive) {
+      responsiveViewports = [];
+    }
+  }
+
+  return {
+    url,
+    lang,
+    allViewports: runDesktop && responsiveViewports.length === 2,
+    onlyResponsive,
+    viewport: viewport ?? (allViewports ? 'all' : onlyResponsive ? 'responsive' : 'desktop'),
+    sections: sections ?? [
+      ...activeDesktopSections,
+      ...(responsiveViewports.length > 0 ? ['responsive'] : []),
+    ],
+    runDesktop,
+    activeDesktopSections,
+    responsiveViewports,
+    parallel,
+    headed,
+  };
 }
 
 function formatTimestampDir(date) {
@@ -189,9 +310,56 @@ function assert(condition, message) {
   }
 }
 
-async function waitForSettle(page, ms = 350) {
-  await page.waitForLoadState('networkidle', { timeout: 1200 }).catch(() => {});
-  await page.waitForTimeout(ms);
+async function waitForSettle(
+  page,
+  {
+    waitForNetwork = false,
+    networkTimeoutMs = 800,
+    maxAnimTimeoutMs = 350,
+    fallbackMs = 260,
+    minPaintMs = 50,
+  } = {},
+) {
+  if (waitForNetwork) {
+    await page
+      .waitForLoadState('networkidle', { timeout: networkTimeoutMs })
+      .catch(() => {});
+  }
+
+  // Wait 2 rAFs + any finite CSS transitions/animations (e.g. 200ms SegmentedPillSwitch)
+  // while ignoring infinite spinners/pulses.
+  const settledViaApi = await page
+    .evaluate(async (capMs) => {
+      const raf = () =>
+        new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      await raf();
+      await raf();
+      if (typeof document.getAnimations !== 'function') return false;
+
+      const finiteAnims = document.getAnimations().filter((anim) => {
+        if (anim.playState === 'finished' || anim.playState === 'idle') {
+          return false;
+        }
+        const timing = anim.effect?.getTiming?.();
+        return Boolean(timing && timing.iterations !== Infinity);
+      });
+
+      if (finiteAnims.length > 0) {
+        await Promise.race([
+          Promise.allSettled(finiteAnims.map((a) => a.finished)),
+          new Promise((resolve) => setTimeout(resolve, capMs)),
+        ]);
+        await raf();
+      }
+      return true;
+    }, maxAnimTimeoutMs)
+    .catch(() => false);
+
+  if (!settledViaApi) {
+    await page.waitForTimeout(fallbackMs);
+  } else if (minPaintMs > 0) {
+    await page.waitForTimeout(minPaintMs);
+  }
 }
 
 function buildReportHtml(summary) {
@@ -348,8 +516,12 @@ function buildReportHtml(summary) {
 </html>`;
 }
 
-async function runDesktopAudit(context, { baseUrl, locale, runStep }) {
+async function runDesktopAudit(
+  context,
+  { baseUrl, locale, sections, runStep },
+) {
   const s = UI_STRINGS[locale];
+  const sectionSet = new Set(sections);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -378,13 +550,14 @@ async function runDesktopAudit(context, { baseUrl, locale, runStep }) {
     }
   });
 
-  const step = (slug, name, fn) =>
+  const step = (slug, name, fn, settleOptions = {}) =>
     runStep({
       page,
       locale,
       viewport: '1440x900',
       slug: `${locale}-${slug}`,
       name: `[${locale.toUpperCase()}] ${name}`,
+      settleOptions,
       resetCollectors: () => {
         stepPageErrors = [];
         stepConsoleErrors = [];
@@ -398,503 +571,353 @@ async function runDesktopAudit(context, { baseUrl, locale, runStep }) {
       fn,
     });
 
+  const loadInitialPage = async () => {
+    const initialWfs = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+      { timeout: 15000 },
+    );
+    await page.goto(`${baseUrl}/?lang=${locale}`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await initialWfs;
+    await page.locator(`html[lang="${locale}"]`).waitFor({ timeout: 5000 });
+    await page.locator('canvas').first().evaluate((el) => {
+      el.setAttribute('data-audit-canvas', 'alive');
+    });
+  };
+
   try {
     // 1. Global / Chrome
-    await step('initial-load', 'Initial load & map canvas ready', async () => {
-      const initialWfs = page.waitForResponse(
-        (res) =>
-          res.url().includes('/api/geo/geonext/ows') &&
-          res.url().includes('mobility_migration') &&
-          res.ok(),
-        { timeout: 15000 },
+    if (sectionSet.has('global')) {
+      await step('initial-load', 'Initial load & map canvas ready', loadInitialPage, {
+        waitForNetwork: true,
+        networkTimeoutMs: 900,
+        minPaintMs: 120,
+      });
+
+      await step('info-modal-open', 'Open DataDictionaryModal (i)', async () => {
+        await page.getByRole('button', { name: s.aboutBtn }).click();
+        await page
+          .getByRole('dialog', { name: s.aboutDialog })
+          .waitFor({ state: 'visible', timeout: 5000 });
+      });
+
+      await step('info-modal-close', 'Close DataDictionaryModal', async () => {
+        await page.getByRole('button', { name: s.aboutClose }).click();
+        await page
+          .getByRole('dialog', { name: s.aboutDialog })
+          .waitFor({ state: 'hidden', timeout: 5000 });
+      });
+
+      await step(
+        'lang-toggle-live',
+        'Live TH <-> EN toggle without canvas remount',
+        async () => {
+          await page
+            .getByRole('group', { name: s.langGroup })
+            .getByRole('button', { name: s.otherLang, exact: true })
+            .click();
+          await page
+            .locator(`html[lang="${s.otherLang}"]`)
+            .waitFor({ timeout: 5000 });
+          const alive1 = await page
+            .locator('canvas')
+            .first()
+            .getAttribute('data-audit-canvas');
+          assert(alive1 === 'alive', 'Map canvas remounted after locale switch');
+
+          // Switch back to audited locale
+          await page
+            .getByRole('group', { name: s.otherLangGroup })
+            .getByRole('button', { name: locale, exact: true })
+            .click();
+          await page
+            .locator(`html[lang="${locale}"]`)
+            .waitFor({ timeout: 5000 });
+          const alive2 = await page
+            .locator('canvas')
+            .first()
+            .getAttribute('data-audit-canvas');
+          assert(alive2 === 'alive', 'Map canvas remounted after switching back');
+        },
+        { waitForNetwork: true, networkTimeoutMs: 600 },
       );
-      await page.goto(`${baseUrl}/?lang=${locale}`, {
-        waitUntil: 'domcontentloaded',
-      });
-      await initialWfs;
-      await page.locator(`html[lang="${locale}"]`).waitFor({ timeout: 5000 });
-      await page.locator('canvas').first().evaluate((el) => {
-        el.setAttribute('data-audit-canvas', 'alive');
-      });
-    });
 
-    await step('info-modal-open', 'Open DataDictionaryModal (i)', async () => {
-      await page.getByRole('button', { name: s.aboutBtn }).click();
-      await page
-        .getByRole('dialog', { name: s.aboutDialog })
-        .waitFor({ state: 'visible', timeout: 5000 });
-    });
-
-    await step('info-modal-close', 'Close DataDictionaryModal', async () => {
-      await page.getByRole('button', { name: s.aboutClose }).click();
-      await page
-        .getByRole('dialog', { name: s.aboutDialog })
-        .waitFor({ state: 'hidden', timeout: 5000 });
-    });
-
-    await step(
-      'lang-toggle-live',
-      'Live TH <-> EN toggle without canvas remount',
-      async () => {
-        await page
-          .getByRole('group', { name: s.langGroup })
-          .getByRole('button', { name: s.otherLang, exact: true })
-          .click();
-        await page
-          .locator(`html[lang="${s.otherLang}"]`)
-          .waitFor({ timeout: 5000 });
-        const alive1 = await page
-          .locator('canvas')
-          .first()
-          .getAttribute('data-audit-canvas');
-        assert(alive1 === 'alive', 'Map canvas remounted after locale switch');
-
-        // Switch back to audited locale
-        await page
-          .getByRole('group', { name: s.otherLangGroup })
-          .getByRole('button', { name: locale, exact: true })
-          .click();
-        await page
-          .locator(`html[lang="${locale}"]`)
-          .waitFor({ timeout: 5000 });
-        const alive2 = await page
-          .locator('canvas')
-          .first()
-          .getAttribute('data-audit-canvas');
-        assert(alive2 === 'alive', 'Map canvas remounted after switching back');
-      },
-    );
-
-    await step('basemap-dark', 'Switch Basemap to Dark', async () => {
-      const darkBtn = page.getByRole('button', {
-        name: s.basemapDark,
-        exact: true,
-      });
-      await darkBtn.click();
-      assert(
-        (await darkBtn.getAttribute('aria-pressed')) === 'true',
-        'Dark basemap button did not become active',
+      await step(
+        'basemap-dark',
+        'Switch Basemap to Dark',
+        async () => {
+          const darkBtn = page.getByRole('button', {
+            name: s.basemapDark,
+            exact: true,
+          });
+          await darkBtn.click();
+          assert(
+            (await darkBtn.getAttribute('aria-pressed')) === 'true',
+            'Dark basemap button did not become active',
+          );
+        },
+        { minPaintMs: 120 },
       );
-    });
 
-    await step('basemap-satellite', 'Switch Basemap to Satellite', async () => {
-      const satBtn = page.getByRole('button', {
-        name: s.basemapSatellite,
-        exact: true,
-      });
-      await satBtn.click();
-      assert(
-        (await satBtn.getAttribute('aria-pressed')) === 'true',
-        'Satellite basemap button did not become active',
+      await step(
+        'basemap-satellite',
+        'Switch Basemap to Satellite',
+        async () => {
+          const satBtn = page.getByRole('button', {
+            name: s.basemapSatellite,
+            exact: true,
+          });
+          await satBtn.click();
+          assert(
+            (await satBtn.getAttribute('aria-pressed')) === 'true',
+            'Satellite basemap button did not become active',
+          );
+        },
+        { waitForNetwork: true, networkTimeoutMs: 600 },
       );
-    });
 
-    await step('zoom-controls', 'Map Zoom In (+), Zoom Out (-), and Fit Province', async () => {
-      await page.locator('.maplibregl-ctrl-zoom-in').click();
-      await page.waitForTimeout(200);
-      await page.locator('.maplibregl-ctrl-zoom-out').click();
-      await page.waitForTimeout(200);
-      await page.getByRole('button', { name: s.fitProvince }).click();
-    });
+      await step(
+        'zoom-controls',
+        'Map Zoom In (+), Zoom Out (-), and Fit Province',
+        async () => {
+          await page.locator('.maplibregl-ctrl-zoom-in').click();
+          await page.waitForTimeout(120);
+          await page.locator('.maplibregl-ctrl-zoom-out').click();
+          await page.waitForTimeout(120);
+          await page.getByRole('button', { name: s.fitProvince }).click();
+        },
+        { minPaintMs: 120 },
+      );
+    } else {
+      // Bootstrap initial page silently when running a targeted section without 'global'
+      await loadInitialPage();
+      await waitForSettle(page, { waitForNetwork: true, networkTimeoutMs: 700 });
+    }
 
     // 2. Tab 1 (Population)
-    await step('province-lamphun', 'Select Province: Lamphun', async () => {
-      const btn = page
-        .getByRole('button', { name: s.provLamphun, exact: true })
-        .first();
-      await btn.click();
-      assert(
-        (await btn.getAttribute('aria-pressed')) === 'true',
-        'Lamphun button not active',
+    if (sectionSet.has('tab1')) {
+      await step(
+        'province-lamphun',
+        'Select Province: Lamphun',
+        async () => {
+          const btn = page
+            .getByRole('button', { name: s.provLamphun, exact: true })
+            .first();
+          await btn.click();
+          assert(
+            (await btn.getAttribute('aria-pressed')) === 'true',
+            'Lamphun button not active',
+          );
+        },
+        { waitForNetwork: true, networkTimeoutMs: 700 },
       );
-    });
 
-    await step('province-roiet', 'Select Province: Roi Et', async () => {
-      const btn = page
-        .getByRole('button', { name: s.provRoiEt, exact: true })
-        .first();
-      await btn.click();
-      assert(
-        (await btn.getAttribute('aria-pressed')) === 'true',
-        'Roi Et button not active',
+      await step(
+        'province-roiet',
+        'Select Province: Roi Et',
+        async () => {
+          const btn = page
+            .getByRole('button', { name: s.provRoiEt, exact: true })
+            .first();
+          await btn.click();
+          assert(
+            (await btn.getAttribute('aria-pressed')) === 'true',
+            'Roi Et button not active',
+          );
+        },
+        { waitForNetwork: true, networkTimeoutMs: 700 },
       );
-    });
 
-    await step(
-      'grid-100m-hotspot',
-      'Switch to Lamphun 100m Grid & open HotspotDetailCard',
-      async () => {
-        await page
-          .getByRole('button', { name: s.provLamphun, exact: true })
-          .first()
-          .click();
-        await page
-          .getByRole('button', { name: s.viewGrid, exact: true })
-          .click();
-        await page
-          .getByRole('button', { name: s.top10Btn, exact: true })
-          .click();
-        await page
-          .getByRole('heading', { name: s.top10HotspotsTitle })
-          .waitFor({ state: 'visible', timeout: 8000 });
-        const firstHotspotBtn = page
-          .getByRole('heading', { name: s.top10HotspotsTitle })
-          .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-          .locator('button')
-          .filter({ hasText: /#1/ })
-          .first();
-        await firstHotspotBtn.waitFor({ state: 'visible', timeout: 10000 });
-        await firstHotspotBtn.click();
-        await page
-          .getByRole('button', { name: s.closeHotspot })
-          .waitFor({ state: 'visible', timeout: 8000 });
-      },
-    );
+      await step(
+        'grid-100m-hotspot',
+        'Switch to Lamphun 100m Grid & open HotspotDetailCard',
+        async () => {
+          await page
+            .getByRole('button', { name: s.provLamphun, exact: true })
+            .first()
+            .click();
+          await page
+            .getByRole('button', { name: s.viewGrid, exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: s.top10Btn, exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: s.top10HotspotsTitle })
+            .waitFor({ state: 'visible', timeout: 8000 });
+          const firstHotspotBtn = page
+            .getByRole('heading', { name: s.top10HotspotsTitle })
+            .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+            .locator('button')
+            .filter({ hasText: /#1/ })
+            .first();
+          await firstHotspotBtn.waitFor({ state: 'visible', timeout: 10000 });
+          await firstHotspotBtn.click();
+          await page
+            .getByRole('button', { name: s.closeHotspot })
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+        { waitForNetwork: true, networkTimeoutMs: 800 },
+      );
 
-    await step(
-      'return-chiangmai-polygon',
-      'Close HotspotDetailCard & return to Chiang Mai Subdistrict',
-      async () => {
-        await page.getByRole('button', { name: s.closeHotspot }).click();
-        await page
-          .getByRole('button', { name: s.viewPolygon, exact: true })
-          .click();
-        await page
-          .getByRole('button', { name: s.provChiangMai, exact: true })
-          .first()
-          .click();
-        await page
-          .getByRole('button', { name: s.provChiangMai, exact: true })
-          .first()
-          .waitFor({ state: 'visible' });
-      },
-    );
+      await step(
+        'return-chiangmai-polygon',
+        'Close HotspotDetailCard & return to Chiang Mai Subdistrict',
+        async () => {
+          await page.getByRole('button', { name: s.closeHotspot }).click();
+          await page
+            .getByRole('button', { name: s.viewPolygon, exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: s.provChiangMai, exact: true })
+            .first()
+            .click();
+          await page
+            .getByRole('button', { name: s.provChiangMai, exact: true })
+            .first()
+            .waitFor({ state: 'visible' });
+        },
+        { waitForNetwork: true, networkTimeoutMs: 700 },
+      );
 
-    await step(
-      'search-cross-lang-select',
-      'Cross-language search & select Suthep',
-      async () => {
-        const input = page.locator('#filter-search');
-        await input.click();
-        await input.fill(s.crossSearchQuery);
-        await page
-          .getByRole('option', { name: s.suthepOptionRe })
-          .first()
-          .click();
-        await page
-          .getByRole('heading', { name: s.suthepHeading, exact: true })
-          .waitFor({ state: 'visible', timeout: 8000 });
-      },
-    );
+      await step(
+        'search-cross-lang-select',
+        'Cross-language search & select Suthep',
+        async () => {
+          const input = page.locator('#filter-search');
+          await input.click();
+          await input.fill(s.crossSearchQuery);
+          await page
+            .getByRole('option', { name: s.suthepOptionRe })
+            .first()
+            .click();
+          await page
+            .getByRole('heading', { name: s.suthepHeading, exact: true })
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+      );
 
-    await step('search-clear', 'Clear search input button', async () => {
-      await page.getByRole('button', { name: s.clearSearch }).click();
-      const val = await page.locator('#filter-search').inputValue();
-      assert(val === '', `Expected empty search input, got "${val}"`);
-    });
+      await step('search-clear', 'Clear search input button', async () => {
+        await page.getByRole('button', { name: s.clearSearch }).click();
+        const val = await page.locator('#filter-search').inputValue();
+        assert(val === '', `Expected empty search input, got "${val}"`);
+      });
 
-    await step('more-filters-open', 'Open More Filters panel', async () => {
-      await page.getByRole('button', { name: s.moreBtn }).click();
-      await page
-        .getByText(s.moreTitle, { exact: true })
-        .waitFor({ state: 'visible', timeout: 5000 });
-      await page
-        .getByText(s.moreAllIncluded)
-        .first()
-        .waitFor({ state: 'visible', timeout: 5000 });
-    });
-
-    await step(
-      'more-filters-toggle-and-only',
-      'Toggle chip + Only quick-isolate + All restore',
-      async () => {
-        await page.locator('label', { hasText: s.moreFemale }).click();
-        assert(
-          !(await page.locator('#demographic-gender-female').isChecked()),
-          'Female checkbox should be unchecked',
-        );
-        const age18Wrap = page
-          .locator('label', { hasText: s.moreAge18 })
-          .locator('..');
-        await age18Wrap.hover();
-        await page.getByRole('button', { name: s.moreOnlyAge18 }).click();
-        assert(
-          await page.locator('#demographic-age-age18To25').isChecked(),
-          '18-25 should remain checked after Only',
-        );
-        assert(
-          !(await page.locator('#demographic-age-ageLessthan18').isChecked()),
-          '<18 should be unchecked after Only',
-        );
-      },
-    );
-
-    await step(
-      'more-filters-all-and-close',
-      'Restore age group via All & close More Filters (X)',
-      async () => {
-        const allButtons = page.getByRole('button', {
-          name: s.moreAllBtn,
-          exact: true,
-        });
-        await allButtons.last().click();
-        assert(
-          await page.locator('#demographic-age-ageLessthan18').isChecked(),
-          '<18 should be re-checked after group All',
-        );
-        await page.getByRole('button', { name: s.moreClose }).click();
+      await step('more-filters-open', 'Open More Filters panel', async () => {
+        await page.getByRole('button', { name: s.moreBtn }).click();
         await page
           .getByText(s.moreTitle, { exact: true })
-          .waitFor({ state: 'hidden', timeout: 5000 });
-      },
-    );
-
-    await step('filter-reset', 'Reset active filters via Reset button', async () => {
-      const resetBtn = page.getByRole('button', { name: s.resetBtn });
-      await resetBtn.waitFor({ state: 'visible', timeout: 5000 });
-      await resetBtn.click();
-      await resetBtn.waitFor({ state: 'hidden', timeout: 5000 });
-    });
-
-    await step(
-      'ranking-open-select',
-      'Open Top 10 Ranking & select #1 subdistrict',
-      async () => {
-        await page
-          .getByRole('button', { name: s.top10Btn, exact: true })
-          .click();
-        await page
-          .getByRole('heading', { name: s.top10DistrictsTitle })
           .waitFor({ state: 'visible', timeout: 5000 });
         await page
-          .getByRole('heading', { name: s.top10DistrictsTitle })
-          .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-          .locator('button', { hasText: s.suthepHeading })
+          .getByText(s.moreAllIncluded)
           .first()
-          .click();
-        await page
-          .getByRole('heading', { name: s.suthepHeading, exact: true })
           .waitFor({ state: 'visible', timeout: 5000 });
-      },
-    );
+      });
 
-    await step(
-      'ranking-highlight-close',
-      'Re-open Top 10 Ranking, verify selected highlight & close',
-      async () => {
-        await page
-          .getByRole('button', { name: s.top10Btn, exact: true })
-          .click();
-        await page
-          .locator('button[aria-current="true"]', { hasText: s.suthepHeading })
-          .waitFor({ state: 'visible', timeout: 5000 });
-        await page.getByRole('button', { name: s.top10Close }).click();
-        await page
-          .getByRole('heading', { name: s.suthepHeading, exact: true })
-          .waitFor({ state: 'visible', timeout: 5000 });
-      },
-    );
+      await step(
+        'more-filters-toggle-and-only',
+        'Toggle chip + Only quick-isolate + All restore',
+        async () => {
+          await page.locator('label', { hasText: s.moreFemale }).click();
+          assert(
+            !(await page.locator('#demographic-gender-female').isChecked()),
+            'Female checkbox should be unchecked',
+          );
+          const age18Wrap = page
+            .locator('label', { hasText: s.moreAge18 })
+            .locator('..');
+          await age18Wrap.hover();
+          await page.getByRole('button', { name: s.moreOnlyAge18 }).click();
+          assert(
+            await page.locator('#demographic-age-age18To25').isChecked(),
+            '18-25 should remain checked after Only',
+          );
+          assert(
+            !(await page.locator('#demographic-age-ageLessthan18').isChecked()),
+            '<18 should be unchecked after Only',
+          );
+        },
+      );
+
+      await step(
+        'more-filters-all-and-close',
+        'Restore age group via All & close More Filters (X)',
+        async () => {
+          const allButtons = page.getByRole('button', {
+            name: s.moreAllBtn,
+            exact: true,
+          });
+          await allButtons.last().click();
+          assert(
+            await page.locator('#demographic-age-ageLessthan18').isChecked(),
+            '<18 should be re-checked after group All',
+          );
+          await page.getByRole('button', { name: s.moreClose }).click();
+          await page
+            .getByText(s.moreTitle, { exact: true })
+            .waitFor({ state: 'hidden', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'filter-reset',
+        'Reset active filters via Reset button',
+        async () => {
+          const resetBtn = page.getByRole('button', { name: s.resetBtn });
+          await resetBtn.waitFor({ state: 'visible', timeout: 5000 });
+          await resetBtn.click();
+          await resetBtn.waitFor({ state: 'hidden', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'ranking-open-select',
+        'Open Top 10 Ranking & select #1 subdistrict',
+        async () => {
+          await page
+            .getByRole('button', { name: s.top10Btn, exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: s.top10DistrictsTitle })
+            .waitFor({ state: 'visible', timeout: 5000 });
+          await page
+            .getByRole('heading', { name: s.top10DistrictsTitle })
+            .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+            .locator('button', { hasText: s.suthepHeading })
+            .first()
+            .click();
+          await page
+            .getByRole('heading', { name: s.suthepHeading, exact: true })
+            .waitFor({ state: 'visible', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'ranking-highlight-close',
+        'Re-open Top 10 Ranking, verify selected highlight & close',
+        async () => {
+          await page
+            .getByRole('button', { name: s.top10Btn, exact: true })
+            .click();
+          await page
+            .locator('button[aria-current="true"]', { hasText: s.suthepHeading })
+            .waitFor({ state: 'visible', timeout: 5000 });
+          await page.getByRole('button', { name: s.top10Close }).click();
+          await page
+            .getByRole('heading', { name: s.suthepHeading, exact: true })
+            .waitFor({ state: 'visible', timeout: 5000 });
+        },
+      );
+    }
 
     // 3. Detail & Compare
-    await step(
-      'monthly-sparkline-click',
-      'Click MonthlySparkline point to switch month',
-      async () => {
-        const sepBtn = page
-          .locator('button[aria-label]')
-          .filter({ has: page.locator('span') })
-          .and(page.getByRole('button', { name: s.sparklineTargetRe }))
-          .first();
-        await sepBtn.waitFor({ state: 'visible', timeout: 8000 });
-        await sepBtn.click();
-      },
-    );
-
-    await step(
-      'compare-months-open',
-      'Open CompareMonthsCard from DistrictDetailCard',
-      async () => {
-        await page
-          .getByRole('button', { name: s.compareMonthsBtn, exact: true })
-          .click();
-        await page
-          .getByRole('button', { name: s.compareMonthsClose })
-          .waitFor({ state: 'visible', timeout: 8000 });
-      },
-    );
-
-    await step('compare-months-close', 'Close CompareMonthsCard', async () => {
-      await page.getByRole('button', { name: s.compareMonthsClose }).click();
-      await page
-        .getByRole('heading', { name: s.suthepHeading, exact: true })
-        .waitFor({ state: 'visible', timeout: 5000 });
-    });
-
-    await step(
-      'compare-subdistrict-banner',
-      'Start Compare Subdistrict & verify floating map hint pill',
-      async () => {
-        await page
-          .getByRole('button', { name: s.compareDistrictBtn, exact: true })
-          .click();
-        await page
-          .getByText(s.comparePickHint)
-          .waitFor({ state: 'visible', timeout: 5000 });
-      },
-    );
-
-    await step(
-      'compare-subdistrict-select',
-      'Select 2nd subdistrict & inspect CompareDistrictsCard',
-      async () => {
-        const sel = page.locator('#compare-secondary-district');
-        await sel.waitFor({ state: 'visible', timeout: 5000 });
-        await sel.click();
-        const firstOpt = page.getByRole('option').first();
-        await firstOpt.waitFor({ state: 'visible', timeout: 5000 });
-        await firstOpt.click();
-        await page
-          .getByText(s.comparePickHint)
-          .waitFor({ state: 'hidden', timeout: 5000 });
-      },
-    );
-
-    await step(
-      'compare-subdistrict-close',
-      'Close CompareDistrictsCard',
-      async () => {
-        await page.getByRole('button', { name: s.compareClose }).click();
-        await page
-          .locator('#compare-secondary-district')
-          .waitFor({ state: 'hidden', timeout: 5000 });
-      },
-    );
-
-    await step(
-      'context-menu-open-reset',
-      'Right-click map canvas -> MapContextMenu -> Reset view',
-      async () => {
-        const canvas = page.locator('canvas').first();
-        const box = await canvas.boundingBox();
-        assert(box !== null, 'Canvas bounding box unavailable');
-        await page.mouse.click(
-          box.x + box.width * 0.5,
-          box.y + box.height * 0.5,
-          { button: 'right' },
-        );
-        await page
-          .getByRole('menu', { name: s.contextMenuLabel })
-          .waitFor({ state: 'visible', timeout: 5000 });
-      },
-    );
-
-    await step(
-      'context-menu-reset-action',
-      'Click Reset view inside MapContextMenu',
-      async () => {
-        await page
-          .getByRole('menuitem', { name: s.contextResetView })
-          .click();
-        await page
-          .getByRole('menu', { name: s.contextMenuLabel })
-          .waitFor({ state: 'hidden', timeout: 5000 });
-      },
-    );
-
-    // 4. Tab 2 (Travel Flows)
-    await step('tab-travel', 'Switch to Tab 2 (Travel Flows)', async () => {
-      const odRes = page.waitForResponse(
-        (res) =>
-          res.url().includes('/api/geo/geonext/ows') &&
-          res.url().includes('mobility_od_trips') &&
-          res.ok(),
-        { timeout: 15000 },
-      );
-      await page.getByRole('button', { name: s.tabTravelRe }).click();
-      await odRes;
-    });
-
-    await step(
-      'travel-route-limits',
-      'Cycle Route Limit (Top 80 -> All -> Top 30)',
-      async () => {
-        await page.getByRole('button', { name: s.top80, exact: true }).click();
-        await page
-          .getByRole('button', { name: s.allLabel, exact: true })
-          .click();
-        await page.getByRole('button', { name: s.top30, exact: true }).click();
-      },
-    );
-
-    await step(
-      'travel-timeline-tick',
-      'Click 12:00 tick on Time-Lapse slider',
-      async () => {
-        await page.getByRole('button', { name: s.tick12 }).click();
-        const val = await page
-          .getByRole('combobox', { name: s.hourSelect })
-          .textContent();
-        assert(
-          Boolean(val && val.includes('12:00')),
-          `Expected hour select to show 12:00, got "${val}"`,
-        );
-      },
-    );
-
-    await step(
-      'travel-timelapse-controls',
-      'Play Time-Lapse, toggle speed 2x, and Pause',
-      async () => {
-        await page.getByRole('button', { name: s.playBtn }).click();
-        await page.getByRole('button', { name: s.speedBtn }).click();
-        await page.getByRole('button', { name: s.pauseBtn }).click();
-        await page.getByRole('button', { name: s.speedBtn }).click();
-      },
-    );
-
-    await step(
-      'travel-route-detail',
-      'Open RouteDetailCard from Top 10 & verify HourlySparkline',
-      async () => {
-        await page
-          .getByRole('button', { name: s.top10Btn, exact: true })
-          .click();
-        await page
-          .getByRole('heading', { name: s.top10RoutesTitle })
-          .waitFor({ state: 'visible', timeout: 8000 });
-        const firstRouteBtn = page
-          .getByRole('heading', { name: s.top10RoutesTitle })
-          .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-          .locator('button')
-          .filter({ hasText: /#1/ })
-          .first();
-        await firstRouteBtn.waitFor({ state: 'visible', timeout: 8000 });
-        await firstRouteBtn.click();
-        await page
-          .getByText(s.hourlyTrendTitle)
-          .waitFor({ state: 'visible', timeout: 8000 });
-      },
-    );
-
-    await step('travel-route-close', 'Close RouteDetailCard', async () => {
-      await page.getByRole('button', { name: s.closeRoute }).click();
-      await page
-        .getByRole('button', { name: s.closeRoute })
-        .waitFor({ state: 'hidden', timeout: 5000 });
-    });
-
-    // 5. Tab 3 (Entry-Exit)
-    await step('tab-entry-exit', 'Switch to Tab 3 (Entry / Exit)', async () => {
-      await page.getByRole('button', { name: s.tabEntryExitRe }).click();
-      await page
-        .getByText(s.netFlowLegend)
-        .waitFor({ state: 'visible', timeout: 8000 });
-    });
-
-    await step(
-      'entry-exit-district',
-      'Select Suthep in Entry-Exit tab',
-      async () => {
+    if (sectionSet.has('compare')) {
+      // Self-contained setup: ensure Suthep DistrictDetailCard is open if 'tab1' was skipped
+      if (!sectionSet.has('tab1')) {
         const input = page.locator('#filter-search');
         await input.click();
         await input.fill(s.crossSearchQuery);
@@ -905,22 +928,250 @@ async function runDesktopAudit(context, { baseUrl, locale, runStep }) {
         await page
           .getByRole('heading', { name: s.suthepHeading, exact: true })
           .waitFor({ state: 'visible', timeout: 8000 });
-      },
-    );
+        await page.getByRole('button', { name: s.clearSearch }).click();
+      }
 
-    await step(
-      'entry-exit-ranking',
-      'Open Top 10 Net Flow Ranking & switch to Outbound tab',
-      async () => {
+      await step(
+        'monthly-sparkline-click',
+        'Click MonthlySparkline point to switch month',
+        async () => {
+          const sepBtn = page
+            .locator('button[aria-label]')
+            .filter({ has: page.locator('span') })
+            .and(page.getByRole('button', { name: s.sparklineTargetRe }))
+            .first();
+          await sepBtn.waitFor({ state: 'visible', timeout: 8000 });
+          await sepBtn.click();
+        },
+      );
+
+      await step(
+        'compare-months-open',
+        'Open CompareMonthsCard from DistrictDetailCard',
+        async () => {
+          await page
+            .getByRole('button', { name: s.compareMonthsBtn, exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: s.compareMonthsClose })
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+      );
+
+      await step('compare-months-close', 'Close CompareMonthsCard', async () => {
+        await page.getByRole('button', { name: s.compareMonthsClose }).click();
         await page
-          .getByRole('button', { name: s.top10Btn, exact: true })
-          .click();
-        await page
-          .getByRole('tab', { name: s.top10OutflowTab })
+          .getByRole('heading', { name: s.suthepHeading, exact: true })
           .waitFor({ state: 'visible', timeout: 5000 });
-        await page.getByRole('tab', { name: s.top10OutflowTab }).click();
-      },
-    );
+      });
+
+      await step(
+        'compare-subdistrict-banner',
+        'Start Compare Subdistrict & verify floating map hint pill',
+        async () => {
+          await page
+            .getByRole('button', { name: s.compareDistrictBtn, exact: true })
+            .click();
+          await page
+            .getByText(s.comparePickHint)
+            .waitFor({ state: 'visible', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'compare-subdistrict-select',
+        'Select 2nd subdistrict & inspect CompareDistrictsCard',
+        async () => {
+          const sel = page.locator('#compare-secondary-district');
+          await sel.waitFor({ state: 'visible', timeout: 5000 });
+          await sel.click();
+          const firstOpt = page.getByRole('option').first();
+          await firstOpt.waitFor({ state: 'visible', timeout: 5000 });
+          await firstOpt.click();
+          await page
+            .getByText(s.comparePickHint)
+            .waitFor({ state: 'hidden', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'compare-subdistrict-close',
+        'Close CompareDistrictsCard',
+        async () => {
+          await page.getByRole('button', { name: s.compareClose }).click();
+          await page
+            .locator('#compare-secondary-district')
+            .waitFor({ state: 'hidden', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'context-menu-open-reset',
+        'Right-click map canvas -> MapContextMenu -> Reset view',
+        async () => {
+          const canvas = page.locator('canvas').first();
+          const box = await canvas.boundingBox();
+          assert(box !== null, 'Canvas bounding box unavailable');
+          await page.mouse.click(
+            box.x + box.width * 0.5,
+            box.y + box.height * 0.5,
+            { button: 'right' },
+          );
+          await page
+            .getByRole('menu', { name: s.contextMenuLabel })
+            .waitFor({ state: 'visible', timeout: 5000 });
+        },
+      );
+
+      await step(
+        'context-menu-reset-action',
+        'Click Reset view inside MapContextMenu',
+        async () => {
+          await page
+            .getByRole('menuitem', { name: s.contextResetView })
+            .click();
+          await page
+            .getByRole('menu', { name: s.contextMenuLabel })
+            .waitFor({ state: 'hidden', timeout: 5000 });
+        },
+      );
+    }
+
+    // 4. Tab 2 (Travel Flows)
+    if (sectionSet.has('tab2')) {
+      await step(
+        'tab-travel',
+        'Switch to Tab 2 (Travel Flows)',
+        async () => {
+          const odRes = page.waitForResponse(
+            (res) =>
+              res.url().includes('/api/geo/geonext/ows') &&
+              res.url().includes('mobility_od_trips') &&
+              res.ok(),
+            { timeout: 15000 },
+          );
+          await page.getByRole('button', { name: s.tabTravelRe }).click();
+          await odRes;
+        },
+        { minPaintMs: 120 },
+      );
+
+      await step(
+        'travel-route-limits',
+        'Cycle Route Limit (Top 80 -> All -> Top 30)',
+        async () => {
+          await page.getByRole('button', { name: s.top80, exact: true }).click();
+          await page
+            .getByRole('button', { name: s.allLabel, exact: true })
+            .click();
+          await page.getByRole('button', { name: s.top30, exact: true }).click();
+        },
+      );
+
+      await step(
+        'travel-timeline-tick',
+        'Click 12:00 tick on Time-Lapse slider',
+        async () => {
+          await page.getByRole('button', { name: s.tick12 }).click();
+          const val = await page
+            .getByRole('combobox', { name: s.hourSelect })
+            .textContent();
+          assert(
+            Boolean(val && val.includes('12:00')),
+            `Expected hour select to show 12:00, got "${val}"`,
+          );
+        },
+      );
+
+      await step(
+        'travel-timelapse-controls',
+        'Play Time-Lapse, toggle speed 2x, and Pause',
+        async () => {
+          await page.getByRole('button', { name: s.playBtn }).click();
+          await page.getByRole('button', { name: s.speedBtn }).click();
+          await page.getByRole('button', { name: s.pauseBtn }).click();
+          await page.getByRole('button', { name: s.speedBtn }).click();
+        },
+      );
+
+      await step(
+        'travel-route-detail',
+        'Open RouteDetailCard from Top 10 & verify HourlySparkline',
+        async () => {
+          await page
+            .getByRole('button', { name: s.top10Btn, exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: s.top10RoutesTitle })
+            .waitFor({ state: 'visible', timeout: 8000 });
+          const firstRouteBtn = page
+            .getByRole('heading', { name: s.top10RoutesTitle })
+            .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+            .locator('button')
+            .filter({ hasText: /#1/ })
+            .first();
+          await firstRouteBtn.waitFor({ state: 'visible', timeout: 8000 });
+          await firstRouteBtn.click();
+          await page
+            .getByText(s.hourlyTrendTitle)
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+        { minPaintMs: 120 },
+      );
+
+      await step('travel-route-close', 'Close RouteDetailCard', async () => {
+        await page.getByRole('button', { name: s.closeRoute }).click();
+        await page
+          .getByRole('button', { name: s.closeRoute })
+          .waitFor({ state: 'hidden', timeout: 5000 });
+      });
+    }
+
+    // 5. Tab 3 (Entry-Exit)
+    if (sectionSet.has('tab3')) {
+      await step(
+        'tab-entry-exit',
+        'Switch to Tab 3 (Entry / Exit)',
+        async () => {
+          await page.getByRole('button', { name: s.tabEntryExitRe }).click();
+          await page
+            .getByText(s.netFlowLegend)
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+        { waitForNetwork: true, networkTimeoutMs: 700 },
+      );
+
+      await step(
+        'entry-exit-district',
+        'Select Suthep in Entry-Exit tab',
+        async () => {
+          const input = page.locator('#filter-search');
+          await input.click();
+          await input.fill(s.crossSearchQuery);
+          await page
+            .getByRole('option', { name: s.suthepOptionRe })
+            .first()
+            .click();
+          await page
+            .getByRole('heading', { name: s.suthepHeading, exact: true })
+            .waitFor({ state: 'visible', timeout: 8000 });
+        },
+      );
+
+      await step(
+        'entry-exit-ranking',
+        'Open Top 10 Net Flow Ranking & switch to Outbound tab',
+        async () => {
+          await page
+            .getByRole('button', { name: s.top10Btn, exact: true })
+            .click();
+          await page
+            .getByRole('tab', { name: s.top10OutflowTab })
+            .waitFor({ state: 'visible', timeout: 5000 });
+          await page.getByRole('tab', { name: s.top10OutflowTab }).click();
+        },
+      );
+    }
   } finally {
     await page.close();
   }
@@ -952,13 +1203,14 @@ async function runResponsiveAudit(context, { baseUrl, locale, viewport, runStep 
     }
   });
 
-  const step = (slug, name, fn) =>
+  const step = (slug, name, fn, settleOptions = {}) =>
     runStep({
       page,
       locale,
       viewport: vpLabel,
       slug: `${locale}-${vpLabel}-${slug}`,
       name: `[${locale.toUpperCase()} ${vpLabel}] ${name}`,
+      settleOptions,
       resetCollectors: () => {
         stepPageErrors = [];
         stepConsoleErrors = [];
@@ -973,12 +1225,25 @@ async function runResponsiveAudit(context, { baseUrl, locale, viewport, runStep 
     });
 
   try {
-    await step('initial', 'Initial responsive viewport load', async () => {
-      await page.goto(`${baseUrl}/?lang=${locale}`, {
-        waitUntil: 'domcontentloaded',
-      });
-      await page.locator(`html[lang="${locale}"]`).waitFor({ timeout: 5000 });
-    });
+    await step(
+      'initial',
+      'Initial responsive viewport load',
+      async () => {
+        const initialWfs = page.waitForResponse(
+          (res) =>
+            res.url().includes('/api/geo/geonext/ows') &&
+            res.url().includes('mobility_migration') &&
+            res.ok(),
+          { timeout: 15000 },
+        );
+        await page.goto(`${baseUrl}/?lang=${locale}`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await initialWfs;
+        await page.locator(`html[lang="${locale}"]`).waitFor({ timeout: 5000 });
+      },
+      { waitForNetwork: true, networkTimeoutMs: 800, minPaintMs: 120 },
+    );
 
     await step('filters-and-more', 'Open mobile Filters & More Filters', async () => {
       await page.getByRole('button', { name: s.mobileFilterToggle }).click();
@@ -1013,21 +1278,21 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
 
   const locales = options.lang === 'both' ? ['th', 'en'] : [options.lang];
-  const steps = [];
-  let stepCounter = 0;
+  const stepsByLocale = new Map(locales.map((l) => [l, []]));
+  let globalStepCounter = 0;
 
-  const runStep = async ({
+  const createLocaleRunner = (locale) => async ({
     page,
-    locale,
     viewport,
     slug,
     name,
+    settleOptions,
     resetCollectors,
     readCollectors,
     fn,
   }) => {
-    stepCounter += 1;
-    const index = stepCounter;
+    globalStepCounter += 1;
+    const index = globalStepCounter;
     const fileName = `${String(index).padStart(2, '0')}-${slug}.png`;
     const filePath = path.join(outDir, fileName);
     const t0 = Date.now();
@@ -1040,7 +1305,7 @@ async function main() {
       stepError = err instanceof Error ? err.message : String(err);
     }
 
-    await waitForSettle(page, 350);
+    await waitForSettle(page, settleOptions);
 
     let screenshotSaved = false;
     try {
@@ -1072,7 +1337,7 @@ async function main() {
       consoleErrors,
       failedRequests,
     };
-    steps.push(entry);
+    stepsByLocale.get(locale).push(entry);
 
     const icon = status === 'PASS' ? 'PASS' : 'FAIL';
     console.log(
@@ -1089,36 +1354,45 @@ async function main() {
   } catch {
     browser = await chromium.launch({ headless: !options.headed });
   }
-  try {
-    for (const locale of locales) {
-      const context = await browser.newContext();
-      try {
+
+  const runLocaleSuite = async (locale) => {
+    const context = await browser.newContext();
+    const runStep = createLocaleRunner(locale);
+    try {
+      if (options.runDesktop && options.activeDesktopSections.length > 0) {
         await runDesktopAudit(context, {
           baseUrl: options.url,
           locale,
+          sections: options.activeDesktopSections,
           runStep,
         });
-        if (options.allViewports) {
-          for (const viewport of [
-            { width: 390, height: 844 },
-            { width: 667, height: 375 },
-          ]) {
-            await runResponsiveAudit(context, {
-              baseUrl: options.url,
-              locale,
-              viewport,
-              runStep,
-            });
-          }
-        }
-      } finally {
-        await context.close();
+      }
+      for (const vp of options.responsiveViewports) {
+        await runResponsiveAudit(context, {
+          baseUrl: options.url,
+          locale,
+          viewport: vp,
+          runStep,
+        });
+      }
+    } finally {
+      await context.close();
+    }
+  };
+
+  try {
+    if (options.parallel && locales.length > 1) {
+      await Promise.all(locales.map((locale) => runLocaleSuite(locale)));
+    } else {
+      for (const locale of locales) {
+        await runLocaleSuite(locale);
       }
     }
   } finally {
     await browser.close();
   }
 
+  const steps = locales.flatMap((locale) => stepsByLocale.get(locale));
   const finishedAt = new Date();
   const passed = steps.filter((s) => s.status === 'PASS').length;
   const failed = steps.length - passed;
@@ -1143,7 +1417,9 @@ async function main() {
   fs.writeFileSync(reportPath, buildReportHtml(summary), 'utf8');
 
   console.log('');
-  console.log(`Audit complete: ${passed}/${steps.length} PASS, ${failed} FAIL`);
+  console.log(
+    `Audit complete: ${passed}/${steps.length} PASS, ${failed} FAIL (${(summary.durationMs / 1000).toFixed(1)}s)`,
+  );
   console.log(`Summary: ${summaryPath}`);
   console.log(`Report:  ${reportPath}`);
 
