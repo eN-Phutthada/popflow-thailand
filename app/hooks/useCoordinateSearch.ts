@@ -15,6 +15,7 @@ import {
   computeHotspotRadiusMeters,
   MAP_DEFAULTS,
 } from '../config/map.config';
+import { type CoordSearchErrorKey, useLocale } from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -78,15 +79,17 @@ export function useCoordinateSearch({
   clearHotspotSelection,
   highlightDistrictByCode,
 }: UseCoordinateSearchParams) {
+  const { t } = useLocale();
   const [searchingCoord, setSearchingCoord] = useState(false);
-  const [coordSearchError, setCoordSearchError] = useState<string | null>(null);
+  const [coordSearchErrorKey, setCoordSearchErrorKey] =
+    useState<CoordSearchErrorKey | null>(null);
   const coordSearchAbortRef = useRef<AbortController | null>(null);
 
   const clearCoordinateSearch = useCallback(() => {
     coordSearchAbortRef.current?.abort();
     coordSearchAbortRef.current = null;
     setSearchingCoord(false);
-    setCoordSearchError(null);
+    setCoordSearchErrorKey(null);
   }, []);
 
   useEffect(() => {
@@ -105,7 +108,7 @@ export function useCoordinateSearch({
       const controller = new AbortController();
       coordSearchAbortRef.current = controller;
       setSearchingCoord(true);
-      setCoordSearchError(null);
+      setCoordSearchErrorKey(null);
       setShowRanking(false);
 
       const gridProCode = findGridProvinceAtCoordinate(coord.lat, coord.lng);
@@ -198,14 +201,14 @@ export function useCoordinateSearch({
           densityViewModeRef.current === 'circles'
         ) {
           if (!gridProCode) {
-            setCoordSearchError('ไม่พบข้อมูล Grid 100 ม. ที่พิกัดนี้');
+            setCoordSearchErrorKey('grid_not_found');
             return;
           }
           const status = await lookupAndOpenHotspot(gridProCode, false);
           if (status === 'error' && !controller.signal.aborted) {
-            setCoordSearchError('ไม่สามารถตรวจสอบข้อมูลที่พิกัดนี้ได้');
+            setCoordSearchErrorKey('lookup_failed');
           } else if (status === 'not-found' && !controller.signal.aborted) {
-            setCoordSearchError('ไม่พบข้อมูล Grid 100 ม. ที่พิกัดนี้');
+            setCoordSearchErrorKey('grid_not_found');
           }
           return;
         }
@@ -224,7 +227,7 @@ export function useCoordinateSearch({
         const dRes = await fetch(dUrl, { signal: controller.signal });
         if (!dRes.ok || controller.signal.aborted) {
           if (!controller.signal.aborted) {
-            setCoordSearchError('ไม่สามารถตรวจสอบข้อมูลที่พิกัดนี้ได้');
+            setCoordSearchErrorKey('lookup_failed');
           }
           return;
         }
@@ -270,7 +273,7 @@ export function useCoordinateSearch({
         }
 
         if (!controller.signal.aborted) {
-          setCoordSearchError('ไม่พบข้อมูลประชากรที่พิกัดนี้');
+          setCoordSearchErrorKey('district_not_found');
         }
       } catch (err) {
         if (
@@ -279,7 +282,7 @@ export function useCoordinateSearch({
         ) {
           return;
         }
-        setCoordSearchError('ไม่สามารถตรวจสอบข้อมูลที่พิกัดนี้ได้');
+        setCoordSearchErrorKey('lookup_failed');
       } finally {
         if (coordSearchAbortRef.current === controller) {
           coordSearchAbortRef.current = null;
@@ -306,6 +309,15 @@ export function useCoordinateSearch({
       softwareWebGLRef,
     ],
   );
+
+  const coordSearchError =
+    coordSearchErrorKey === 'grid_not_found'
+      ? t.errors.coordGridNotFound
+      : coordSearchErrorKey === 'district_not_found'
+        ? t.errors.coordDistrictNotFound
+        : coordSearchErrorKey === 'lookup_failed'
+          ? t.errors.coordLookupFailed
+          : null;
 
   return {
     searchingCoord,

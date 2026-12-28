@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useLocale } from '../../i18n';
 
 interface ThresholdSliderProps {
   label: string;
@@ -19,6 +20,7 @@ export default function ThresholdSlider({
   unit,
   onChange,
 }: ThresholdSliderProps) {
+  const { t } = useLocale();
   const inputId = useId();
 
   return (
@@ -27,7 +29,7 @@ export default function ThresholdSlider({
         <div className="mb-1 flex items-center justify-between text-xs font-semibold text-zinc-700">
           <label htmlFor={inputId}>{label}</label>
           <span className="font-bold text-zinc-900 tabular-nums">
-            {value > 0 ? `≥ ${value.toLocaleString()} ${unit}` : 'ทั้งหมด'}
+            {value > 0 ? `≥ ${value.toLocaleString()} ${unit}` : t.common.all}
           </span>
         </div>
         <input

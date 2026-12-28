@@ -1,5 +1,6 @@
 'use client';
 
+import { formatHourLabel, useLocale } from '../../i18n';
 import type { EntryExitViewMode, MenuTab } from '../../types/geo';
 
 interface FilterSummaryBoxProps {
@@ -45,6 +46,8 @@ export default function FilterSummaryBox({
   onSwitchToCircles,
   onSwitchToTravel,
 }: FilterSummaryBoxProps) {
+  const { locale, t } = useLocale();
+
   if (activeTab === 'travel') {
     return (
       <div
@@ -55,15 +58,17 @@ export default function FilterSummaryBox({
         <div className="min-w-0">
           <div className="truncate text-[10px] text-zinc-600">
             {isDemographicFiltered || routeMinCommuters > 0
-              ? 'เที่ยวเดินทางรวม (ตามตัวกรอง)'
-              : 'เที่ยวเดินทางรวม (ชม.นี้)'}
+              ? t.filters.summaryTravelFiltered
+              : t.filters.summaryTravelCurrentHour}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
-            <span>{travelTotalTrips.toLocaleString()} เที่ยว</span>
+            <span>
+              {travelTotalTrips.toLocaleString()} {t.common.tripsUnit}
+            </span>
           </div>
         </div>
         <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-          {travelRouteCount.toLocaleString()} เส้นทาง
+          {travelRouteCount.toLocaleString()} {t.common.routesUnit}
         </span>
       </div>
     );
@@ -79,16 +84,18 @@ export default function FilterSummaryBox({
         >
           <div className="min-w-0">
             <div className="truncate text-[10px] text-zinc-600">
-              ข้อมูลพิกัด Grid 100 ม. (ลำพูน)
+              {t.filters.summaryGridLamphun}
             </div>
             <div className="text-xs font-bold text-zinc-900 tabular-nums">
-              เวลา {String(hotspotHour).padStart(2, '0')}:00 น.
+              {t.filters.summaryGridTime(formatHourLabel(hotspotHour, locale))}
             </div>
           </div>
           <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80 tabular-nums">
             {hotspotMinDensity > 0
-              ? `≥ ${hotspotMinDensity.toLocaleString()} คน`
-              : 'แสดงทุกจุด'}
+              ? t.filters.summaryGridMinDensity(
+                  hotspotMinDensity.toLocaleString(),
+                )
+              : t.filters.summaryGridAllPoints}
           </span>
         </div>
       );
@@ -96,15 +103,17 @@ export default function FilterSummaryBox({
     return (
       <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
         <div>
-          ข้อมูลระดับพิกัด (Lat/Lng) ปัจจุบันมีเฉพาะจังหวัด{' '}
-          <span className="font-semibold">ลำพูน</span>
+          {t.filters.summaryGridOnlyLamphunPrefix}{' '}
+          <span className="font-semibold">
+            {t.filters.summaryGridOnlyLamphunProvince}
+          </span>
         </div>
         <button
           type="button"
           onClick={() => onSelectProvince('51')}
           className="mt-1.5 rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
         >
-          ดูข้อมูลจังหวัดลำพูน →
+          {t.filters.summaryGridViewLamphun}
         </button>
       </div>
     );
@@ -121,21 +130,23 @@ export default function FilterSummaryBox({
           <div className="min-w-0">
             <div className="truncate text-[10px] text-zinc-600">
               {isDemographicFiltered
-                ? 'สุทธิเข้า–ออกทั้งจังหวัด (ตามตัวกรอง)'
-                : 'สุทธิ (เข้า − ออก) ทั้งจังหวัด'}
+                ? t.filters.summaryNetFlowFiltered
+                : t.filters.summaryNetFlowAll}
             </div>
             <div className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold text-zinc-900 tabular-nums">
               <span>
                 {provinceNetFlow > 0 ? '+' : ''}
-                {provinceNetFlow.toLocaleString()} คน
+                {provinceNetFlow.toLocaleString()} {t.common.peopleUnit}
               </span>
               <span className="text-[10px] font-normal text-zinc-600">
-                (เข้า–ออกรวม {provinceTotalEntryExit.toLocaleString()})
+                {t.filters.summaryEntryExitTotal(
+                  provinceTotalEntryExit.toLocaleString(),
+                )}
               </span>
             </div>
           </div>
           <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-            {activeDistrictCount} ตำบล
+            {activeDistrictCount} {t.common.subdistrictsUnit}
           </span>
         </div>
       );
@@ -151,14 +162,16 @@ export default function FilterSummaryBox({
           <div className="truncate text-[10px] text-zinc-600">
             {selectedProvinceCode === 'ALL'
               ? isDemographicFiltered
-                ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
-                : 'รวมทุกตำบลที่มีข้อมูล'
+                ? t.filters.summaryPopulationFiltered
+                : t.filters.summaryPopulationAllSubdistricts
               : isDemographicFiltered
-                ? 'ประชากร/ย้ายถิ่น (ตามตัวกรอง)'
-                : 'ยอดรวมทั้งจังหวัด'}
+                ? t.filters.summaryPopulationFiltered
+                : t.filters.summaryPopulationProvinceTotal}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-1 text-sm font-bold text-zinc-900 tabular-nums">
-            <span>{provinceFilteredPop.toLocaleString()} คน</span>
+            <span>
+              {provinceFilteredPop.toLocaleString()} {t.common.peopleUnit}
+            </span>
             {isDemographicFiltered && (
               <span className="text-[10px] font-normal text-zinc-600">
                 / {provinceTotalPop.toLocaleString()}
@@ -167,7 +180,7 @@ export default function FilterSummaryBox({
           </div>
         </div>
         <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
-          {activeDistrictCount.toLocaleString()} ตำบล
+          {activeDistrictCount.toLocaleString()} {t.common.subdistrictsUnit}
         </span>
       </div>
     );
@@ -177,7 +190,7 @@ export default function FilterSummaryBox({
 
   return (
     <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
-      <div>ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้</div>
+      <div>{t.filters.summaryNoSubdistrictData}</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {selectedProvinceCode === '51' && onSwitchToCircles && (
           <button
@@ -185,7 +198,7 @@ export default function FilterSummaryBox({
             onClick={onSwitchToCircles}
             className="rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
           >
-            โหมดวงกลม Lat/Lng →
+            {t.filters.summarySwitchToGrid}
           </button>
         )}
         {onSwitchToTravel && (
@@ -194,7 +207,7 @@ export default function FilterSummaryBox({
             onClick={onSwitchToTravel}
             className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
           >
-            ไปที่ การเดินทาง →
+            {t.filters.summaryGoToTravel}
           </button>
         )}
       </div>

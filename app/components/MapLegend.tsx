@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   Select,
   SelectContent,
@@ -13,23 +13,22 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  formatHourLabel,
+  getEntryExitModeLabel,
+  useLocale,
+} from '../i18n';
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
-import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
 import type { BasemapMode } from '../utils/geoserver';
 
 const SLIDER_THUMB_PX = 16;
 
-const HOUR_OPTIONS = Array.from({ length: 24 }, (_, idx) => ({
-  value: String(idx),
-  label: `${String(idx).padStart(2, '0')}:00 น.`,
-}));
-
 const HOUR_TICK_MARKS = [
-  { hour: 0, label: '00', fullLabel: '00:00 น.', align: 'left' },
-  { hour: 6, label: '06', fullLabel: '06:00 น.', align: 'center' },
-  { hour: 12, label: '12', fullLabel: '12:00 น.', align: 'center' },
-  { hour: 18, label: '18', fullLabel: '18:00 น.', align: 'center' },
-  { hour: 23, label: '23', fullLabel: '23:00 น.', align: 'right' },
+  { hour: 0, label: '00', align: 'left' },
+  { hour: 6, label: '06', align: 'center' },
+  { hour: 12, label: '12', align: 'center' },
+  { hour: 18, label: '18', align: 'center' },
+  { hour: 23, label: '23', align: 'right' },
 ] as const;
 
 interface MapLegendProps {
@@ -65,28 +64,38 @@ const MapLegend = memo(function MapLegend({
   onStopTimelapse,
   onBasemapModeChange,
 }: MapLegendProps) {
+  const { locale, t } = useLocale();
+  const hourOptions = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, idx) => ({
+        value: String(idx),
+        label: formatHourLabel(idx, locale),
+      })),
+    [locale],
+  );
+
   const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
   const titleText =
     activeTab === 'travel'
-      ? 'ความหนาแน่นการเดินทาง (เที่ยว/ชม.)'
+      ? t.legend.travelTitle
       : activeTab === 'entry-exit'
         ? isNetFlow
-          ? 'สุทธิย้ายเข้า (+) / ย้ายออก (–) (คน)'
-          : `${ENTRY_EXIT_MODE_LABELS[entryExitMode]} (คน)`
+          ? t.legend.netFlowTitle
+          : t.legend.entryExitTitle(getEntryExitModeLabel(entryExitMode, locale))
         : densityViewMode === 'circles'
-          ? 'ความหนาแน่น Grid 100 ม. (สะสม ต.ค. 68)'
-          : 'ประชากรในพื้นที่ (คน)';
+          ? t.legend.gridTitle
+          : t.legend.populationTitle;
 
   const sourceText =
     activeTab === 'travel'
-      ? 'ข้อมูลเส้นทางรายชั่วโมง'
+      ? t.legend.travelSource
       : activeTab === 'entry-exit'
         ? isNetFlow
-          ? 'เทียบย้ายเข้ากับย้ายออก'
-          : 'ข้อมูลการย้ายถิ่นรายตำบล'
+          ? t.legend.netFlowSource
+          : t.legend.entryExitSource
         : densityViewMode === 'circles'
-          ? 'ยอดสะสม ต.ค. 68 แยกตามช่วงเวลา'
-          : 'ไม่ย้าย + ย้ายเข้า + ย้ายในเขต';
+          ? t.legend.gridSource
+          : t.legend.populationSource;
 
   const showTimeControls =
     Boolean(onHourChange) &&
@@ -108,8 +117,8 @@ const MapLegend = memo(function MapLegend({
                     onClick={onToggleTimelapse}
                     aria-label={
                       isTimelapsePlaying
-                        ? 'หยุดเล่น Time-Lapse'
-                        : 'เล่น Time-Lapse 24 ชั่วโมง'
+                        ? t.legend.pauseTimelapseAriaLabel
+                        : t.legend.playTimelapseAriaLabel
                     }
                     className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                       isTimelapsePlaying
@@ -117,7 +126,11 @@ const MapLegend = memo(function MapLegend({
                         : 'bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200'
                     }`}
                   >
-                    <span>{isTimelapsePlaying ? '⏸ หยุด' : '▶ เล่น'}</span>
+                    <span>
+                      {isTimelapsePlaying
+                        ? t.legend.pauseTimelapse
+                        : t.legend.playTimelapse}
+                    </span>
                   </button>
                 )}
                 {onTimelapseSpeedChange && (
@@ -128,7 +141,7 @@ const MapLegend = memo(function MapLegend({
                         onClick={() =>
                           onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
                         }
-                        aria-label="สลับความเร็ว Time-Lapse"
+                        aria-label={t.legend.toggleSpeedAriaLabel}
                         className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
                           isTimelapsePlaying
                             ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
@@ -139,7 +152,7 @@ const MapLegend = memo(function MapLegend({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={6}>
-                      สลับความเร็ว Time-Lapse (1x / 2x)
+                      {t.legend.toggleSpeedTooltip}
                     </TooltipContent>
                   </Tooltip>
                 )}
@@ -152,7 +165,7 @@ const MapLegend = memo(function MapLegend({
                     max={23}
                     step={1}
                     value={hour}
-                    aria-label="ชั่วโมงข้อมูล"
+                    aria-label={t.legend.hourSliderAriaLabel}
                     onChange={(e) => {
                       onStopTimelapse?.();
                       onHourChange?.(Number(e.target.value));
@@ -162,6 +175,7 @@ const MapLegend = memo(function MapLegend({
                   <div className="relative mt-1 h-3.5 text-[10px] leading-none font-medium text-zinc-600 tabular-nums">
                     {HOUR_TICK_MARKS.map((tick) => {
                       const isActive = hour === tick.hour;
+                      const fullLabel = formatHourLabel(tick.hour, locale);
                       const ratio = tick.hour / 23;
                       const positionStyle =
                         tick.align === 'left'
@@ -179,8 +193,8 @@ const MapLegend = memo(function MapLegend({
                             onStopTimelapse?.();
                             onHourChange?.(tick.hour);
                           }}
-                          title={tick.fullLabel}
-                          aria-label={`ไปยังเวลา ${tick.fullLabel}`}
+                          title={fullLabel}
+                          aria-label={t.legend.jumpToHourAriaLabel(fullLabel)}
                           aria-pressed={isActive}
                           style={positionStyle}
                           className={`absolute top-0 cursor-pointer border-0 bg-transparent p-0 whitespace-nowrap transition-colors hover:text-zinc-900 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
@@ -217,7 +231,7 @@ const MapLegend = memo(function MapLegend({
                 >
                   <SelectTrigger
                     size="sm"
-                    aria-label="เลือกชั่วโมงข้อมูล"
+                    aria-label={t.legend.selectHourAriaLabel}
                     className="h-6 shrink-0 gap-0.5 rounded-md border-zinc-200 bg-zinc-50 px-1.5 py-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums shadow-none hover:bg-zinc-100 data-[size=sm]:h-6 [&_svg]:size-3 [&_svg]:text-zinc-600"
                   >
                     <SelectValue />
@@ -229,7 +243,7 @@ const MapLegend = memo(function MapLegend({
                     sideOffset={6}
                     className="z-50 max-h-56 min-w-[6.5rem] bg-white short:max-h-44"
                   >
-                    {HOUR_OPTIONS.map((opt) => (
+                    {hourOptions.map((opt) => (
                       <SelectItem
                         key={opt.value}
                         value={opt.value}
@@ -246,14 +260,14 @@ const MapLegend = memo(function MapLegend({
           {showTimeControls && onBasemapModeChange && (
             <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden short:mb-1 short:flex short:pb-1">
               <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
-                พื้นหลัง
+                {t.legend.basemapLabel}
               </span>
               <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
                 {(
                   [
-                    ['dark', 'มืด'],
+                    ['dark', t.legend.basemapDark],
                     ...(hasSatelliteBasemap
-                      ? [['satellite', 'ดาวเทียม'] as const]
+                      ? [['satellite', t.legend.basemapSatellite] as const]
                       : []),
                   ] as const
                 ).map(([mode, label]) => (
@@ -326,14 +340,14 @@ const MapLegend = memo(function MapLegend({
           }`}
         >
           <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
-            พื้นหลัง
+            {t.legend.basemapLabel}
           </span>
           <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
             {(
               [
-                ['dark', 'มืด'],
+                ['dark', t.legend.basemapDark],
                 ...(hasSatelliteBasemap
-                  ? [['satellite', 'ดาวเทียม'] as const]
+                  ? [['satellite', t.legend.basemapSatellite] as const]
                   : []),
               ] as const
             ).map(([mode, label]) => (

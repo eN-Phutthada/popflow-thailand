@@ -5,6 +5,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -25,6 +26,7 @@ import {
   DEFAULT_PROVINCE_CODE,
   MAP_DEFAULTS,
 } from '../config/map.config';
+import { DICTIONARIES, type Locale } from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -78,6 +80,8 @@ const THAILAND_MAX_BOUNDS = MAP_DEFAULTS.thailandMaxBounds;
 interface UseMapInstanceParams {
   mapContainerRef: MutableRefObject<HTMLDivElement | null>;
   mapRef: MutableRefObject<MapLibreMap | null>;
+  locale: Locale;
+  localeRef: MutableRefObject<Locale>;
   softwareWebGLRef: MutableRefObject<boolean>;
   popupRef: MutableRefObject<Popup | null>;
   rawGeoJsonRef: MutableRefObject<FeatureCollection<
@@ -134,6 +138,8 @@ interface UseMapInstanceParams {
 export function useMapInstance({
   mapContainerRef,
   mapRef,
+  locale,
+  localeRef,
   softwareWebGLRef,
   popupRef,
   rawGeoJsonRef,
@@ -175,6 +181,15 @@ export function useMapInstance({
     SATELLITE_TILE_URL ? 'satellite' : 'dark',
   );
   const [softwareRendererNotice, setSoftwareRendererNotice] = useState(false);
+  const fitProvinceBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const btn = fitProvinceBtnRef.current;
+    if (!btn) return;
+    const label = DICTIONARIES[locale].map.fitProvinceControlLabel;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }, [locale]);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -327,8 +342,11 @@ export function useMapInstance({
         container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.title = 'ซูมกลับพอดีจังหวัด';
-        btn.setAttribute('aria-label', 'ซูมกลับพอดีจังหวัด');
+        const initialFitLabel =
+          DICTIONARIES[localeRef.current].map.fitProvinceControlLabel;
+        btn.title = initialFitLabel;
+        btn.setAttribute('aria-label', initialFitLabel);
+        fitProvinceBtnRef.current = btn;
         btn.style.display = 'flex';
         btn.style.alignItems = 'center';
         btn.style.justifyContent = 'center';
@@ -403,9 +421,7 @@ export function useMapInstance({
         srcId === 'satelliteLabels'
       ) {
         failedWmsSourcesRef.current.add(srcId);
-        setGeoserverError(
-          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-        );
+        setGeoserverError('geoserver_unreachable');
       }
     });
 
@@ -513,6 +529,7 @@ export function useMapInstance({
         cleanupInteractions = registerMapInteractions({
           map,
           popup,
+          localeRef,
           activeTabRef,
           densityViewModeRef,
           selectedProvinceCodeRef,
@@ -634,9 +651,7 @@ export function useMapInstance({
         if (process.env.NODE_ENV !== 'production') {
           console.error('Error loading GeoServer WFS data:', err);
         }
-        setGeoserverError(
-          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-        );
+        setGeoserverError('geoserver_unreachable');
       }
     });
 
@@ -653,6 +668,7 @@ export function useMapInstance({
       window.removeEventListener('resize', handleResizePadding);
       map.remove();
       mapRef.current = null;
+      fitProvinceBtnRef.current = null;
     };
   }, [
     activeTabRef,
@@ -668,6 +684,7 @@ export function useMapInstance({
     hoveredRouteIdRef,
     isHotspotZoomedOutRef,
     lastWmsUrlsRef,
+    localeRef,
     mapContainerRef,
     mapRef,
     markHotspotSliceSynced,

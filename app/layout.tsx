@@ -7,6 +7,7 @@ import {
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { LocaleProvider } from "./i18n";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
@@ -44,7 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       )}
     >
       <body className="min-h-full flex flex-col font-sans">
-        <TooltipProvider delayDuration={250}>{children}</TooltipProvider>
+        <LocaleProvider>
+          <TooltipProvider delayDuration={250}>{children}</TooltipProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

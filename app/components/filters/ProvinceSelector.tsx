@@ -6,6 +6,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  formatProvinceByCode,
+  formatProvinceName,
+  useLocale,
+} from '../../i18n';
 import type { MenuTab, ProvinceOption } from '../../types/geo';
 import { MOBILITY_LAYER_AVAILABILITY } from '../../utils/dataSources';
 
@@ -33,11 +38,7 @@ function hasDataForProvince(
   return avail.migration;
 }
 
-const QUICK_PROVINCES = [
-  ['50', 'เชียงใหม่'],
-  ['51', 'ลำพูน'],
-  ['45', 'ร้อยเอ็ด'],
-] as const;
+const QUICK_PROVINCE_CODES = ['50', '51', '45'] as const;
 
 export default function ProvinceSelector({
   provinces,
@@ -48,6 +49,7 @@ export default function ProvinceSelector({
   onSelectProvince,
   onOpenMenu,
 }: ProvinceSelectorProps) {
+  const { locale, t } = useLocale();
   const [showProvinceMenu, setShowProvinceMenu] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -65,15 +67,19 @@ export default function ProvinceSelector({
   }, []);
 
   const selectedProvinceLabel = useMemo(() => {
-    return (
-      provinces.find((p) => p.pro_code === selectedProvinceCode)?.pro_th ??
-      'เลือกจังหวัด'
-    );
-  }, [provinces, selectedProvinceCode]);
+    const found = provinces.find((p) => p.pro_code === selectedProvinceCode);
+    return found
+      ? formatProvinceName(found, locale)
+      : t.filters.selectProvincePlaceholder;
+  }, [provinces, selectedProvinceCode, locale, t.filters.selectProvincePlaceholder]);
 
   const provinceMenuOptions = useMemo(
-    () => provinces.map((p) => ({ code: p.pro_code, label: p.pro_th })),
-    [provinces],
+    () =>
+      provinces.map((p) => ({
+        code: p.pro_code,
+        label: formatProvinceName(p, locale),
+      })),
+    [provinces, locale],
   );
 
   const showDropdown = provinces.length > 3;
@@ -81,17 +87,18 @@ export default function ProvinceSelector({
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2 pt-0.5 text-xs leading-normal font-medium text-zinc-600">
-        <span>เลือกจังหวัด</span>
+        <span>{t.filters.selectProvince}</span>
         {loadingProvince && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
             <span className="h-3 w-3 motion-safe:animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
-            โหลดข้อมูล
+            {t.filters.loadingProvince}
           </span>
         )}
       </div>
 
       <div className="grid grid-cols-3 gap-1">
-        {QUICK_PROVINCES.map(([code, label]) => {
+        {QUICK_PROVINCE_CODES.map((code) => {
+          const label = formatProvinceByCode(code, locale);
           const isSelected = selectedProvinceCode === code;
           const hasData = hasDataForProvince(code, activeTab, densityViewMode);
           return (
@@ -121,13 +128,13 @@ export default function ProvinceSelector({
                           : 'bg-zinc-300'
                     }`}
                   />
-                  <span>{label}</span>
+                  <span className="truncate">{label}</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom" sideOffset={6}>
                 {hasData
-                  ? `${label} (มีข้อมูลในโหมดนี้)`
-                  : `${label} (ยังไม่มีข้อมูลในโหมดนี้)`}
+                  ? t.filters.provinceHasDataTooltip(label)
+                  : t.filters.provinceNoDataTooltip(label)}
               </TooltipContent>
             </Tooltip>
           );

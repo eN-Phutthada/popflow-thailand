@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { formatSubdistrictName, useLocale } from '../i18n';
 import type { GeoServerDistrictProps } from '../types/geo';
 
 export interface MapContextMenuState {
@@ -46,6 +47,7 @@ export default function MapContextMenu({
   onZoomHere,
   onResetView,
 }: MapContextMenuProps) {
+  const { locale, t } = useLocale();
   const [copiedCoords, setCopiedCoords] = useState<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -90,7 +92,7 @@ export default function MapContextMenu({
         side="bottom"
         sideOffset={2}
         collisionPadding={8}
-        aria-label="เมนูคลิกขวาบนแผนที่"
+        aria-label={t.contextMenu.ariaLabel}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => {
           const orig = e.detail.originalEvent;
@@ -105,7 +107,11 @@ export default function MapContextMenu({
         <DropdownMenuLabel className="px-2.5 py-1.5 font-normal">
           {menu.district && (
             <div className="truncate text-xs font-semibold text-zinc-900">
-              ต.{menu.district.tam_th} ({menu.district.pro_th})
+              {formatSubdistrictName(menu.district, locale)} (
+              {locale === 'en'
+                ? menu.district.pro_en || menu.district.pro_th
+                : menu.district.pro_th}
+              )
             </div>
           )}
           <div className="font-mono text-[10px] text-zinc-600">{coordsText}</div>
@@ -128,8 +134,10 @@ export default function MapContextMenu({
               <span className="truncate">
                 {activeCompareDistrict &&
                 activeCompareDistrict.tam_code !== menu.district.tam_code
-                  ? `เทียบกับ ต.${activeCompareDistrict.tam_th}`
-                  : 'เปรียบเทียบตำบลนี้'}
+                  ? t.contextMenu.compareWith(
+                      formatSubdistrictName(activeCompareDistrict, locale),
+                    )
+                  : t.contextMenu.compareThisDistrict}
               </span>
             </DropdownMenuItem>
           )}
@@ -142,7 +150,7 @@ export default function MapContextMenu({
           className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs focus:bg-zinc-100"
         >
           <ZoomIn className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
-          <span>ซูมเข้าบริเวณนี้</span>
+          <span>{t.contextMenu.zoomHere}</span>
         </DropdownMenuItem>
 
         <DropdownMenuItem
@@ -157,7 +165,9 @@ export default function MapContextMenu({
           ) : (
             <Copy className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
           )}
-          <span>{copied ? 'คัดลอกพิกัดแล้ว ✓' : 'คัดลอกพิกัด (Lat, Lng)'}</span>
+          <span>
+            {copied ? t.contextMenu.copiedCoords : t.contextMenu.copyCoords}
+          </span>
         </DropdownMenuItem>
 
         <DropdownMenuItem
@@ -173,7 +183,7 @@ export default function MapContextMenu({
         >
           <span className="flex items-center gap-2">
             <ExternalLink className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
-            <span>เปิดใน Google Maps</span>
+            <span>{t.contextMenu.openGoogleMaps}</span>
           </span>
         </DropdownMenuItem>
 
@@ -187,7 +197,7 @@ export default function MapContextMenu({
           className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 focus:bg-zinc-100 focus:text-zinc-900"
         >
           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-          <span>ล้างการเลือก / รีเซ็ตมุมมอง</span>
+          <span>{t.contextMenu.resetView}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

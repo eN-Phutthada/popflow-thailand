@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useLocale } from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -106,6 +107,7 @@ const FilterPanel = memo(function FilterPanel({
   onSwitchToCircles,
   onSwitchToTravel,
 }: FilterPanelProps) {
+  const { locale, t } = useLocale();
   const [collapsed, setCollapsed] = useState(false);
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
@@ -194,7 +196,7 @@ const FilterPanel = memo(function FilterPanel({
         }`}
       >
         <span className="truncate font-semibold text-zinc-900">
-          ค้นหาและตัวกรอง
+          {t.filters.title}
         </span>
         <div className="flex items-center gap-1">
           {onToggleSecondary && (
@@ -208,8 +210,8 @@ const FilterPanel = memo(function FilterPanel({
                   aria-expanded={secondaryOpen}
                   aria-label={
                     activeSecondaryGroups > 0
-                      ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
-                      : 'ตัวกรองเพิ่มเติม'
+                      ? t.filters.moreAriaLabelWithCount(activeSecondaryGroups)
+                      : t.filters.moreAriaLabel
                   }
                   className={`relative h-6 gap-1 px-1.5 text-[11px] font-medium ${
                     secondaryOpen
@@ -220,7 +222,7 @@ const FilterPanel = memo(function FilterPanel({
                   }`}
                 >
                   <Filter className="h-3 w-3 shrink-0" />
-                  <span>เพิ่มเติม</span>
+                  <span>{t.filters.moreButton}</span>
                   {activeSecondaryGroups > 0 && (
                     <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 bg-violet-600 px-1 text-[9px] font-bold text-white ring-2 ring-white tabular-nums">
                       {activeSecondaryGroups}
@@ -230,10 +232,10 @@ const FilterPanel = memo(function FilterPanel({
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}>
                 {secondaryOpen
-                  ? 'ซ่อนตัวกรองเพิ่มเติม'
+                  ? t.filters.hideMoreTooltip
                   : activeSecondaryGroups > 0
-                    ? `ตัวกรองเพิ่มเติม (${activeSecondaryGroups})`
-                    : 'ตัวกรองเพิ่มเติม'}
+                    ? t.filters.showMoreTooltipWithCount(activeSecondaryGroups)
+                    : t.filters.showMoreTooltip}
               </TooltipContent>
             </Tooltip>
           )}
@@ -256,14 +258,18 @@ const FilterPanel = memo(function FilterPanel({
                 : 'cursor-default text-zinc-400'
             }`}
           >
-            รีเซ็ต
+            {t.common.reset}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
             onClick={() => setCollapsed((prev) => !prev)}
-            aria-label={collapsed ? 'ขยายตัวกรอง' : 'พับตัวกรอง'}
+            aria-label={
+              collapsed
+                ? t.filters.expandAriaLabel
+                : t.filters.collapseAriaLabel
+            }
             className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:hidden"
           >
             <ChevronUp
@@ -276,7 +282,7 @@ const FilterPanel = memo(function FilterPanel({
               variant="ghost"
               size="icon-xs"
               onClick={onCloseMobile}
-              aria-label="ปิดตัวกรอง"
+              aria-label={t.filters.closeAriaLabel}
               className="text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:hidden short:flex"
             >
               <X className="h-4 w-4" />
@@ -334,23 +340,23 @@ const FilterPanel = memo(function FilterPanel({
           {activeTab === 'travel' && (
             <>
               <ThresholdSlider
-                label="ปริมาณเดินทางขั้นต่ำ"
+                label={t.filters.minTravelVolumeLabel}
                 value={routeMinCommuters}
                 max={20000}
                 step={500}
-                unit="เที่ยว/ชม."
+                unit={t.common.tripsPerHourUnit}
                 onChange={onRouteMinCommutersChange}
               />
               {onRouteTopLimitChange && (
                 <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2 py-1.5">
                   <span className="text-[11px] font-medium text-zinc-600">
-                    จำนวนเส้นทาง
+                    {t.filters.routeCountLabel}
                   </span>
                   <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
                     {[
-                      { value: 30, label: 'Top 30' },
-                      { value: 80, label: 'Top 80' },
-                      { value: 0, label: 'ทั้งหมด' },
+                      { value: 30, label: t.filters.top30 },
+                      { value: 80, label: t.filters.top80 },
+                      { value: 0, label: t.common.all },
                     ].map((opt) => {
                       const active = routeTopLimit === opt.value;
                       return (
@@ -377,25 +383,36 @@ const FilterPanel = memo(function FilterPanel({
                     <span className="flex min-w-0 items-center gap-1.5 truncate">
                       <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500 ring-2 ring-amber-200" />
                       <span className="truncate">
-                        โฟกัส: <strong>{focusedTravelSubdistrict}</strong>
+                        {t.filters.focusLabel}{' '}
+                        <strong>
+                          {(() => {
+                            if (locale !== 'en') return focusedTravelSubdistrict;
+                            const matched = districts.find(
+                              (d) =>
+                                d.tam_th === focusedTravelSubdistrict ||
+                                d.tam_en === focusedTravelSubdistrict,
+                            );
+                            return matched?.tam_en || focusedTravelSubdistrict;
+                          })()}
+                        </strong>
                       </span>
                     </span>
                     <button
                       type="button"
                       onClick={onClearFocusedTravelSubdistrict}
-                      aria-label="ล้างการโฟกัสตำบล"
+                      aria-label={t.filters.clearFocusAriaLabel}
                       className="shrink-0 rounded px-1.5 py-0.5 font-semibold text-amber-900 transition-colors hover:bg-amber-200/70"
                     >
-                      × ล้าง
+                      {t.filters.clearFocusButton}
                     </button>
                   </div>
                   {onFocusedTravelDirectionChange && (
                     <div className="grid grid-cols-3 gap-1 rounded-md bg-amber-100/90 p-0.5">
                       {(
                         [
-                          { value: 'all', label: 'เข้า–ออก' },
-                          { value: 'in', label: 'ขาเข้า' },
-                          { value: 'out', label: 'ขาออก' },
+                          { value: 'all', label: t.filters.directionAll },
+                          { value: 'in', label: t.filters.directionIn },
+                          { value: 'out', label: t.filters.directionOut },
                         ] as const
                       ).map((opt) => {
                         const active = focusedTravelDirection === opt.value;
@@ -426,7 +443,7 @@ const FilterPanel = memo(function FilterPanel({
           {activeTab === 'density' && onDensityViewModeChange && (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2 py-1.5">
               <span className="text-[11px] font-medium text-zinc-700">
-                มุมมอง
+                {t.filters.viewModeLabel}
               </span>
               <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
                 <button
@@ -438,7 +455,7 @@ const FilterPanel = memo(function FilterPanel({
                       : 'text-zinc-700 hover:text-zinc-900'
                   }`}
                 >
-                  รายตำบล
+                  {t.filters.viewModePolygon}
                 </button>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -451,11 +468,11 @@ const FilterPanel = memo(function FilterPanel({
                           : 'text-zinc-700 hover:text-zinc-900'
                       }`}
                     >
-                      Grid 100 ม.
+                      {t.filters.viewModeGrid}
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>
-                    วงกลม Lat/Lng ความละเอียด 100 เมตร
+                    {t.filters.viewModeGridTooltip}
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -467,11 +484,11 @@ const FilterPanel = memo(function FilterPanel({
             MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]?.densityGrid &&
             onHotspotMinDensityChange && (
               <ThresholdSlider
-                label="ความหนาแน่นขั้นต่ำ"
+                label={t.filters.minDensityLabel}
                 value={hotspotMinDensity}
                 max={2000}
                 step={50}
-                unit="คน"
+                unit={t.common.peopleUnit}
                 onChange={onHotspotMinDensityChange}
               />
             )}

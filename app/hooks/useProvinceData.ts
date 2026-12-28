@@ -233,9 +233,7 @@ export function useProvinceData({
           if (process.env.NODE_ENV !== 'production') {
             console.error('Error loading province subdistricts:', err);
           }
-          setGeoserverError(
-            'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-          );
+          setGeoserverError('geoserver_unreachable');
         }
       } finally {
         if (districtsAbortRef.current === controller) {

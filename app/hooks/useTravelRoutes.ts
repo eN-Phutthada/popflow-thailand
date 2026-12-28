@@ -313,9 +313,7 @@ export function useTravelRoutes({
         if (controller.signal.aborted) return;
         if (!res.ok) {
           setLoadedCacheKey(cacheKey);
-          onGeoserverError(
-            'ไม่สามารถโหลดข้อมูลเส้นทางจาก GeoServer ได้ — ระบบจะลองใหม่อัตโนมัติ',
-          );
+          onGeoserverError('routes_load_failed');
           return;
         }
         const fc = (await res.json()) as FeatureCollection<Geometry>;
@@ -340,9 +338,7 @@ export function useTravelRoutes({
           console.error('Error loading travel corridors WFS:', err);
         }
         setLoadedCacheKey(cacheKey);
-        onGeoserverError(
-          'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
-        );
+        onGeoserverError('geoserver_unreachable');
       }
     })();
 

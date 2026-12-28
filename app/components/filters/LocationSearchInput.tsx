@@ -11,6 +11,12 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
+import {
+  formatDistrictContext,
+  formatProvinceName,
+  formatSubdistrictName,
+  useLocale,
+} from '../../i18n';
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
 import {
   type CoordinateSearchScope,
@@ -70,6 +76,7 @@ export default function LocationSearchInput({
   onSelectCoordinate,
   onCloseMobile,
 }: LocationSearchInputProps) {
+  const { locale, t } = useLocale();
   const [localValue, setLocalValue] = useState(value);
   const [prevPropValue, setPrevPropValue] = useState(value);
   const [prevResetKey, setPrevResetKey] = useState(resetKey);
@@ -129,8 +136,8 @@ export default function LocationSearchInput({
             {
               type: 'coordinate',
               key: `coord-${coordParse.coord.lat}-${coordParse.coord.lng}`,
-              label: `ไปยังพิกัด ${coordParse.coord.formatted}`,
-              subLabel: 'ค้นหาพื้นที่ / จุดพิกัดในประเทศไทย',
+              label: t.filters.goToCoordLabel(coordParse.coord.formatted),
+              subLabel: t.filters.coordSuggestionSubLabel,
               coord: coordParse.coord,
             },
           ]
@@ -150,14 +157,17 @@ export default function LocationSearchInput({
           b.pro_th.toLowerCase().startsWith(searchLower) ||
           b.pro_en.toLowerCase().startsWith(searchLower);
         if (aStarts !== bStarts) return aStarts ? -1 : 1;
-        return a.pro_th.localeCompare(b.pro_th, 'th');
+        return formatProvinceName(a, locale).localeCompare(
+          formatProvinceName(b, locale),
+          locale,
+        );
       })
       .slice(0, 4)
       .map(
         (p): SearchSuggestion => ({
           type: 'province',
           key: `prov-${p.pro_code}`,
-          label: p.pro_th,
+          label: formatProvinceName(p, locale),
           province: p,
         }),
       );
@@ -183,15 +193,18 @@ export default function LocationSearchInput({
           b.tam_th.toLowerCase().startsWith(searchLower) ||
           b.tam_en.toLowerCase().startsWith(searchLower);
         if (aStarts !== bStarts) return aStarts ? -1 : 1;
-        return a.tam_th.localeCompare(b.tam_th, 'th');
+        return (locale === 'en' ? a.tam_en || a.tam_th : a.tam_th).localeCompare(
+          locale === 'en' ? b.tam_en || b.tam_th : b.tam_th,
+          locale,
+        );
       })
       .slice(0, 6)
       .map(
         (d): SearchSuggestion => ({
           type: 'district',
           key: `dist-${d.tam_code}`,
-          label: `ต.${d.tam_th}`,
-          subLabel: `อ.${d.amp_th} • ${d.pro_th}`,
+          label: formatSubdistrictName(d, locale),
+          subLabel: formatDistrictContext(d, locale),
           district: d,
         }),
       );
@@ -204,6 +217,8 @@ export default function LocationSearchInput({
     searchLower,
     coordParse,
     onSelectCoordinate,
+    locale,
+    t.filters,
   ]);
 
   useEffect(() => {
@@ -224,8 +239,12 @@ export default function LocationSearchInput({
       onChange('');
       onSelectProvince(item.province.pro_code);
     } else {
-      setLocalValue(item.district.tam_th);
-      onChange(item.district.tam_th);
+      const displayName =
+        locale === 'en'
+          ? item.district.tam_en || item.district.tam_th
+          : item.district.tam_th;
+      setLocalValue(displayName);
+      onChange(displayName);
       onSelectDistrict(item.district);
     }
     onCloseMobile?.();
@@ -298,12 +317,12 @@ export default function LocationSearchInput({
 
   const emptyMessage =
     coordParse.status === 'out-of-bounds'
-      ? 'พิกัดอยู่นอกขอบเขตประเทศไทย (Lat 5.6–20.5, Lng 97.3–105.7)'
+      ? t.filters.coordOutOfBounds
       : coordParse.status === 'no-data-bounds'
         ? coordParse.scope === 'grid'
-          ? 'พิกัดนี้อยู่นอกพื้นที่ Grid 100 ม. (รองรับเฉพาะ อ.เมืองลำพูน)'
-          : 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูล (เชียงใหม่ / ลำพูน / ร้อยเอ็ด)'
-        : 'ไม่พบพื้นที่หรือพิกัดที่ค้นหา';
+          ? t.filters.coordOutsideGrid
+          : t.filters.coordOutsideData
+        : t.filters.noSearchResults;
 
   return (
     <div ref={wrapperRef} className="relative">
@@ -336,12 +355,12 @@ export default function LocationSearchInput({
             setShowSuggestions(true);
             setActiveIndex(-1);
           }}
-          placeholder="ค้นหาจังหวัด / อำเภอ / ตำบล..."
+          placeholder={t.filters.searchPlaceholder}
           className="h-8 w-full rounded-lg border border-zinc-300 bg-white pr-8 pl-8 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
         />
         {searchingCoord ? (
           <span
-            aria-label="กำลังค้นหาพิกัด"
+            aria-label={t.filters.searchingCoordAriaLabel}
             className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
           />
         ) : (
@@ -351,7 +370,7 @@ export default function LocationSearchInput({
               variant="ghost"
               size="icon-xs"
               onClick={handleClear}
-              aria-label="ล้างคำค้นหา"
+              aria-label={t.filters.clearSearchAriaLabel}
               className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
             >
               <X className="h-3.5 w-3.5" />
@@ -431,7 +450,7 @@ export default function LocationSearchInput({
                           variant="secondary"
                           className="h-4.5 rounded bg-blue-50 px-1.5 text-[10px] font-medium text-blue-700"
                         >
-                          จังหวัด
+                          {t.common.provinceBadge}
                         </Badge>
                       </CommandItem>
                     ) : (

@@ -8,9 +8,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  formatMobilityMonth,
+  formatTripDate,
+  getEntryExitModeLabel,
+  useLocale,
+} from '../../i18n';
 import type { EntryExitViewMode, MenuTab } from '../../types/geo';
 import {
-  formatMobilityMonthTh,
   MOBILITY_LAYER_AVAILABILITY,
   MOBILITY_MONTHS,
   type MobilitySliceState,
@@ -33,6 +38,7 @@ export default function MobilityControls({
   onSelectProvince,
   onMobilitySliceChange,
 }: MobilityControlsProps) {
+  const { locale, t } = useLocale();
   const update = (patch: Partial<MobilitySliceState>) => {
     onMobilitySliceChange({ ...mobilitySlice, ...patch });
   };
@@ -59,7 +65,7 @@ export default function MobilityControls({
             htmlFor="filter-trip-date"
             className="mb-1 block text-[11px] font-semibold text-zinc-700"
           >
-            วันที่เดินทาง (ก.ย. 68)
+            {t.filters.tripDateLabel}
           </label>
           <Select
             value={mobilitySlice.tripDate}
@@ -78,7 +84,7 @@ export default function MobilityControls({
                 const iso = `2025-09-${String(day).padStart(2, '0')}`;
                 return (
                   <SelectItem key={iso} value={iso} className="text-xs">
-                    {day} ก.ย. 68
+                    {formatTripDate(iso, locale)}
                   </SelectItem>
                 );
               })}
@@ -99,7 +105,7 @@ export default function MobilityControls({
                 htmlFor="filter-migration-month"
                 className="mb-1 block text-[11px] font-semibold text-zinc-700"
               >
-                เดือนข้อมูล
+                {t.filters.migrationMonthLabel}
               </label>
               <Select
                 value={mobilitySlice.migrationMonth}
@@ -115,7 +121,7 @@ export default function MobilityControls({
                 <SelectContent position="popper" className="bg-white">
                   {MOBILITY_MONTHS.map((m) => (
                     <SelectItem key={m} value={m} className="text-xs">
-                      {formatMobilityMonthTh(m)}
+                      {formatMobilityMonth(m, locale)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -127,7 +133,7 @@ export default function MobilityControls({
                   htmlFor="filter-entry-exit-mode"
                   className="mb-1 block text-[11px] font-semibold text-zinc-700"
                 >
-                  ประเภทการย้ายถิ่น
+                  {t.filters.migrationTypeLabel}
                 </label>
                 <Select
                   value={mobilitySlice.entryExitMode}
@@ -145,21 +151,19 @@ export default function MobilityControls({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="bg-white">
-                    <SelectItem value="net" className="text-xs">
-                      สุทธิ (เข้า − ออก)
-                    </SelectItem>
-                    <SelectItem value="migrate-in" className="text-xs">
-                      ย้ายเข้า
-                    </SelectItem>
-                    <SelectItem value="migrate-inzone" className="text-xs">
-                      ย้ายในเขต
-                    </SelectItem>
-                    <SelectItem value="migrate-out" className="text-xs">
-                      ย้ายออก
-                    </SelectItem>
-                    <SelectItem value="notmigrate" className="text-xs">
-                      ไม่ย้าย / พำนักประจำ
-                    </SelectItem>
+                    {(
+                      [
+                        'net',
+                        'migrate-in',
+                        'migrate-inzone',
+                        'migrate-out',
+                        'notmigrate',
+                      ] as const satisfies readonly EntryExitViewMode[]
+                    ).map((mode) => (
+                      <SelectItem key={mode} value={mode} className="text-xs">
+                        {getEntryExitModeLabel(mode, locale)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -170,7 +174,7 @@ export default function MobilityControls({
       {showMigrationMissingBanner && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
           <div className="font-semibold">
-            ยังไม่มีข้อมูลย้ายถิ่นรายตำบลในจังหวัดนี้
+            {t.filters.missingMigrationTitle}
           </div>
           <div className="mt-1 flex flex-wrap gap-1">
             <Button
@@ -180,7 +184,7 @@ export default function MobilityControls({
               onClick={() => onSelectProvince('50')}
               className="h-5 rounded bg-amber-900/10 px-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
             >
-              ดูเชียงใหม่
+              {t.filters.viewChiangMai}
             </Button>
             <Button
               type="button"
@@ -189,7 +193,7 @@ export default function MobilityControls({
               onClick={() => onSelectProvince('45')}
               className="h-5 rounded bg-amber-900/10 px-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
             >
-              ดูร้อยเอ็ด
+              {t.filters.viewRoiEt}
             </Button>
           </div>
         </div>
@@ -197,9 +201,7 @@ export default function MobilityControls({
 
       {showGridMissingBanner && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
-          <div className="font-semibold">
-            ยังไม่มีข้อมูล Grid Lat/Lng สำหรับจังหวัดนี้
-          </div>
+          <div className="font-semibold">{t.filters.missingGridTitle}</div>
           <Button
             type="button"
             variant="ghost"
@@ -207,7 +209,7 @@ export default function MobilityControls({
             onClick={() => onSelectProvince('51')}
             className="mt-1 h-5 rounded bg-amber-900/10 px-2 text-[11px] font-medium text-amber-900 hover:bg-amber-900/20 hover:text-amber-950"
           >
-            สลับไปดูจังหวัดลำพูน →
+            {t.filters.switchToLamphun}
           </Button>
         </div>
       )}

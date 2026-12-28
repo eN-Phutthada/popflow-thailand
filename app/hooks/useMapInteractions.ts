@@ -17,6 +17,13 @@ import type {
 import type { MapContextMenuState } from '../components/MapContextMenu';
 import { MAP_DEFAULTS } from '../config/map.config';
 import {
+  DICTIONARIES,
+  formatDistrictContext,
+  formatProvinceFromRaw,
+  formatSubdistrictName,
+  type Locale,
+} from '../i18n';
+import {
   formatMobilityProvinceTh,
   MOBILITY_PROVINCE_CODE_BY_EN,
   type MobilitySliceState,
@@ -71,6 +78,7 @@ interface TravelFeatureProps {
 export interface RegisterMapInteractionsParams {
   map: MapLibreMap;
   popup: Popup;
+  localeRef: MutableRefObject<Locale>;
   activeTabRef: MutableRefObject<MenuTab>;
   densityViewModeRef: MutableRefObject<'polygon' | 'circles'>;
   selectedProvinceCodeRef: MutableRefObject<string>;
@@ -149,6 +157,7 @@ function buildTravelRouteStats(
 export function registerMapInteractions({
   map,
   popup,
+  localeRef,
   activeTabRef,
   densityViewModeRef,
   selectedProvinceCodeRef,
@@ -523,6 +532,16 @@ export function registerMapInteractions({
         }
         if (top && !popup.isOpen()) {
           const p = top.properties as TravelFeatureProps;
+          const loc = localeRef.current;
+          const dict = DICTIONARIES[loc];
+          const fromLabel =
+            loc === 'en'
+              ? p.from_name || p.from_th || ''
+              : p.from_th || p.from_name || '';
+          const toLabel =
+            loc === 'en'
+              ? p.to_name || p.to_th || ''
+              : p.to_th || p.to_name || '';
           const filteredCommuters = Math.round(
             Number(p.commuters ?? 0) * routeFilterMultiplierRef.current,
           );
@@ -537,9 +556,9 @@ export function registerMapInteractions({
             .setLngLat(hoverLngLat)
             .setHTML(
               `<div style="color:#111827;font-size:12px;">
-              <strong>${escapeHtml(p.from_th || p.from_name || '')} → ${escapeHtml(p.to_th || p.to_name || '')}</strong><br/>
-              ปริมาณเดินทาง: <strong>${filteredCommuters.toLocaleString()}</strong> เที่ยว/ชม.
-              ${uniqueHitCount > 1 ? `<div style="color:#2563eb;font-size:11px;margin-top:2px;">พบ ${uniqueHitCount} เส้นทางซ้อนกัน • คลิกเพื่อเลือก</div>` : ''}
+              <strong>${escapeHtml(fromLabel)} → ${escapeHtml(toLabel)}</strong><br/>
+              ${escapeHtml(dict.map.routeVolumeLabel)} <strong>${filteredCommuters.toLocaleString()}</strong> ${escapeHtml(dict.common.tripsPerHourUnit)}
+              ${uniqueHitCount > 1 ? `<div style="color:#2563eb;font-size:11px;margin-top:2px;">${escapeHtml(dict.map.overlappingRoutesHint(uniqueHitCount))}</div>` : ''}
             </div>`,
             )
             .addTo(map);
@@ -611,15 +630,38 @@ export function registerMapInteractions({
             );
             if (parsed) {
               const { hotspotData } = parsed;
+              const loc = localeRef.current;
+              const dict = DICTIONARIES[loc];
+              const matchedDist = hotspotData.tam_code
+                ? districtsByCodeRef.current.get(hotspotData.tam_code)
+                : undefined;
+              const hotspotArea =
+                (loc === 'en' ? matchedDist?.amp_en : hotspotData.amp_th) ??
+                hotspotData.amp_th ??
+                dict.map.hotspotFallbackName(
+                  hotspotData.lat.toFixed(4),
+                  hotspotData.lng.toFixed(4),
+                );
+              const hotspotProv =
+                loc === 'en'
+                  ? matchedDist?.pro_en ||
+                    formatProvinceFromRaw(
+                      hotspotData.province ?? hotspotData.pro_th,
+                      'en',
+                    )
+                  : formatProvinceFromRaw(
+                      hotspotData.pro_th ?? hotspotData.province ?? '',
+                      'th',
+                    );
               hoverPopup
                 .setLngLat(latestHoverLngLat ?? e.lngLat)
                 .setHTML(
                   `<div style="color:#111827;font-size:12px;">
-                    <strong>${escapeHtml(hotspotData.amp_th ?? `จุดพิกัด 100 ม. (${hotspotData.lat.toFixed(4)}, ${hotspotData.lng.toFixed(4)})`)}</strong> <span style="color:#6b7280;">${escapeHtml(formatMobilityProvinceTh(hotspotData.pro_th ?? hotspotData.province ?? ''))}</span><br/>
-                    ความหนาแน่นจุด: <strong>${Number(hotspotData.raw_density ?? hotspotData.density) === 0
+                    <strong>${escapeHtml(hotspotArea)}</strong> <span style="color:#6b7280;">${escapeHtml(hotspotProv)}</span><br/>
+                    ${escapeHtml(dict.map.hotspotDensityLabel)} <strong>${Number(hotspotData.raw_density ?? hotspotData.density) === 0
                     ? '&lt; 30'
                     : hotspotData.density.toLocaleString()
-                  }</strong> คน/ชม.
+                  }</strong> ${escapeHtml(dict.common.peoplePerHourUnit)}
                   </div>`,
                 )
                 .addTo(map);
@@ -655,24 +697,25 @@ export function registerMapInteractions({
           return;
         }
 
+        const loc = localeRef.current;
+        const dict = DICTIONARIES[loc];
         let metricLine = '';
         if (!props.has_data) {
-          metricLine =
-            '<span style="color:#b45309;">ยังไม่มีข้อมูลในเดือนที่เลือก</span>';
+          metricLine = `<span style="color:#b45309;">${escapeHtml(dict.map.districtNoDataInMonth)}</span>`;
         } else if (currentTab === 'entry-exit') {
           const ee = computeEntryExitByGender(props, filterRef.current);
           const sign = ee.netFlow >= 0 ? '+' : '';
-          metricLine = `เข้า–ออกสุทธิ: <strong>${sign}${ee.netFlow.toLocaleString()}</strong> คน`;
+          metricLine = `${escapeHtml(dict.map.districtNetFlowLabel)} <strong>${sign}${ee.netFlow.toLocaleString()}</strong> ${escapeHtml(dict.common.peopleUnit)}`;
         } else {
           const pop = computeFilteredPopulation(props, filterRef.current);
-          metricLine = `จำนวน: <strong>${pop.toLocaleString()}</strong> คน`;
+          metricLine = `${escapeHtml(dict.map.districtCountLabel)} <strong>${pop.toLocaleString()}</strong> ${escapeHtml(dict.common.peopleUnit)}`;
         }
 
         hoverPopup
           .setLngLat(latestHoverLngLat ?? e.lngLat)
           .setHTML(
             `<div style="color:#111827;font-size:12px;">
-              <strong>ต.${escapeHtml(props.tam_th)}</strong> <span style="color:#6b7280;">อ.${escapeHtml(props.amp_th)} • ${escapeHtml(props.pro_th)}</span><br/>
+              <strong>${escapeHtml(formatSubdistrictName(props, loc))}</strong> <span style="color:#6b7280;">${escapeHtml(formatDistrictContext(props, loc))}</span><br/>
               ${metricLine}
             </div>`,
           )

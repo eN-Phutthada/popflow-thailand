@@ -48,6 +48,7 @@ import { useTimelapse } from '../hooks/useTimelapse';
 import { useTravelRoutes } from '../hooks/useTravelRoutes';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
+import { useLocale } from '../i18n';
 import {
   buildHotspotHighlightRadiusExpr,
   getMotionDuration,
@@ -82,6 +83,7 @@ const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
 });
 
 export default function MapView() {
+  const { locale, localeRef } = useLocale();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const softwareWebGLRef = useRef(false);
@@ -324,6 +326,8 @@ export default function MapView() {
   } = useMapInstance({
     mapContainerRef,
     mapRef,
+    locale,
+    localeRef,
     softwareWebGLRef,
     popupRef,
     rawGeoJsonRef,

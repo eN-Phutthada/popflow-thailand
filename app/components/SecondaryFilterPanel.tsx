@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useMemo } from 'react';
+import { useLocale } from '../i18n';
 import type { DemographicFilter } from '../types/geo';
 import DemographicFilters from './filters/DemographicFilters';
 
@@ -17,6 +18,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
   onClose,
   hasTimeControls = false,
 }: SecondaryFilterPanelProps) {
+  const { t } = useLocale();
   const activeFilterGroups = useMemo(() => {
     let count = 0;
     if (!filter.male || !filter.female) count++;
@@ -52,7 +54,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
       <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-semibold text-zinc-900">
-            ตัวกรองเพิ่มเติม
+            {t.filters.secondaryTitle}
           </span>
           {activeFilterGroups > 0 && (
             <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800 tabular-nums">
@@ -64,7 +66,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
           type="button"
           onClick={onClose}
           aria-expanded
-          aria-label="พับตัวกรองเพิ่มเติม"
+          aria-label={t.filters.secondaryCollapseAriaLabel}
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
         >
           <svg
