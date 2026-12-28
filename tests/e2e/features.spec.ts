@@ -884,11 +884,21 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await expect(page.getByRole('heading', { name: 'ต.สุเทพ' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'th');
 
-    // Switch TH -> EN live
+    // Switch TH -> EN live and verify bilingual map label WMS tiles switch to env=lang:en
+    const enLabelsRes = page.waitForResponse((res) => {
+      const decoded = decodeURIComponent(res.url());
+      return (
+        decoded.includes('/api/geo/geonext/wms') &&
+        decoded.includes('geonext:labels') &&
+        decoded.includes('env=lang:en') &&
+        res.ok()
+      );
+    });
     await page
       .getByRole('group', { name: 'สลับภาษา' })
       .getByRole('button', { name: 'en', exact: true })
       .click();
+    await enLabelsRes;
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page).toHaveTitle(/Population & Mobility Map/);

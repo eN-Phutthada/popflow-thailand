@@ -571,6 +571,7 @@ export default function MapView() {
     mobilitySliceRef,
     provinceCacheRef,
     selectedProvinceCode,
+    locale,
     activeTab,
     densityViewMode,
     filter,

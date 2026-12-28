@@ -213,6 +213,12 @@ export function useMapInstance({
       MAP_DEFAULTS.vectorTransitionMs,
       softwareWebGL,
     );
+    const initialLabelsTileUrl = LABELS_TILE_URL
+      ? buildLabelsTileUrl(DEFAULT_PROVINCE_CODE, localeRef.current)
+      : '';
+    if (initialLabelsTileUrl) {
+      lastWmsUrlsRef.current.labels = initialLabelsTileUrl;
+    }
 
     const map = new MapLibreMap({
       container: mapContainerRef.current,
@@ -258,11 +264,11 @@ export function useMapInstance({
                 },
               }
             : {}),
-          ...(LABELS_TILE_URL
+          ...(initialLabelsTileUrl
             ? {
                 satelliteLabels: {
                   type: 'raster' as const,
-                  tiles: [buildLabelsTileUrl(DEFAULT_PROVINCE_CODE)],
+                  tiles: [initialLabelsTileUrl],
                   bounds: [97.34, 5.61, 105.64, 20.47] as [
                     number,
                     number,

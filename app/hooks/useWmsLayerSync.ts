@@ -17,6 +17,7 @@ import type {
   ProvinceOption,
 } from '../types/geo';
 import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
+import type { Locale } from '../i18n';
 import type { MobilitySliceState } from '../utils/dataSources';
 import {
   buildDistrictsWmsUrl,
@@ -41,6 +42,7 @@ interface UseWmsLayerSyncParams {
     Map<string, FeatureCollection<Geometry, GeoServerDistrictProps>>
   >;
   selectedProvinceCode: string;
+  locale: Locale;
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
   filter: DemographicFilter;
@@ -63,6 +65,7 @@ export function useWmsLayerSync({
   mobilitySliceRef,
   provinceCacheRef,
   selectedProvinceCode,
+  locale,
   activeTab,
   densityViewMode,
   filter,
@@ -88,13 +91,13 @@ export function useWmsLayerSync({
       | RasterTileSource
       | undefined;
     if (labelSource) {
-      const nextLabelUrl = buildLabelsTileUrl(selectedProvinceCode);
+      const nextLabelUrl = buildLabelsTileUrl(selectedProvinceCode, locale);
       if (nextLabelUrl && nextLabelUrl !== lastWmsUrlsRef.current.labels) {
         lastWmsUrlsRef.current.labels = nextLabelUrl;
         labelSource.setTiles([nextLabelUrl]);
       }
     }
-  }, [mapRef, lastWmsUrlsRef, selectedProvinceCode]);
+  }, [mapRef, lastWmsUrlsRef, selectedProvinceCode, locale]);
 
   useEffect(() => {
     const map = mapRef.current;

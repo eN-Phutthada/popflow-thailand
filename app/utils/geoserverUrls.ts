@@ -12,6 +12,7 @@ import {
   GEOSERVER_STYLES,
   GEOSERVER_WORKSPACE,
 } from '../config/map.config';
+import type { Locale } from '../i18n/types';
 import { fetchWithRetry } from './clientCache';
 import {
   DEFAULT_MOBILITY_SLICE,
@@ -38,13 +39,17 @@ export const LABELS_TILE_URL =
   process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
   `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${GEOSERVER_LAYERS.labels}&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=128&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
 
-export function buildLabelsTileUrl(proCode: string): string {
+export function buildLabelsTileUrl(
+  proCode: string,
+  locale: Locale = 'th',
+): string {
   if (!LABELS_TILE_URL) return '';
   const cql =
     proCode === 'ALL' ? SCOPED_PROVINCES_CQL : `pro_code='${proCode}'`;
   const groupedCql = encodeURIComponent(`${cql};${cql};${cql}`);
+  const lang = locale === 'en' ? 'en' : 'th';
   const sep = LABELS_TILE_URL.includes('?') ? '&' : '?';
-  return `${LABELS_TILE_URL}${sep}cql_filter=${groupedCql}`;
+  return `${LABELS_TILE_URL}${sep}cql_filter=${groupedCql}&env=lang:${lang}`;
 }
 
 export const GEOSERVER_PROVINCES_WFS_URL = `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=${GEOSERVER_LAYERS.provinces}&outputFormat=application/json&propertyName=pro_code,pro_th,pro_en&cql_filter=${encodeURIComponent(SCOPED_PROVINCES_CQL)}`;

@@ -14,15 +14,24 @@ import {
 import { DEFAULT_DEMOGRAPHIC_FILTER } from '../../app/utils/population';
 
 describe('geoserverUrls', () => {
-  it('builds labels tile URL with scoped CQL filter for single province and ALL', () => {
-    const single = buildLabelsTileUrl('50');
-    expect(single).toContain('buffer=128');
-    expect(single).toContain('cql_filter=');
-    expect(decodeURIComponent(single)).toContain(
+  it('builds labels tile URL with scoped CQL filter and locale env for TH and EN', () => {
+    const singleTh = buildLabelsTileUrl('50');
+    expect(singleTh).toContain('buffer=128');
+    expect(singleTh).toContain('env=lang:th');
+    expect(singleTh).toContain('cql_filter=');
+    expect(decodeURIComponent(singleTh)).toContain(
       "pro_code='50';pro_code='50';pro_code='50'",
     );
 
-    const all = buildLabelsTileUrl('ALL');
+    const singleEn = buildLabelsTileUrl('50', 'en');
+    expect(singleEn).toContain('buffer=128');
+    expect(singleEn).toContain('env=lang:en');
+    expect(decodeURIComponent(singleEn)).toContain(
+      "pro_code='50';pro_code='50';pro_code='50'",
+    );
+
+    const all = buildLabelsTileUrl('ALL', 'th');
+    expect(all).toContain('env=lang:th');
     expect(decodeURIComponent(all)).toContain("pro_code IN ('50','51','45')");
   });
 

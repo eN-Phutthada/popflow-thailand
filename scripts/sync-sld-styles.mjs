@@ -298,6 +298,26 @@ ${buildInterpolatePairs(TRAVEL_STOPS, innerWidths)}
         </sld:Rule>`;
 }
 
+const LANG_IS_TH_FILTER = `          <ogc:Filter>
+            <ogc:PropertyIsNotEqualTo>
+              <ogc:Function name="env">
+                <ogc:Literal>lang</ogc:Literal>
+                <ogc:Literal>th</ogc:Literal>
+              </ogc:Function>
+              <ogc:Literal>en</ogc:Literal>
+            </ogc:PropertyIsNotEqualTo>
+          </ogc:Filter>`;
+
+const LANG_IS_EN_FILTER = `          <ogc:Filter>
+            <ogc:PropertyIsEqualTo>
+              <ogc:Function name="env">
+                <ogc:Literal>lang</ogc:Literal>
+                <ogc:Literal>th</ogc:Literal>
+              </ogc:Function>
+              <ogc:Literal>en</ogc:Literal>
+            </ogc:PropertyIsEqualTo>
+          </ogc:Filter>`;
+
 const STYLES = {
   districts_density_style: `<?xml version="1.0" encoding="UTF-8"?>
 <sld:StyledLayerDescriptor xmlns:sld="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0">
@@ -580,7 +600,7 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
     <sld:Name>thailand_provinces_labels_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>thailand_provinces_labels_style</sld:Name>
-      <sld:Title>Thailand Provinces Borders and Labels Thai Only (512 tileSize)</sld:Title>
+      <sld:Title>Thailand Provinces Borders and Bilingual Labels (512 tileSize)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Name>name</sld:Name>
         <sld:Rule>
@@ -603,7 +623,8 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
           </sld:LineSymbolizer>
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>label_rule</sld:Name>
+          <sld:Name>label_rule_th</sld:Name>
+${LANG_IS_TH_FILTER}
           <sld:MinScaleDenominator>400000.0</sld:MinScaleDenominator>
           <sld:MaxScaleDenominator>1.5E7</sld:MaxScaleDenominator>
           <sld:TextSymbolizer>
@@ -646,6 +667,52 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
             <sld:VendorOption name="group">yes</sld:VendorOption>
           </sld:TextSymbolizer>
         </sld:Rule>
+        <sld:Rule>
+          <sld:Name>label_rule_en</sld:Name>
+${LANG_IS_EN_FILTER}
+          <sld:MinScaleDenominator>400000.0</sld:MinScaleDenominator>
+          <sld:MaxScaleDenominator>1.5E7</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:PropertyName>pro_en</ogc:PropertyName>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Plus Jakarta Sans</sld:CssParameter>
+              <sld:CssParameter name="font-family">SansSerif</sld:CssParameter>
+              <sld:CssParameter name="font-size">12</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>2.0</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#ffffff</sld:CssParameter>
+            </sld:Fill>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">110</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
       </sld:FeatureTypeStyle>
     </sld:UserStyle>
   </sld:NamedLayer>
@@ -657,11 +724,12 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
     <sld:Name>districts_labels_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>districts_labels_style</sld:Name>
-      <sld:Title>Districts Labels Thai Only (512 tileSize)</sld:Title>
+      <sld:Title>Districts Bilingual Labels (512 tileSize)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Name>name</sld:Name>
         <sld:Rule>
-          <sld:Name>label_rule</sld:Name>
+          <sld:Name>label_rule_th</sld:Name>
+${LANG_IS_TH_FILTER}
           <sld:MinScaleDenominator>200000.0</sld:MinScaleDenominator>
           <sld:MaxScaleDenominator>1200000.0</sld:MaxScaleDenominator>
           <sld:TextSymbolizer>
@@ -707,6 +775,59 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
             <sld:VendorOption name="group">yes</sld:VendorOption>
           </sld:TextSymbolizer>
         </sld:Rule>
+        <sld:Rule>
+          <sld:Name>label_rule_en</sld:Name>
+${LANG_IS_EN_FILTER}
+          <sld:MinScaleDenominator>200000.0</sld:MinScaleDenominator>
+          <sld:MaxScaleDenominator>1200000.0</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:Function name="strCapitalize">
+                <ogc:Function name="strToLowerCase">
+                  <ogc:PropertyName>amp_en</ogc:PropertyName>
+                </ogc:Function>
+              </ogc:Function>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Plus Jakarta Sans</sld:CssParameter>
+              <sld:CssParameter name="font-family">SansSerif</sld:CssParameter>
+              <sld:CssParameter name="font-size">11</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>1.8</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
+            </sld:Fill>
+            <sld:Priority>
+              <ogc:PropertyName>population</ogc:PropertyName>
+            </sld:Priority>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">110</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
       </sld:FeatureTypeStyle>
     </sld:UserStyle>
   </sld:NamedLayer>
@@ -718,11 +839,12 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
     <sld:Name>thailand_subdistricts_labels_style</sld:Name>
     <sld:UserStyle>
       <sld:Name>thailand_subdistricts_labels_style</sld:Name>
-      <sld:Title>Thailand Subdistricts Labels (512 tileSize)</sld:Title>
+      <sld:Title>Thailand Subdistricts Bilingual Labels (512 tileSize)</sld:Title>
       <sld:FeatureTypeStyle>
         <sld:Name>name</sld:Name>
         <sld:Rule>
-          <sld:Name>label_rule</sld:Name>
+          <sld:Name>label_rule_th</sld:Name>
+${LANG_IS_TH_FILTER}
           <sld:MaxScaleDenominator>200000.0</sld:MaxScaleDenominator>
           <sld:TextSymbolizer>
             <sld:Geometry>
@@ -759,6 +881,55 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
             </sld:Fill>
             <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
             <sld:VendorOption name="autoWrap">90</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
+        <sld:Rule>
+          <sld:Name>label_rule_en</sld:Name>
+${LANG_IS_EN_FILTER}
+          <sld:MaxScaleDenominator>200000.0</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:Function name="strCapitalize">
+                <ogc:Function name="strToLowerCase">
+                  <ogc:PropertyName>tam_en</ogc:PropertyName>
+                </ogc:Function>
+              </ogc:Function>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Plus Jakarta Sans</sld:CssParameter>
+              <sld:CssParameter name="font-family">SansSerif</sld:CssParameter>
+              <sld:CssParameter name="font-size">9.5</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>1.6</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#f1f5f9</sld:CssParameter>
+            </sld:Fill>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">110</sld:VendorOption>
             <sld:VendorOption name="spaceAround">6</sld:VendorOption>
             <sld:VendorOption name="partials">true</sld:VendorOption>
             <sld:VendorOption name="group">yes</sld:VendorOption>
@@ -812,26 +983,58 @@ const checks = [
   [
     '',
     'geonext:labels',
-    "&buffer=128&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=11005000,2122000,11028000,2145000",
+    "&buffer=128&env=lang:th&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=11005000,2122000,11028000,2145000",
   ],
   [
     '',
     'geonext:labels',
-    "&buffer=128&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=10960000,2060000,11060000,2160000",
+    "&buffer=128&env=lang:en&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=11005000,2122000,11028000,2145000",
+  ],
+  [
+    '',
+    'geonext:labels',
+    "&buffer=128&env=lang:th&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=10960000,2060000,11060000,2160000",
+  ],
+  [
+    '',
+    'geonext:labels',
+    "&buffer=128&env=lang:en&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=10960000,2060000,11060000,2160000",
   ],
 ];
+
+const labelBuffers = new Map();
 
 for (const [style, layer, extra] of checks) {
   const stylesParam = style ? `geonext:${style}` : '';
   const u = `${geoserverBase}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=${stylesParam}&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true${extra}`;
   const r = await fetch(u);
   const b = await r.arrayBuffer();
-  const label = style || `${layer} (${extra.slice(extra.indexOf('bbox='))})`;
+  const label = style || `${layer} (${extra.slice(extra.indexOf('env='))})`;
   console.log(`GetMap ${label}: ${r.status} ${r.headers.get('content-type')} ${b.byteLength} bytes`);
   if (!r.ok || !r.headers.get('content-type')?.includes('image/png')) {
     console.error(new TextDecoder().decode(b));
     process.exit(1);
   }
+  if (layer === 'geonext:labels') {
+    labelBuffers.set(extra, Buffer.from(b));
+  }
+}
+
+for (const bbox of [
+  '11005000,2122000,11028000,2145000',
+  '10960000,2060000,11060000,2160000',
+]) {
+  const thBuf = labelBuffers.get(
+    `&buffer=128&env=lang:th&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=${bbox}`,
+  );
+  const enBuf = labelBuffers.get(
+    `&buffer=128&env=lang:en&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=${bbox}`,
+  );
+  if (!thBuf || !enBuf || thBuf.equals(enBuf)) {
+    console.error(`Expected distinct TH vs EN label PNG for bbox=${bbox}`);
+    process.exit(1);
+  }
+  console.log(`Verified distinct TH (${thBuf.byteLength}B) vs EN (${enBuf.byteLength}B) labels for bbox=${bbox}`);
 }
 
 try {
