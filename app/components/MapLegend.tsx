@@ -172,7 +172,7 @@ const MapLegend = memo(function MapLegend({
                     }}
                     className="modern-range block w-full cursor-pointer"
                   />
-                  <div className="relative mt-1 h-3.5 text-[10px] leading-none font-medium text-zinc-600 tabular-nums">
+                  <div className="relative mt-0.5 h-5 pt-1 text-[10px] leading-none font-medium text-zinc-600 tabular-nums">
                     {HOUR_TICK_MARKS.map((tick) => {
                       const isActive = hour === tick.hour;
                       const fullLabel = formatHourLabel(tick.hour, locale);
@@ -197,8 +197,12 @@ const MapLegend = memo(function MapLegend({
                           aria-label={t.legend.jumpToHourAriaLabel(fullLabel)}
                           aria-pressed={isActive}
                           style={positionStyle}
-                          className={`absolute top-0 cursor-pointer border-0 bg-transparent p-0 whitespace-nowrap transition-colors hover:text-zinc-900 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                            tick.align === 'center' ? '-translate-x-1/2' : ''
+                          className={`absolute top-0.5 -my-1 cursor-pointer border-0 bg-transparent py-1 whitespace-nowrap transition-colors hover:text-zinc-900 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
+                            tick.align === 'center'
+                              ? '-translate-x-1/2 px-1'
+                              : tick.align === 'left'
+                                ? 'pr-1.5 pl-0'
+                                : 'pr-0 pl-1.5'
                           } ${
                             isActive
                               ? 'font-bold text-zinc-900'

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useLocale } from '../i18n';
 import type { DemographicFilter } from '../types/geo';
@@ -20,6 +20,27 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
   hasTimeControls = false,
 }: SecondaryFilterPanelProps) {
   const { t } = useLocale();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [showBottomFade, setShowBottomFade] = useState(false);
+
+  const updateScrollFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setShowBottomFade(false);
+      return;
+    }
+    setShowBottomFade(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(updateScrollFade);
+    window.addEventListener('resize', updateScrollFade);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', updateScrollFade);
+    };
+  }, [updateScrollFade, hasTimeControls]);
+
   const activeFilterGroups = useMemo(() => {
     let count = 0;
     if (!filter.male || !filter.female) count++;
@@ -48,8 +69,8 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
     <div
       className={`animate-panel-in motion-reduce:animate-none flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-56 short:w-52 md:short:w-56 ${
         hasTimeControls
-          ? 'max-h-[28dvh] md:max-h-[calc(100dvh-14rem)] short:max-h-[calc(100dvh-17.25rem)] md:short:max-h-[calc(100dvh-18.25rem)]'
-          : 'max-h-[28dvh] md:max-h-[calc(100dvh-12rem)] short:max-h-[calc(100dvh-9.75rem)]'
+          ? 'max-h-[30dvh] md:max-h-[calc(100dvh-14rem)] short:max-h-[calc(100dvh-17.25rem)] md:short:max-h-[calc(100dvh-18.25rem)]'
+          : 'max-h-[32dvh] md:max-h-[calc(100dvh-12rem)] short:max-h-[calc(100dvh-13.25rem)]'
       }`}
     >
       <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-1.5">
@@ -73,12 +94,24 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
         </button>
       </div>
 
-      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2">
-        <DemographicFilters
-          filter={filter}
-          onFilterChange={onFilterChange}
-          hideHeader
-        />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollFade}
+          className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2"
+        >
+          <DemographicFilters
+            filter={filter}
+            onFilterChange={onFilterChange}
+            hideHeader
+          />
+        </div>
+        {showBottomFade && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-white via-white/85 to-transparent"
+          />
+        )}
       </div>
     </div>
   );

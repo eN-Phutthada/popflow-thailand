@@ -15,6 +15,7 @@ import {
   Map as MapLibreMap,
   NavigationControl,
   Popup,
+  type RasterTileSource,
   ScaleControl,
   setWorkerUrl,
 } from 'maplibre-gl';
@@ -26,7 +27,7 @@ import {
   DEFAULT_PROVINCE_CODE,
   MAP_DEFAULTS,
 } from '../config/map.config';
-import { DICTIONARIES, type Locale } from '../i18n';
+import { DICTIONARIES, type Locale, LOCALE_STORAGE_KEY } from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -76,6 +77,19 @@ import { registerMapInteractions } from './useMapInteractions';
 import { buildSoftProvinceBounds } from './useProvinceData';
 
 const THAILAND_MAX_BOUNDS = MAP_DEFAULTS.thailandMaxBounds;
+
+function resolveInitialClientLocale(fallback: Locale): Locale {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const urlParam = new URLSearchParams(window.location.search).get('lang');
+    if (urlParam === 'th' || urlParam === 'en') return urlParam;
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (stored === 'th' || stored === 'en') return stored;
+  } catch {
+    // Ignore storage or URL access issues in restricted contexts
+  }
+  return fallback;
+}
 
 interface UseMapInstanceParams {
   mapContainerRef: MutableRefObject<HTMLDivElement | null>;
@@ -213,8 +227,9 @@ export function useMapInstance({
       MAP_DEFAULTS.vectorTransitionMs,
       softwareWebGL,
     );
+    const initialLocale = resolveInitialClientLocale(localeRef.current);
     const initialLabelsTileUrl = LABELS_TILE_URL
-      ? buildLabelsTileUrl(DEFAULT_PROVINCE_CODE, localeRef.current)
+      ? buildLabelsTileUrl(DEFAULT_PROVINCE_CODE, initialLocale)
       : '';
     if (initialLabelsTileUrl) {
       lastWmsUrlsRef.current.labels = initialLabelsTileUrl;
@@ -351,7 +366,7 @@ export function useMapInstance({
         const btn = document.createElement('button');
         btn.type = 'button';
         const initialFitLabel =
-          DICTIONARIES[localeRef.current].map.fitProvinceControlLabel;
+          DICTIONARIES[initialLocale].map.fitProvinceControlLabel;
         btn.title = initialFitLabel;
         btn.setAttribute('aria-label', initialFitLabel);
         fitProvinceBtnRef.current = btn;
@@ -492,6 +507,22 @@ export function useMapInstance({
           initialHotspotsWmsUrl,
           vectorTransitionMs,
         });
+        const labelSource = map.getSource('satelliteLabels') as
+          | RasterTileSource
+          | undefined;
+        if (labelSource) {
+          const syncedLabelUrl = buildLabelsTileUrl(
+            selectedProvinceCodeRef.current,
+            localeRef.current,
+          );
+          if (
+            syncedLabelUrl &&
+            syncedLabelUrl !== lastWmsUrlsRef.current.labels
+          ) {
+            lastWmsUrlsRef.current.labels = syncedLabelUrl;
+            labelSource.setTiles([syncedLabelUrl]);
+          }
+        }
         for (const hlLayer of [
           'districts-selected-outline',
           'districts-compare-outline',

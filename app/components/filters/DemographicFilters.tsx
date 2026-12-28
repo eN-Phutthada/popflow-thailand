@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import type { DemographicFilter } from '../../types/geo';
 import { isFullDemographicFilter } from '../../utils/population';
@@ -102,8 +102,16 @@ export default function DemographicFilters({
   const focusChipClass =
     'focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-zinc-900';
 
+  const chipRowClass =
+    'group relative [@media(hover:none)]:flex [@media(hover:none)]:items-stretch';
+
+  const touchSplitLabelClass = (hasOnlyBtn: boolean) =>
+    hasOnlyBtn
+      ? '[@media(hover:none)]:min-w-0 [@media(hover:none)]:flex-1 [@media(hover:none)]:rounded-r-none'
+      : '';
+
   const onlyBtnClass =
-    'pointer-events-none absolute top-1/2 right-1 z-10 -translate-y-1/2 rounded bg-white/95 px-1.5 py-0.5 text-[9.5px] font-semibold text-zinc-800 opacity-0 shadow-xs ring-1 ring-zinc-300 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-violet-50 hover:text-violet-900 hover:ring-violet-300 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900';
+    'pointer-events-none absolute top-1/2 right-1 z-10 -translate-y-1/2 rounded bg-white/95 px-1.5 py-0.5 text-[9.5px] font-semibold text-zinc-800 opacity-0 shadow-xs ring-1 ring-zinc-300 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-violet-50 hover:text-violet-900 hover:ring-violet-300 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:top-auto [@media(hover:none)]:right-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:shrink-0 [@media(hover:none)]:rounded-l-none [@media(hover:none)]:rounded-r-lg [@media(hover:none)]:bg-zinc-50 [@media(hover:none)]:px-1.5 [@media(hover:none)]:py-1 [@media(hover:none)]:text-[10px] [@media(hover:none)]:text-zinc-700 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:ring-1 [@media(hover:none)]:ring-zinc-300/80';
 
   return (
     <div className="space-y-1.5">
@@ -126,21 +134,12 @@ export default function DemographicFilters({
               {isFiltered ? t.filters.demographicsFiltering : t.common.all}
             </span>
           </span>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
+          <ChevronDown
+            aria-hidden="true"
             className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${
               expanded ? 'rotate-180' : ''
             }`}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="m6 9 6 6 6-6"
-            />
-          </svg>
+          />
         </button>
       )}
 
@@ -176,9 +175,9 @@ export default function DemographicFilters({
                 const isAlreadyOnly =
                   isGenderFiltered && checked && activeGenderCount === 1;
                 return (
-                  <div key={key} className="group relative">
+                  <div key={key} className={chipRowClass}>
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${getChipClass(isGenderFiltered, checked)}`}
+                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isGenderFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-gender-${key}`}
@@ -240,15 +239,15 @@ export default function DemographicFilters({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-2 gap-1 md:grid-cols-3 short:grid-cols-2">
               {ageGroups.map(([key, label]) => {
                 const checked = filter[key];
                 const isAlreadyOnly =
                   isAgeFiltered && checked && activeAgeCount === 1;
                 return (
-                  <div key={key} className="group relative">
+                  <div key={key} className={chipRowClass}>
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${getChipClass(isAgeFiltered, checked)}`}
+                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isAgeFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-age-${key}`}
@@ -309,9 +308,9 @@ export default function DemographicFilters({
                 const isAlreadyOnly =
                   isAffFiltered && checked && activeAffCount === 1;
                 return (
-                  <div key={key} className="group relative">
+                  <div key={key} className={chipRowClass}>
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${getChipClass(isAffFiltered, checked)}`}
+                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isAffFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-aff-${key}`}

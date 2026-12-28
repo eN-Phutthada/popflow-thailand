@@ -42,7 +42,12 @@ export function useBottomSheetDrag({
   };
 
   const beginDrag = (clientY: number, fromHandle: boolean) => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+    if (
+      typeof window !== 'undefined' &&
+      (window.innerWidth >= 768 || window.innerHeight <= 520)
+    ) {
+      return;
+    }
     const el = sheetRef.current;
     if (!el) return;
     if (!fromHandle && el.scrollTop > 2) return;

@@ -15,6 +15,7 @@ interface FilterSummaryBoxProps {
   hotspotHour?: number;
   hotspotMinDensity?: number;
   routeMinCommuters: number;
+  hasFocusedTravelSubdistrict?: boolean;
   travelTotalTrips: number;
   travelRouteCount: number;
   activeDistrictCount: number;
@@ -25,6 +26,7 @@ interface FilterSummaryBoxProps {
   onSelectProvince: (proCode: string) => void;
   onSwitchToCircles?: () => void;
   onSwitchToTravel?: () => void;
+  onClearTravelFilters?: () => void;
 }
 
 export default function FilterSummaryBox({
@@ -38,6 +40,7 @@ export default function FilterSummaryBox({
   hotspotHour = 8,
   hotspotMinDensity = 0,
   routeMinCommuters,
+  hasFocusedTravelSubdistrict = false,
   travelTotalTrips,
   travelRouteCount,
   activeDistrictCount,
@@ -48,10 +51,44 @@ export default function FilterSummaryBox({
   onSelectProvince,
   onSwitchToCircles,
   onSwitchToTravel,
+  onClearTravelFilters,
 }: FilterSummaryBoxProps) {
   const { locale, t } = useLocale();
 
   if (activeTab === 'travel') {
+    const hasActiveTravelFilter =
+      isDemographicFiltered ||
+      routeMinCommuters > 0 ||
+      hasFocusedTravelSubdistrict;
+    if (
+      !loadingProvince &&
+      !loadingRoutes &&
+      travelRouteCount === 0 &&
+      hasActiveTravelFilter &&
+      onClearTravelFilters
+    ) {
+      return (
+        <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">{t.filters.summaryTravelNoMatches}</span>
+            <span className="shrink-0 rounded-md bg-amber-100/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-950 tabular-nums">
+              0 {t.common.routesUnit}
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={onClearTravelFilters}
+              className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+            >
+              {t.filters.summaryTravelClearFilters}
+            </Button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${

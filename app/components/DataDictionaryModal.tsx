@@ -1,6 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -44,13 +45,15 @@ export default function DataDictionaryModal({
             </DialogDescription>
           </div>
           <DialogClose asChild>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               aria-label={dd.closeAriaLabel}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+              className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           </DialogClose>
         </DialogHeader>
 

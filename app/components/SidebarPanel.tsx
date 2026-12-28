@@ -2,7 +2,14 @@
 
 import { memo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Info } from 'lucide-react';
+import {
+  ArrowUpDown,
+  Info,
+  SlidersHorizontal,
+  TrendingUp,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -100,22 +107,18 @@ const SidebarPanel = memo(function SidebarPanel({
               : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
               }`}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-3.5 w-3.5"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 6h18M7 12h10m-7 6h4"
-              />
-            </svg>
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.sidebar.filterToggle}</span>
             {hasActiveFilter && (
-              <span className="h-2 w-2 rounded-full bg-blue-500" />
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-violet-600"
+                />
+                <span className="sr-only">
+                  {t.filters.demographicsFiltering}
+                </span>
+              </>
             )}
           </button>
         )}
@@ -126,6 +129,7 @@ const SidebarPanel = memo(function SidebarPanel({
           <button
             key={item.id}
             type="button"
+            aria-current={activeTab === item.id ? 'page' : undefined}
             onClick={() => onTabChange(item.id)}
             className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${activeTab === item.id
               ? 'bg-zinc-900 text-white shadow-sm'
@@ -133,33 +137,22 @@ const SidebarPanel = memo(function SidebarPanel({
               }`}
           >
             <span className="flex items-center gap-2 truncate">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="hidden h-4 w-4 shrink-0 md:block short:hidden"
-              >
-                {item.id === 'density' ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
-                  />
-                ) : item.id === 'travel' ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M4 19h16M5 14l4-6 5 4 5-7"
-                  />
-                ) : (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M7 16V4m0 0-4 4m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4"
-                  />
-                )}
-              </svg>
+              {item.id === 'density' ? (
+                <Users
+                  aria-hidden="true"
+                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                />
+              ) : item.id === 'travel' ? (
+                <TrendingUp
+                  aria-hidden="true"
+                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                />
+              ) : (
+                <ArrowUpDown
+                  aria-hidden="true"
+                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                />
+              )}
               <span className="md:hidden short:inline">{item.shortLabel}</span>
               <span className="hidden md:inline short:hidden">{item.label}</span>
             </span>
@@ -187,19 +180,7 @@ const SidebarPanel = memo(function SidebarPanel({
               : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-3.5 w-3.5 shrink-0"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M8 21h8m-4-4v4M6 4h12v5a6 6 0 0 1-12 0V4Z"
-              />
-            </svg>
+            <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t.sidebar.top10Ranking}</span>
           </button>
         )}

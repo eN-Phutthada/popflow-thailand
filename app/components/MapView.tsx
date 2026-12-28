@@ -1049,6 +1049,10 @@ export default function MapView() {
         handleCloseSecondary();
         return;
       }
+      if (mobileFilterOpen) {
+        handleCloseMobileFilter();
+        return;
+      }
       if (showRanking) {
         handleCloseRanking();
         return;
@@ -1078,6 +1082,7 @@ export default function MapView() {
   }, [
     contextMenu,
     secondaryFilterOpen,
+    mobileFilterOpen,
     showRanking,
     compareMonthsDistrict,
     comparePrimary,
@@ -1085,6 +1090,7 @@ export default function MapView() {
     selectedRoute,
     activeSelectedHotspot,
     handleCloseSecondary,
+    handleCloseMobileFilter,
     handleCloseRanking,
     handleCloseCompareMonths,
     handleCloseCompareDistricts,
@@ -1122,6 +1128,12 @@ export default function MapView() {
   );
 
   const isDemographicFiltered = !isFullDemographicFilter(filter);
+  const hasAnyFilterActive =
+    filter.search.trim() !== '' ||
+    isDemographicFiltered ||
+    hotspotMinDensity > 0 ||
+    routeMinCommuters > 0 ||
+    Boolean(focusedTravelSubdistrict);
   const isGridCirclesMode =
     activeTab === 'density' && densityViewMode === 'circles';
 
@@ -1148,14 +1160,14 @@ export default function MapView() {
             loadingRoutes={loadingTravelRoutes}
             mobileFilterOpen={mobileFilterOpen}
             onToggleMobileFilter={handleToggleMobileFilter}
-            hasActiveFilter={isDemographicFiltered}
+            hasActiveFilter={hasAnyFilterActive}
             showRanking={showRanking}
             onToggleRanking={handleToggleRanking}
           />
         </div>
 
         <div
-          className={`pointer-events-none w-full max-w-sm flex-col gap-2 md:max-w-none md:flex-row md:items-start short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start ${
+          className={`pointer-events-none w-full max-w-sm flex-col gap-2 pr-12 md:max-w-none md:flex-row md:items-start md:pr-0 short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start short:pr-0 ${
             mobileFilterOpen ? 'flex' : 'hidden md:flex short:hidden'
           }`}
         >

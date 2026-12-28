@@ -123,6 +123,8 @@ export interface Dictionary {
     affLow: string;
     summaryTravelFiltered: string;
     summaryTravelCurrentHour: string;
+    summaryTravelNoMatches: string;
+    summaryTravelClearFilters: string;
     summaryGridLamphun: string;
     summaryGridTime: (timeLabel: string) => string;
     summaryGridAllPoints: string;

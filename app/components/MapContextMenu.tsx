@@ -130,7 +130,7 @@ export default function MapContextMenu({
                 if (menu.district) onCompareDistrict(menu.district);
                 onClose();
               }}
-              className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-blue-700 focus:bg-blue-50 focus:text-blue-800"
+              className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-violet-700 focus:bg-violet-50 focus:text-violet-900"
             >
               <GitCompareArrows className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">

@@ -1305,4 +1305,107 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('loads EN geonext:labels on initial /?lang=en, avoids 667x375 overlaps, and supports tab aria-current & mobile Escape', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    // 1. Direct /?lang=en load requests geonext:labels with env=lang:en immediately
+    const labelUrls: string[] = [];
+    page.on('request', (req) => {
+      const url = req.url();
+      if (url.includes('/api/geo/geonext/wms') && url.includes('geonext%3Alabels')) {
+        labelUrls.push(decodeURIComponent(url));
+      } else if (url.includes('/api/geo/geonext/wms') && url.includes('geonext:labels')) {
+        labelUrls.push(url);
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await initialLoadRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect.poll(() => labelUrls.length, { timeout: 8000 }).toBeGreaterThan(0);
+    expect(labelUrls.every((u) => u.includes('env=lang:en'))).toBe(true);
+    expect(labelUrls.some((u) => u.includes('env=lang:th'))).toBe(false);
+
+    // 2. Primary tabs expose aria-current="page" on active tab
+    const popTab = page.getByRole('button', { name: /1\. Population/ });
+    const travelTab = page.getByRole('button', { name: /2\. Travel Flows/ });
+    const flowTab = page.getByRole('button', { name: /3\. Entry \/ Exit/ });
+    await expect(popTab).toHaveAttribute('aria-current', 'page');
+    await expect(travelTab).not.toHaveAttribute('aria-current', 'page');
+    await expect(flowTab).not.toHaveAttribute('aria-current', 'page');
+
+    // 3. On short Landscape (667x375): SecondaryFilterPanel does not overlap MapLegend,
+    //    and RankingPanel does not overlap Basemap switcher
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('button', { name: 'More filters' }).click();
+
+    const secondaryCard = page
+      .getByText('More Filters', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    const legendCard = page
+      .getByText('Present Population (people)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    await expect(secondaryCard).toBeVisible();
+    await expect(legendCard).toBeVisible();
+
+    const secBox = await secondaryCard.boundingBox();
+    const legBox = await legendCard.boundingBox();
+    expect(secBox).not.toBeNull();
+    expect(legBox).not.toBeNull();
+    if (secBox && legBox) {
+      const horizOverlap =
+        secBox.x < legBox.x + legBox.width && secBox.x + secBox.width > legBox.x;
+      if (horizOverlap) {
+        expect(secBox.y + secBox.height).toBeLessThanOrEqual(legBox.y + 1);
+      }
+    }
+
+    // Close More Filters & Filter drawer, then open RankingPanel on 667x375
+    await page.keyboard.press('Escape');
+    await expect(secondaryCard).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Search & Filters', { exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Top 10 Ranking', exact: true }).click();
+    const rankingCard = page
+      .getByRole('heading', { name: 'Top 10 Subdistricts' })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    const basemapCard = page
+      .getByText('Basemap', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    await expect(rankingCard).toBeVisible();
+    await expect(basemapCard).toBeVisible();
+
+    const rankBox = await rankingCard.boundingBox();
+    const baseBox = await basemapCard.boundingBox();
+    expect(rankBox).not.toBeNull();
+    expect(baseBox).not.toBeNull();
+    if (rankBox && baseBox) {
+      expect(rankBox.y + rankBox.height).toBeLessThanOrEqual(baseBox.y + 1);
+    }
+    await page.keyboard.press('Escape');
+    await expect(rankingCard).toBeHidden();
+
+    // 4. On Mobile Portrait (390x844): Escape closes mobileFilterOpen
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await expect(page.getByText('Search & Filters', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Search & Filters', { exact: true })).toBeHidden();
+
+    expect(pageErrors).toEqual([]);
+  });
 });

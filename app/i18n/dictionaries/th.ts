@@ -115,6 +115,8 @@ export const th: Dictionary = {
     affLow: 'ต่ำ',
     summaryTravelFiltered: 'เที่ยวเดินทางรวม (ตามตัวกรอง)',
     summaryTravelCurrentHour: 'เที่ยวเดินทางรวม (ชม.นี้)',
+    summaryTravelNoMatches: 'ไม่พบเส้นทางตามเกณฑ์ตัวกรองนี้',
+    summaryTravelClearFilters: 'ล้างตัวกรองเส้นทาง',
     summaryGridLamphun: 'ข้อมูลพิกัด Grid 100 ม. (ลำพูน)',
     summaryGridTime: (timeLabel) => `เวลา ${timeLabel}`,
     summaryGridAllPoints: 'แสดงทุกจุด',

@@ -266,6 +266,18 @@ export function useWmsLayerSync({
             ]);
           }
         }
+        if (failedWmsSourcesRef.current.has('satelliteLabels')) {
+          const labelSrc = map.getSource('satelliteLabels') as
+            | RasterTileSource
+            | undefined;
+          if (labelSrc) {
+            const labelUrl = buildLabelsTileUrl(selectedProvinceCode, locale);
+            if (labelUrl) {
+              lastWmsUrlsRef.current.labels = labelUrl;
+              labelSrc.setTiles([`${labelUrl}&_r=${stamp}`]);
+            }
+          }
+        }
       }
 
       failedWmsSourcesRef.current.clear();
@@ -277,12 +289,14 @@ export function useWmsLayerSync({
     }
   }, [
     mapRef,
+    lastWmsUrlsRef,
     failedWmsSourcesRef,
     mobilitySliceRef,
     provinceCacheRef,
     provinces.length,
     setProvinces,
     selectedProvinceCode,
+    locale,
     handleSelectProvince,
     activeTab,
     densityViewMode,

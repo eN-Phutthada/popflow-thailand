@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -89,8 +90,8 @@ export default function ProvinceSelector({
       <div className="mb-1 flex items-center justify-between gap-2 pt-0.5 text-xs leading-normal font-medium text-zinc-600">
         <span>{t.filters.selectProvince}</span>
         {loadingProvince && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
-            <span className="h-3 w-3 motion-safe:animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-700">
+            <span className="h-3 w-3 motion-safe:animate-spin rounded-full border-2 border-violet-200 border-t-violet-600" />
             {t.filters.loadingProvince}
           </span>
         )}
@@ -149,23 +150,15 @@ export default function ProvinceSelector({
                 return next;
               });
             }}
-            className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-zinc-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
           >
             <span className="truncate">{selectedProvinceLabel}</span>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${showProvinceMenu ? 'rotate-180' : ''
-                }`}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="m6 9 6 6 6-6"
-              />
-            </svg>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${
+                showProvinceMenu ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
           {showProvinceMenu && (

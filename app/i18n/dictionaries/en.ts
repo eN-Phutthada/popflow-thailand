@@ -115,6 +115,8 @@ export const en: Dictionary = {
     affLow: 'Low',
     summaryTravelFiltered: 'Total Trips (Filtered)',
     summaryTravelCurrentHour: 'Total Trips (This Hour)',
+    summaryTravelNoMatches: 'No routes match current filters',
+    summaryTravelClearFilters: 'Clear route filters',
     summaryGridLamphun: '100m Grid Data (Lamphun)',
     summaryGridTime: (timeLabel) => `Time ${timeLabel}`,
     summaryGridAllPoints: 'All points',

@@ -254,7 +254,7 @@ const FilterPanel = memo(function FilterPanel({
                   onRouteMinCommutersChange(0);
                 }
               }}
-              className="h-6 px-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+              className="h-6 px-1.5 text-xs font-medium text-violet-700 hover:bg-violet-50 hover:text-violet-900"
             >
               {t.common.reset}
             </Button>
@@ -416,6 +416,7 @@ const FilterPanel = memo(function FilterPanel({
                           <button
                             key={opt.value}
                             type="button"
+                            aria-pressed={active}
                             onClick={() =>
                               onFocusedTravelDirectionChange(opt.value)
                             }
@@ -514,6 +515,7 @@ const FilterPanel = memo(function FilterPanel({
             hotspotHour={mobilitySlice.hour}
             hotspotMinDensity={hotspotMinDensity}
             routeMinCommuters={routeMinCommuters}
+            hasFocusedTravelSubdistrict={Boolean(focusedTravelSubdistrict)}
             travelTotalTrips={travelTotalTrips}
             travelRouteCount={travelRouteCount}
             activeDistrictCount={activeDistricts.length}
@@ -524,6 +526,16 @@ const FilterPanel = memo(function FilterPanel({
             onSelectProvince={onSelectProvince}
             onSwitchToCircles={onSwitchToCircles}
             onSwitchToTravel={onSwitchToTravel}
+            onClearTravelFilters={() => {
+              onRouteMinCommutersChange(0);
+              onClearFocusedTravelSubdistrict?.();
+              if (isDemographicFiltered) {
+                onFilterChange({
+                  ...DEFAULT_DEMOGRAPHIC_FILTER,
+                  search: filter.search,
+                });
+              }
+            }}
           />
         </div>
       )}
