@@ -3,6 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+if (typeof process.loadEnvFile === 'function') {
+  for (const envFile of ['.env.local', '.env']) {
+    const envPath = path.resolve(process.cwd(), envFile);
+    if (fs.existsSync(envPath)) {
+      process.loadEnvFile(envPath);
+    }
+  }
+}
+
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const geoserverBase =

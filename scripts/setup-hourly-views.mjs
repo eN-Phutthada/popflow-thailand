@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+
+if (typeof process.loadEnvFile === 'function') {
+  for (const envFile of ['.env.local', '.env']) {
+    const envPath = path.resolve(process.cwd(), envFile);
+    if (fs.existsSync(envPath)) {
+      process.loadEnvFile(envPath);
+    }
+  }
+}
 
 const geoserverBase =
   process.env.GEOSERVER_INTERNAL_URL ?? 'http://localhost:8080/geoserver';
