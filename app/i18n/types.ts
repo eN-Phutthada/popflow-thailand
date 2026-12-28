@@ -189,6 +189,9 @@ export interface Dictionary {
   };
   map: {
     fitProvinceControlLabel: string;
+    originMarkerPrefix: string;
+    destinationMarkerPrefix: string;
+    focusMarkerPrefix: string;
     routeVolumeLabel: string;
     overlappingRoutesHint: (count: number) => string;
     hotspotFallbackName: (lat: string, lng: string) => string;
@@ -221,6 +224,7 @@ export interface Dictionary {
     noHotspots: string;
     noRoutes: string;
     noDistricts: string;
+    noNetOutflow: string;
   };
   details: {
     closeDistrictAriaLabel: string;
@@ -238,6 +242,7 @@ export interface Dictionary {
     fullTotalLabel: (formatted: string) => string;
     aboveAverageRatio: (ratio: string) => string;
     vsAverageRatio: (ratio: string) => string;
+    totalEntryExitAll: string;
     totalEntryExitFiltered: string;
     netLabel: string;
     inboundLabel: string;
@@ -254,6 +259,7 @@ export interface Dictionary {
     ageGroupsTitle: string;
     affordabilityTitle: string;
     hourlyTrendTitle: string;
+    hourlyTrendTooltip: string;
     hourlyLoading: string;
     hourlyPeakLabel: (timeLabel: string, formattedVal: string) => string;
     hourlyNoData: string;
@@ -275,9 +281,12 @@ export interface Dictionary {
     hotspotHiddenBelowMin: (formatted: string) => string;
     hotspotViewSubdistrictBtn: (name: string) => string;
     hotspotSourcePrefix: string;
+    copyCoordsBtn: string;
+    copiedCoordsShort: string;
     routeSubtitlePrefix: string;
     routeFallbackCity: string;
     overlappingRoutesHeader: (count: number) => string;
+    routeVolumeCurrentHour: string;
     routeVolumeFiltered: string;
     routeTripsPerHourFullUnit: string;
     routeFullTotal: (formatted: string) => string;
@@ -299,6 +308,7 @@ export interface Dictionary {
     waitingSecondaryNotice: string;
     pickSecondMapHint: string;
     cancelCompareAriaLabel: string;
+    metricCountAll: string;
     metricFilteredCount: string;
     metricDensityPerSqKm: string;
     metricElderlyShare: string;
@@ -315,6 +325,7 @@ export interface Dictionary {
     loading12Months: string;
     noMonthData: string;
     deltaUnchanged: string;
+    metricPopulationAll: string;
     metricPopulationFiltered: string;
     metricDensityShort: string;
     densityUnitShort: string;

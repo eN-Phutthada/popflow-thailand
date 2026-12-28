@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { formatHourLabel, useLocale } from '../../i18n';
 import type { EntryExitViewMode, MenuTab } from '../../types/geo';
 
@@ -103,20 +104,24 @@ export default function FilterSummaryBox({
       );
     }
     return (
-      <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
-        <div>
+      <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+        <div className="font-medium">
           {t.filters.summaryGridOnlyLamphunPrefix}{' '}
           <span className="font-semibold">
             {t.filters.summaryGridOnlyLamphunProvince}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => onSelectProvince('51')}
-          className="mt-1.5 rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
-        >
-          {t.filters.summaryGridViewLamphun}
-        </button>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => onSelectProvince('51')}
+            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+          >
+            {t.filters.summaryGridViewLamphun}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -191,27 +196,49 @@ export default function FilterSummaryBox({
   if (loadingProvince) return null;
 
   return (
-    <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-900">
-      <div>{t.filters.summaryNoSubdistrictData}</div>
+    <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+      <div className="font-medium">{t.filters.summaryNoSubdistrictData}</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {selectedProvinceCode === '51' && onSwitchToCircles && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="xs"
             onClick={onSwitchToCircles}
-            className="rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700"
+            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
           >
             {t.filters.summarySwitchToGrid}
-          </button>
+          </Button>
         )}
         {onSwitchToTravel && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="xs"
             onClick={onSwitchToTravel}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-zinc-100"
+            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
           >
             {t.filters.summaryGoToTravel}
-          </button>
+          </Button>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => onSelectProvince('50')}
+          className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+        >
+          {t.filters.viewChiangMai}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => onSelectProvince('45')}
+          className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+        >
+          {t.filters.viewRoiEt}
+        </Button>
       </div>
     </div>
   );

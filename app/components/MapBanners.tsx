@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { resolveGeoserverErrorMessage, useLocale } from '../i18n';
 
 interface MapBannersProps {
@@ -60,10 +61,10 @@ const MapBanners = memo(function MapBanners({
           <button
             type="button"
             onClick={onDismissGeoserverError}
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-rose-700 hover:bg-rose-200/70"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-rose-700 transition-colors hover:bg-rose-200/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
             aria-label={t.banners.dismissGeoserverErrorAriaLabel}
           >
-            ✕
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -76,10 +77,10 @@ const MapBanners = memo(function MapBanners({
           <button
             type="button"
             onClick={onDismissSoftwareNotice}
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-amber-700 hover:bg-amber-200/70"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-amber-700 transition-colors hover:bg-amber-200/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
             aria-label={t.banners.dismissNoticeAriaLabel}
           >
-            ✕
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -88,7 +89,7 @@ const MapBanners = memo(function MapBanners({
         <div
           className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
         >
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" />
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
           <span>
             {loadingProvince
               ? selectedProvinceCode === 'ALL'

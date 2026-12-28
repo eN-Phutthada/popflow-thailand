@@ -1,6 +1,9 @@
 'use client';
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
 import { DEFAULT_PROVINCE_CODE } from '../../config/map.config';
@@ -16,7 +19,7 @@ import type {
   TravelRouteStats,
 } from '../../types/geo';
 import { DEFAULT_MOBILITY_SLICE } from '../../utils/dataSources';
-import CloseIcon from './CloseIcon';
+import { isFullDemographicFilter } from '../../utils/population';
 import HourlySparkline from './HourlySparkline';
 
 interface RouteDetailCardProps {
@@ -89,6 +92,9 @@ const RouteDetailCard = memo(function RouteDetailCard({
     return () => cancelAnimationFrame(frame);
   }, [overlappingRoutes, updateScrollFade]);
 
+  const isDemographicFiltered = Boolean(
+    filter && !isFullDemographicFilter(filter),
+  );
   const fromLabel = resolveSubdistrictNameByRaw(route.fromName, districts, locale);
   const toLabel = resolveSubdistrictNameByRaw(route.toName, districts, locale);
   const cityLabel = route.proCode
@@ -100,10 +106,10 @@ const RouteDetailCard = memo(function RouteDetailCard({
       : route.peakHour;
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3.5 lg:w-96 lg:p-5 short:max-h-[calc(100dvh-9.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:max-h-[calc(100dvh-9.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
@@ -139,14 +145,16 @@ const RouteDetailCard = memo(function RouteDetailCard({
             {t.details.routeSubtitlePrefix} • {cityLabel}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label={t.details.closeRouteAriaLabel}
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
-          <CloseIcon />
-        </button>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
       <div className="mt-3 space-y-2 text-sm">
         {overlappingRoutes.length > 1 && onSelectOverlappingRoute && (
@@ -176,7 +184,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
                       onFocus={() =>
                         onHoverOverlappingRoute?.(active ? null : item)
                       }
-                      className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
+                      className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                         active
                           ? 'border-zinc-900 bg-zinc-900 font-semibold text-white'
                           : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
@@ -217,7 +225,9 @@ const RouteDetailCard = memo(function RouteDetailCard({
         )}
         <div className="rounded-lg bg-zinc-50 p-3">
           <div className="text-xs text-zinc-600">
-            {t.details.routeVolumeFiltered}
+            {isDemographicFiltered
+              ? t.details.routeVolumeFiltered
+              : t.details.routeVolumeCurrentHour}
           </div>
           <div className="text-xl font-bold text-zinc-900 tabular-nums">
             {Number(route.filteredCommuters).toLocaleString()}{' '}
@@ -266,29 +276,33 @@ const RouteDetailCard = memo(function RouteDetailCard({
         />
         {onFocusSubdistrict && (
           <div className="flex flex-col gap-1.5 pt-1">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => onFocusSubdistrict(route.fromName)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="h-8 w-full justify-center gap-1.5 border-emerald-200 bg-emerald-50/70 px-2.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
               {t.details.routeFocusSubdistrictBtn(fromLabel)}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => onFocusSubdistrict(route.toName)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 transition-colors hover:bg-rose-100"
+              className="h-8 w-full justify-center gap-1.5 border-rose-200 bg-rose-50/70 px-2.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 hover:text-rose-900"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-rose-600" />
               {t.details.routeFocusSubdistrictBtn(toLabel)}
-            </button>
+            </Button>
           </div>
         )}
         <p className="border-t border-zinc-200 pt-2 text-[11px] text-zinc-600">
           {t.details.routeSource}
         </p>
       </div>
-    </div>
+    </Card>
   );
 });
 

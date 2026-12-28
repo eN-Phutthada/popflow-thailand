@@ -297,7 +297,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await firstRouteBtn.click();
 
     await expect(
-      page.getByText('ปริมาณการเดินทาง (ตามตัวกรอง)'),
+      page.getByText('ปริมาณการเดินทาง', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText(/เที่ยว\/ชั่วโมง/)).toBeVisible();
 
@@ -338,12 +338,11 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     ).toBeVisible();
 
     const secondarySelect = page.locator('#compare-secondary-district');
-    const secondOptionVal = await secondarySelect
-      .locator('option')
-      .nth(1)
-      .getAttribute('value');
-    expect(secondOptionVal).toBeTruthy();
-    await secondarySelect.selectOption(secondOptionVal!);
+    await expect(secondarySelect).toBeVisible();
+    await secondarySelect.click();
+    const firstOption = page.getByRole('option').first();
+    await expect(firstOption).toBeVisible();
+    await firstOption.click();
 
     await expect(page.getByText('ความหนาแน่น (คน/ตร.กม.)')).toBeVisible();
     await page.getByRole('button', { name: 'ปิดโหมดเปรียบเทียบ' }).click();
@@ -370,7 +369,9 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     ).toBeVisible();
     await expect(page.locator('#compare-month-a')).toBeVisible();
     await expect(page.locator('#compare-month-b')).toBeVisible();
-    await expect(page.getByText('ประชากร (ตามตัวกรอง)')).toBeVisible();
+    await expect(
+      page.getByText('ประชากรในพื้นที่', { exact: true }),
+    ).toBeVisible();
 
     await page
       .getByRole('button', { name: 'ปิดการเปรียบเทียบข้ามเดือน' })
@@ -718,7 +719,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       await firstRouteBtn.click();
 
       const routeCard = page
-        .getByText('ปริมาณการเดินทาง (ตามตัวกรอง)')
+        .getByText('ปริมาณการเดินทาง', { exact: true })
         .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
       await expect(routeCard).toBeVisible();
       const routeCardBox = await routeCard.boundingBox();
@@ -1218,6 +1219,89 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await expect(
       page.getByRole('button', { name: 'Roi Et', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('renders English OD map pins and dismisses open panels with Escape key', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await initialLoadRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    // 1. Escape closes More Filters -> Ranking -> DistrictDetailCard in order
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('suthep');
+    await page.getByRole('option', { name: /Suthep/ }).first().click();
+    await expect(
+      page.getByRole('heading', { name: 'Suthep', exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Top 10 Ranking', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'More filters' }).click();
+    await expect(page.getByText('More Filters', { exact: true })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('More Filters', { exact: true })).toBeHidden();
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+    ).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+    ).toBeHidden();
+    await expect(
+      page.getByRole('heading', { name: 'Suthep', exact: true }),
+    ).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('heading', { name: 'Suthep', exact: true }),
+    ).toBeHidden();
+
+    // 2. EN Travel Flows route pins use English Origin:/Destination: labels
+    const odResponse = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: /2\. Travel Flows/ }).click();
+    await odResponse;
+
+    await page.getByRole('button', { name: 'Top 10 Ranking', exact: true }).click();
+    const firstRouteBtn = page
+      .getByRole('heading', { name: 'Top 10 Busiest Routes' })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .locator('button')
+      .filter({ hasText: '→' })
+      .first();
+    await expect(firstRouteBtn).toBeVisible();
+    await firstRouteBtn.click();
+
+    await expect(page.getByText(/^Origin: /).first()).toBeVisible();
+    await expect(page.getByText(/^Destination: /).first()).toBeVisible();
+    await expect(page.getByText(/^ต้นทาง:/)).toHaveCount(0);
+    await expect(page.getByText(/^ปลายทาง:/)).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
   });

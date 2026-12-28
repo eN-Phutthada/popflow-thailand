@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Feature, Geometry } from 'geojson';
 import {
   createRouteArrowImage,
+  extractFocusedSubdistrictPoint,
   extractRouteEndpoints,
   selectTopRouteIds,
 } from '../../app/utils/routeGeometry';
@@ -48,6 +49,33 @@ describe('routeGeometry utilities', () => {
     expect(fc.features[1].geometry.coordinates).toEqual([99.05, 18.55]);
     expect(fc.features[1].properties.role).toBe('destination');
     expect(fc.features[1].properties.label).toBe('ปลายทาง: บ้านกลาง');
+  });
+
+  it('supports localized English labels for route endpoints and focus marker', () => {
+    const route = makeRoute('r1', 1200, 'ในเมือง', 'บ้านกลาง', [
+      [99.0, 18.5],
+      [99.05, 18.55],
+    ]);
+
+    const endpointsFc = extractRouteEndpoints(route, 'Nai Mueang', 'Ban Klang', {
+      originPrefix: 'Origin',
+      destinationPrefix: 'Destination',
+    });
+    expect(endpointsFc.features[0].properties.label).toBe('Origin: Nai Mueang');
+    expect(endpointsFc.features[1].properties.label).toBe(
+      'Destination: Ban Klang',
+    );
+
+    const focusFc = extractFocusedSubdistrictPoint(
+      [route],
+      'ในเมือง',
+      null,
+      'Nai Mueang',
+      'Focus',
+    );
+    expect(focusFc.features).toHaveLength(1);
+    expect(focusFc.features[0].properties.role).toBe('focus');
+    expect(focusFc.features[0].properties.label).toBe('Focus: Nai Mueang');
   });
 
   it('extracts endpoints across MultiLineString segments', () => {

@@ -15,6 +15,11 @@ interface RouteLineProperties {
   to_name?: string;
 }
 
+export interface RouteEndpointLabels {
+  originPrefix?: string;
+  destinationPrefix?: string;
+}
+
 /**
  * Extract the origin (first) and destination (last) coordinates from a route feature.
  */
@@ -22,6 +27,7 @@ export function extractRouteEndpoints(
   feature: Feature<Geometry> | null | undefined,
   fromName: string,
   toName: string,
+  labels?: RouteEndpointLabels,
 ): FeatureCollection<Point, RouteEndpointProps> {
   if (!feature?.geometry) {
     return { type: 'FeatureCollection', features: [] };
@@ -45,8 +51,10 @@ export function extractRouteEndpoints(
 
   const originCoord = coords[0];
   const destCoord = coords[coords.length - 1];
-  const safeFrom = fromName.trim() || 'ต้นทาง';
-  const safeTo = toName.trim() || 'ปลายทาง';
+  const originPrefix = labels?.originPrefix ?? 'ต้นทาง';
+  const destinationPrefix = labels?.destinationPrefix ?? 'ปลายทาง';
+  const safeFrom = fromName.trim() || originPrefix;
+  const safeTo = toName.trim() || destinationPrefix;
 
   return {
     type: 'FeatureCollection',
@@ -57,7 +65,7 @@ export function extractRouteEndpoints(
         properties: {
           role: 'origin',
           name: safeFrom,
-          label: `ต้นทาง: ${safeFrom}`,
+          label: `${originPrefix}: ${safeFrom}`,
         },
       },
       {
@@ -66,7 +74,7 @@ export function extractRouteEndpoints(
         properties: {
           role: 'destination',
           name: safeTo,
-          label: `ปลายทาง: ${safeTo}`,
+          label: `${destinationPrefix}: ${safeTo}`,
         },
       },
     ],
@@ -180,6 +188,8 @@ export function extractFocusedSubdistrictPoint(
   features: Feature<Geometry>[],
   focusedSubdistrict: string | null,
   fallbackCenter?: [number, number] | null,
+  displayName?: string,
+  focusPrefix = 'โฟกัส',
 ): FeatureCollection<Point, RouteEndpointProps> {
   const focus = focusedSubdistrict?.trim();
   if (!focus) {
@@ -224,7 +234,7 @@ export function extractFocusedSubdistrictPoint(
         properties: {
           role: 'focus',
           name: focus,
-          label: `โฟกัส: ${focus}`,
+          label: `${focusPrefix}: ${displayName?.trim() || focus}`,
         },
       },
     ],

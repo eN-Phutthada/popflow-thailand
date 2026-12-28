@@ -1,6 +1,7 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -24,7 +25,6 @@ import {
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import { DEFAULT_MOBILITY_SLICE } from '../../utils/dataSources';
 import type { HotspotProps } from '../../utils/geoserver';
-import CloseIcon from './CloseIcon';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
 import HourlySparkline from './HourlySparkline';
 
@@ -68,6 +68,31 @@ export default function HotspotDetailCard({
     sheetTouchHandlers,
     handlePointerHandlers,
   } = useBottomSheetDrag({ onClose });
+
+  const isCoordFallbackTitle =
+    !(locale === 'en' && matchedDistrict?.amp_en) &&
+    !hotspot.amp_th &&
+    !matchedDistrict;
+  const coordsText = `${Number(hotspot.lat).toFixed(5)}, ${Number(hotspot.lng).toFixed(5)}`;
+  const [copiedCoords, setCopiedCoords] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyCoords = () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      return;
+    }
+    void navigator.clipboard.writeText(coordsText).then(() => {
+      setCopiedCoords(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedCoords(false), 1800);
+    });
+  };
 
   const title =
     (locale === 'en' && matchedDistrict?.amp_en
@@ -123,8 +148,8 @@ export default function HotspotDetailCard({
         />
       </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
-        <div>
-          <h2 className="text-base font-bold leading-snug text-zinc-900">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold leading-snug text-zinc-900">
             {title}
           </h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-600">
@@ -139,9 +164,9 @@ export default function HotspotDetailCard({
           size="icon-sm"
           onClick={onClose}
           aria-label={t.details.closeHotspotAriaLabel}
-          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
-          <CloseIcon />
+          <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
 
@@ -279,9 +304,29 @@ export default function HotspotDetailCard({
                 ? t.details.hotspotCumulativeFiltered
                 : t.details.hotspotCumulativeMonth(monthLabel)}
             </span>
-            <span className="font-mono text-[11px] font-medium text-zinc-600">
-              {Number(hotspot.lat).toFixed(5)}, {Number(hotspot.lng).toFixed(5)}
-            </span>
+            {isCoordFallbackTitle ? (
+              <button
+                type="button"
+                onClick={handleCopyCoords}
+                className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 ring-1 ring-zinc-200 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+              >
+                {copiedCoords ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                    <span>{t.details.copiedCoordsShort}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    <span>{t.details.copyCoordsBtn}</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <span className="font-mono text-[11px] font-medium text-zinc-600">
+                {coordsText}
+              </span>
+            )}
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
             {Number(hotspot.raw_density ?? hotspot.density) === 0

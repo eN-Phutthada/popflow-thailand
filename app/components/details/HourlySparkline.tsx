@@ -42,25 +42,32 @@ const HourlySparkline = memo(function HourlySparkline({
   return (
     <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
       <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
-        <span className="font-semibold text-zinc-700">
+        <span
+          title={t.details.hourlyTrendTooltip}
+          className="truncate font-semibold text-zinc-700"
+        >
           {t.details.hourlyTrendTitle}
         </span>
         {loading ? (
-          <span className="text-zinc-600">{t.details.hourlyLoading}</span>
+          <span className="shrink-0 whitespace-nowrap text-zinc-600">
+            {t.details.hourlyLoading}
+          </span>
         ) : inspectedBar ? (
-          <span className="font-semibold text-zinc-900 tabular-nums">
-            {formatHourLabel(inspectedBar.hour, locale)} •{' '}
+          <span className="shrink-0 whitespace-nowrap font-semibold text-zinc-900 tabular-nums">
+            {formatHourLabel(inspectedBar.hour, locale)} ·{' '}
             {formatBarValue(inspectedBar)}
           </span>
         ) : peakValue > 0 ? (
-          <span className="font-semibold text-purple-800 tabular-nums">
+          <span className="shrink-0 whitespace-nowrap font-semibold text-violet-700 tabular-nums">
             {t.details.hourlyPeakLabel(
               formatHourLabel(peakHour, locale),
               peakValue.toLocaleString(),
             )}
           </span>
         ) : (
-          <span className="text-zinc-600">{t.details.hourlyNoData}</span>
+          <span className="shrink-0 whitespace-nowrap text-zinc-600">
+            {t.details.hourlyNoData}
+          </span>
         )}
       </div>
       {subtitle && (
@@ -70,7 +77,7 @@ const HourlySparkline = memo(function HourlySparkline({
       )}
 
       {loading ? (
-        <div className="flex h-6 items-end gap-[2px]">
+        <div className="flex h-9 items-end gap-[2px]">
           {Array.from({ length: 24 }, (_, h) => (
             <div
               key={h}
@@ -81,7 +88,7 @@ const HourlySparkline = memo(function HourlySparkline({
         </div>
       ) : (
         <div
-          className="flex h-6 cursor-pointer items-end gap-[2px]"
+          className="flex h-9 cursor-pointer items-end gap-[2px]"
           onMouseLeave={() => setHoveredHour(null)}
         >
           {bars.map((bar) => {

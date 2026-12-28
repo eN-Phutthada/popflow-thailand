@@ -176,8 +176,8 @@ const RankingPanel = memo(function RankingPanel({
         />
       </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-        <div>
-          <h2 className="text-sm font-bold text-zinc-900 md:text-base">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold text-zinc-900 md:text-base">
             {activeTab === 'travel'
               ? t.ranking.travelTitle
               : activeTab === 'entry-exit'
@@ -198,9 +198,9 @@ const RankingPanel = memo(function RankingPanel({
           size="icon-sm"
           onClick={onClose}
           aria-label={t.ranking.closeAriaLabel}
-          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
 
@@ -427,7 +427,9 @@ const RankingPanel = memo(function RankingPanel({
           })
         ) : (
           <p className="py-4 text-center text-xs text-zinc-600">
-            {t.ranking.noDistricts}
+            {isNetFlow && flowMode === 'outflow'
+              ? t.ranking.noNetOutflow
+              : t.ranking.noDistricts}
           </p>
         )}
       </div>

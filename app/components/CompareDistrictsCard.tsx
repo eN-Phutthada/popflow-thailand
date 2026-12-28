@@ -1,6 +1,16 @@
 'use client';
 
 import { memo, useMemo } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import {
   formatDistrictContext,
@@ -11,6 +21,7 @@ import type { DemographicFilter, GeoServerDistrictProps } from '../types/geo';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
+  isFullDemographicFilter,
 } from '../utils/population';
 
 interface CompareDistrictsCardProps {
@@ -94,13 +105,16 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
     };
   };
 
+  const isDemographicFiltered = !isFullDemographicFilter(filter);
   const a = buildStats(primary);
   const b = secondary ? buildStats(secondary) : null;
 
   const rows = b
     ? [
         {
-          label: t.compare.metricFilteredCount,
+          label: isDemographicFiltered
+            ? t.compare.metricFilteredCount
+            : t.compare.metricCountAll,
           av: a.pop.toLocaleString(),
           bv: b.pop.toLocaleString(),
           na: a.pop,
@@ -163,10 +177,10 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
     : '';
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[27rem] lg:p-5 short:max-h-[calc(100dvh-5.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3 lg:w-[27rem] lg:p-3.5 short:max-h-[calc(100dvh-5.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
@@ -186,8 +200,8 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         />
       </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold text-zinc-900">
             {t.compare.districtsTitle}
           </h2>
           <p className="text-xs text-zinc-600">
@@ -196,14 +210,16 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
               : t.compare.districtsSubtitleEmpty}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label={t.compare.closeCompareAriaLabel}
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
-          ✕
-        </button>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
 
       <div className="mt-3">
@@ -213,24 +229,29 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         >
           {t.compare.selectSecondaryLabel(primaryLabel)}
         </label>
-        <select
-          id="compare-secondary-district"
-          name="secondaryDistrict"
+        <Select
           value={secondary?.tam_code ?? ''}
-          onChange={(e) => {
-            const found = options.find((d) => d.tam_code === e.target.value);
+          onValueChange={(val) => {
+            const found = options.find((d) => d.tam_code === val);
             if (found) onSelectSecondary(found);
           }}
-          className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
         >
-          <option value="">{t.compare.selectSecondaryPlaceholder}</option>
-          {options.map((d) => (
-            <option key={d.tam_code} value={d.tam_code}>
-              {formatSubdistrictName(d, locale)} (
-              {formatDistrictContext(d, locale)})
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id="compare-secondary-district"
+            size="sm"
+            className="w-full border-zinc-200 bg-white text-xs font-medium text-zinc-800"
+          >
+            <SelectValue placeholder={t.compare.selectSecondaryPlaceholder} />
+          </SelectTrigger>
+          <SelectContent position="popper" className="max-h-60 bg-white">
+            {options.map((d) => (
+              <SelectItem key={d.tam_code} value={d.tam_code} className="text-xs">
+                {formatSubdistrictName(d, locale)} (
+                {formatDistrictContext(d, locale)})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {secondary && b ? (
@@ -304,7 +325,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           {t.compare.waitingSecondaryNotice}
         </div>
       )}
-    </div>
+    </Card>
   );
 });
 

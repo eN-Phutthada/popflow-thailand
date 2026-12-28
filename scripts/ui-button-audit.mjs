@@ -117,7 +117,7 @@ const UI_STRINGS = {
     speedBtn: 'สลับความเร็ว Time-Lapse',
     mobileFilterToggle: /ตัวกรอง/,
     mobileFilterClose: 'ปิดตัวกรอง',
-    hourlyTrendTitle: 'แนวโน้ม 24 ชม. (คลิกสลับเวลา)',
+    hourlyTrendTitle: 'แนวโน้ม 24 ชม.',
     netFlowLegend: 'สุทธิย้ายเข้า (+) / ย้ายออก (–) (คน)',
   },
   en: {
@@ -178,7 +178,7 @@ const UI_STRINGS = {
     speedBtn: 'Toggle Time-Lapse speed',
     mobileFilterToggle: /Filters/,
     mobileFilterClose: 'Close filters',
-    hourlyTrendTitle: '24h Trend (click to switch hour)',
+    hourlyTrendTitle: '24h Trend',
     netFlowLegend: 'Net Inbound (+) / Outbound (–) (people)',
   },
 };
@@ -749,12 +749,10 @@ async function runDesktopAudit(context, { baseUrl, locale, runStep }) {
       async () => {
         const sel = page.locator('#compare-secondary-district');
         await sel.waitFor({ state: 'visible', timeout: 5000 });
-        const secondValue = await sel.evaluate((el) => {
-          const opts = Array.from(el.options).filter((o) => o.value);
-          return opts[0]?.value ?? '';
-        });
-        assert(secondValue.length > 0, 'No secondary subdistrict options');
-        await sel.selectOption(secondValue);
+        await sel.click();
+        const firstOpt = page.getByRole('option').first();
+        await firstOpt.waitFor({ state: 'visible', timeout: 5000 });
+        await firstOpt.click();
         await page
           .getByText(s.comparePickHint)
           .waitFor({ state: 'hidden', timeout: 5000 });

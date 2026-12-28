@@ -1,6 +1,16 @@
 'use client';
 
 import { memo, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import { useMonthlyTrend } from '../hooks/useMonthlyTrend';
 import {
@@ -18,8 +28,8 @@ import { MOBILITY_MONTHS } from '../utils/dataSources';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
+  isFullDemographicFilter,
 } from '../utils/population';
-import CloseIcon from './details/CloseIcon';
 import MonthlySparkline from './details/MonthlySparkline';
 
 interface CompareMonthsCardProps {
@@ -60,6 +70,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
     () => ({ ...filter, search: '' }),
     [filter],
   );
+  const isDemographicFiltered = !isFullDemographicFilter(filter);
 
   const monthlyTrend = useMonthlyTrend({
     tamCode: district.tam_code,
@@ -114,7 +125,9 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
       statsA && statsB
         ? [
             {
-              label: t.compare.metricPopulationFiltered,
+              label: isDemographicFiltered
+                ? t.compare.metricPopulationFiltered
+                : t.compare.metricPopulationAll,
               valA: `${statsA.pop.toLocaleString()} ${t.common.peopleUnit}`,
               valB: `${statsB.pop.toLocaleString()} ${t.common.peopleUnit}`,
               delta: formatDelta(statsA.pop, statsB.pop),
@@ -180,18 +193,19 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
     monthA,
     monthB,
     metricFilter,
+    isDemographicFiltered,
     t.common.peopleUnit,
     t.compare,
   ]);
 
   return (
-    <div
+    <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 overflow-y-auto overscroll-y-contain rounded-t-2xl border border-zinc-200/85 bg-white p-4 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3.5 lg:w-[26rem] lg:p-4 short:max-h-[calc(100dvh-5.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-80 md:rounded-2xl md:p-3 lg:w-[26rem] lg:p-3.5 short:max-h-[calc(100dvh-5.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
+        className="-mx-3.5 -mt-3.5 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
         {...handlePointerHandlers}
       >
         <button
@@ -209,8 +223,8 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
       </div>
 
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold text-zinc-900">
             {t.compare.monthsTitle(formatSubdistrictName(district, locale))}
           </h2>
           <p className="text-[11px] text-zinc-600">
@@ -218,14 +232,16 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
             {t.compare.monthsDateRange}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label={t.compare.closeCompareMonthsAriaLabel}
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
-          <CloseIcon />
-        </button>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
 
       <div className="mt-2.5 space-y-2.5">
@@ -255,9 +271,9 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 <button
                   type="button"
                   onClick={() => onSelectMapMonth(monthA)}
-                  className={`rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors ${
+                  className={`rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                     activeMapMonth === monthA
-                      ? 'bg-zinc-900 text-white'
+                      ? 'bg-zinc-100 text-zinc-900 ring-1 ring-zinc-300'
                       : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
                   }`}
                 >
@@ -267,25 +283,30 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 </button>
               )}
             </div>
-            <select
-              id="compare-month-a"
-              name="monthA"
+            <Select
               value={monthA}
-              onChange={(e) => {
-                const next = e.target.value;
+              onValueChange={(next) => {
                 setMonthA(next);
                 if (activeMapMonth === monthA) {
                   onSelectMapMonth?.(next);
                 }
               }}
-              className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs font-semibold text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
-              {MOBILITY_MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {formatMobilityMonth(m, locale)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="compare-month-a"
+                size="sm"
+                className="mt-1 h-7 w-full border-zinc-300 bg-white px-2 text-xs font-semibold text-zinc-900"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="max-h-56 bg-white">
+                {MOBILITY_MONTHS.map((m) => (
+                  <SelectItem key={m} value={m} className="text-xs">
+                    {formatMobilityMonth(m, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-2">
             <div className="flex items-center justify-between gap-1">
@@ -299,7 +320,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 <button
                   type="button"
                   onClick={() => onSelectMapMonth(monthB)}
-                  className={`rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors ${
+                  className={`rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                     activeMapMonth === monthB
                       ? 'bg-violet-700 text-white'
                       : 'bg-white text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100'
@@ -311,23 +332,28 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 </button>
               )}
             </div>
-            <select
-              id="compare-month-b"
-              name="monthB"
+            <Select
               value={monthB}
-              onChange={(e) => {
-                const next = e.target.value;
+              onValueChange={(next) => {
                 setMonthB(next);
                 onSelectMapMonth?.(next);
               }}
-              className="mt-1 w-full rounded border border-violet-300 bg-white px-2 py-1 text-xs font-semibold text-zinc-900 focus:border-zinc-900 focus:outline-none"
             >
-              {MOBILITY_MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {formatMobilityMonth(m, locale)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="compare-month-b"
+                size="sm"
+                className="mt-1 h-7 w-full border-violet-300 bg-white px-2 text-xs font-semibold text-zinc-900"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="max-h-56 bg-white">
+                {MOBILITY_MONTHS.map((m) => (
+                  <SelectItem key={m} value={m} className="text-xs">
+                    {formatMobilityMonth(m, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -358,7 +384,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 });
 

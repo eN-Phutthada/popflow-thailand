@@ -53,6 +53,7 @@ import {
   formatHourLabel,
   formatMobilityMonth,
   formatTripDate,
+  resolveSubdistrictNameByRaw,
   useLocale,
 } from '../i18n';
 import {
@@ -496,6 +497,10 @@ export default function MapView() {
       return;
     }
 
+    const focusedDisplayName = focusedTravelSubdistrict
+      ? resolveSubdistrictNameByRaw(focusedTravelSubdistrict, districts, locale)
+      : undefined;
+
     let nextFc = extractFocusedSubdistrictPoint(
       travelFeatures,
       focusedTravelSubdistrict,
@@ -514,6 +519,8 @@ export default function MapView() {
           ])
           : null;
       })(),
+      focusedDisplayName,
+      t.map.focusMarkerPrefix,
     );
 
     if (selectedRouteId && selectedRoute) {
@@ -521,8 +528,12 @@ export default function MapView() {
       if (feature) {
         nextFc = extractRouteEndpoints(
           feature,
-          selectedRoute.fromName,
-          selectedRoute.toName,
+          resolveSubdistrictNameByRaw(selectedRoute.fromName, districts, locale),
+          resolveSubdistrictNameByRaw(selectedRoute.toName, districts, locale),
+          {
+            originPrefix: t.map.originMarkerPrefix,
+            destinationPrefix: t.map.destinationMarkerPrefix,
+          },
         );
       }
     } else {
@@ -564,6 +575,10 @@ export default function MapView() {
     travelFeatures,
     districts,
     travelRoutesByIdRef,
+    locale,
+    t.map.focusMarkerPrefix,
+    t.map.originMarkerPrefix,
+    t.map.destinationMarkerPrefix,
   ]);
 
   useEffect(() => {
@@ -1005,6 +1020,78 @@ export default function MapView() {
     setComparePrimary(null);
     setCompareSecondary(null);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (
+        document.querySelector(
+          '[role="dialog"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return;
+      }
+      if (contextMenu) {
+        setContextMenu(null);
+        return;
+      }
+      if (secondaryFilterOpen) {
+        handleCloseSecondary();
+        return;
+      }
+      if (showRanking) {
+        handleCloseRanking();
+        return;
+      }
+      if (compareMonthsDistrict) {
+        handleCloseCompareMonths();
+        return;
+      }
+      if (comparePrimary) {
+        handleCloseCompareDistricts();
+        return;
+      }
+      if (activeSelectedDistrict) {
+        handleCloseDistrict();
+        return;
+      }
+      if (selectedRoute) {
+        handleCloseRoute();
+        return;
+      }
+      if (activeSelectedHotspot) {
+        handleCloseHotspot();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    contextMenu,
+    secondaryFilterOpen,
+    showRanking,
+    compareMonthsDistrict,
+    comparePrimary,
+    activeSelectedDistrict,
+    selectedRoute,
+    activeSelectedHotspot,
+    handleCloseSecondary,
+    handleCloseRanking,
+    handleCloseCompareMonths,
+    handleCloseCompareDistricts,
+    handleCloseDistrict,
+    handleCloseRoute,
+    handleCloseHotspot,
+  ]);
 
   const handleSelectOverlappingRoute = useCallback(
     (route: TravelRouteStats) => {

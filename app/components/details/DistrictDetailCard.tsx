@@ -185,8 +185,8 @@ export default function DistrictDetailCard({
         />
       </div>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold text-zinc-900">
             {formatSubdistrictName(district, locale)}
           </h2>
           <p className="text-[11px] text-zinc-600">
@@ -213,7 +213,7 @@ export default function DistrictDetailCard({
           size="icon-sm"
           onClick={onClose}
           aria-label={t.details.closeDistrictAriaLabel}
-          className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
+          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
         >
           <CloseIcon />
         </Button>
@@ -291,7 +291,9 @@ export default function DistrictDetailCard({
             <div className="space-y-3">
               <div className="rounded-lg bg-zinc-50 p-3">
                 <div className="text-xs text-zinc-600">
-                  {t.details.totalEntryExitFiltered}
+                  {isDemographicFiltered
+                    ? t.details.totalEntryExitFiltered
+                    : t.details.totalEntryExitAll}
                 </div>
                 <div className="text-xl font-bold text-zinc-900">
                   {entryExit.trafficVolume.toLocaleString()} {t.common.peopleUnit}

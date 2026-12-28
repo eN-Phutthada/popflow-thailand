@@ -198,6 +198,11 @@ body {
   outline: none;
 }
 
+.modern-range:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 3px;
+}
+
 .modern-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
