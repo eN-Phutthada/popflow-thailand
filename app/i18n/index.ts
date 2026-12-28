@@ -5,6 +5,7 @@ export {
   formatHourLabel,
   formatHourRangeLabel,
   formatMobilityMonth,
+  formatMobilityMonthCompact,
   formatProvinceByCode,
   formatProvinceFromRaw,
   formatProvinceName,
@@ -14,6 +15,7 @@ export {
   getMigrationTypeLabel,
   resolveGeoserverErrorMessage,
   resolveSubdistrictNameByRaw,
+  toTitleCase,
 } from './formatters';
 export {
   DEFAULT_LOCALE,

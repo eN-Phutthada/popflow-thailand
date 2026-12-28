@@ -336,6 +336,7 @@ export default function MapView() {
     failedWmsSourcesRef,
     activeTabRef,
     densityViewModeRef,
+    selectedTamCodeRef,
     selectedProvinceCodeRef,
     mobilitySliceRef,
     filterRef,

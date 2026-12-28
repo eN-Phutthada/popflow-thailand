@@ -2,7 +2,11 @@
 
 import { memo, useId, useMemo, useState } from 'react';
 import type { MonthlyTrendBar } from '../../hooks/useMonthlyTrend';
-import { formatMobilityMonth, useLocale } from '../../i18n';
+import {
+  formatMobilityMonth,
+  formatMobilityMonthCompact,
+  useLocale,
+} from '../../i18n';
 
 interface MonthlySparklineProps {
   bars: MonthlyTrendBar[];
@@ -32,11 +36,11 @@ const MonthlySparkline = memo(function MonthlySparkline({
       : null;
 
   const W = 240;
-  const H = 28;
+  const H = 36;
   const PAD_X = 6;
-  const PAD_Y = 4;
+  const PAD_Y = 5;
 
-  const { minVal, points, linePath, areaPath } = useMemo(() => {
+  const { points, linePath, areaPath } = useMemo(() => {
     let minPositive = Infinity;
     for (const b of bars) {
       if (b.count > 0 && b.count < minPositive) {
@@ -71,37 +75,46 @@ const MonthlySparkline = memo(function MonthlySparkline({
         ? `${line} L${pts[pts.length - 1].x.toFixed(1)},${H} L${pts[0].x.toFixed(1)},${H} Z`
         : '';
 
-    return { minVal: min, points: pts, linePath: line, areaPath: area };
+    return { points: pts, linePath: line, areaPath: area };
   }, [bars, maxValue]);
 
   return (
-    <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
-      <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px]">
-        <span className="font-semibold text-zinc-700">
+    <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1.5">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[10px] leading-tight">
+        <span
+          title={t.details.monthlyTrendTooltip}
+          className="truncate font-semibold text-zinc-700"
+        >
           {t.details.monthlyTrendTitle}
         </span>
         {loading ? (
-          <span className="text-zinc-600">{t.details.hourlyLoading}</span>
+          <span className="shrink-0 whitespace-nowrap text-zinc-600">
+            {t.details.hourlyLoading}
+          </span>
         ) : inspected ? (
-          <span className="font-semibold text-zinc-900 tabular-nums">
-            {formatMobilityMonth(inspected.month, locale)} •{' '}
+          <span className="shrink-0 whitespace-nowrap font-semibold text-zinc-900 tabular-nums">
+            {formatMobilityMonthCompact(inspected.month, locale)} ·{' '}
             {inspected.count.toLocaleString()} {t.common.peopleUnit}
           </span>
         ) : peakValue > 0 ? (
-          <span className="font-medium text-violet-700 tabular-nums">
-            {minVal.toLocaleString()}–{peakValue.toLocaleString()}{' '}
-            {t.details.monthlyPeakSuffix(formatMobilityMonth(peakMonth, locale))}
+          <span className="shrink-0 whitespace-nowrap font-medium text-violet-700 tabular-nums">
+            {t.details.monthlyPeakLabel(
+              formatMobilityMonthCompact(peakMonth, locale),
+              peakValue.toLocaleString(),
+            )}
           </span>
         ) : (
-          <span className="text-zinc-600">{t.details.monthlyNoData}</span>
+          <span className="shrink-0 whitespace-nowrap text-zinc-600">
+            {t.details.monthlyNoData}
+          </span>
         )}
       </div>
 
       {loading ? (
-        <div className="h-7 w-full animate-pulse rounded bg-zinc-200/80" />
+        <div className="h-9 w-full animate-pulse rounded bg-zinc-200/80" />
       ) : (
         <div
-          className="relative h-7 w-full"
+          className="relative h-9 w-full"
           onMouseLeave={() => setHoveredMonth(null)}
         >
           <svg

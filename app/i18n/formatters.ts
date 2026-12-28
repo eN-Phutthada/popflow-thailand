@@ -68,6 +68,19 @@ const MIGRATION_TYPE_LABELS_EN: Record<MigrationType, string> = {
   notmigrate: 'Resident / Non-migrant',
 };
 
+export function toTitleCase(text: string): string {
+  if (!text) return text;
+  if (!/[A-Z]/.test(text) || text !== text.toUpperCase()) {
+    return text;
+  }
+  return text
+    .toLowerCase()
+    .replace(
+      /(^|[\s\-/(.])([a-z])/g,
+      (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`,
+    );
+}
+
 export function formatProvinceByCode(proCode: string, locale: Locale): string {
   const entry = PROVINCE_LABELS_BY_CODE[proCode];
   if (entry) return entry[locale];
@@ -79,9 +92,17 @@ export function formatProvinceName(
   locale: Locale,
 ): string {
   if (locale === 'en') {
-    return province.pro_en || formatProvinceByCode(province.pro_code, 'en') || province.pro_th;
+    return (
+      (province.pro_en ? toTitleCase(province.pro_en) : '') ||
+      formatProvinceByCode(province.pro_code, 'en') ||
+      province.pro_th
+    );
   }
-  return province.pro_th || formatProvinceByCode(province.pro_code, 'th') || province.pro_en;
+  return (
+    province.pro_th ||
+    formatProvinceByCode(province.pro_code, 'th') ||
+    province.pro_en
+  );
 }
 
 export function formatProvinceFromRaw(
@@ -90,7 +111,7 @@ export function formatProvinceFromRaw(
 ): string {
   if (!rawName) return '';
   if (locale === 'th') return formatMobilityProvinceTh(rawName);
-  return PROVINCE_EN_BY_RAW[rawName.toUpperCase()] ?? rawName;
+  return PROVINCE_EN_BY_RAW[rawName.toUpperCase()] ?? toTitleCase(rawName);
 }
 
 export function formatSubdistrictName(
@@ -98,7 +119,7 @@ export function formatSubdistrictName(
   locale: Locale,
 ): string {
   if (locale === 'en') {
-    return district.tam_en || district.tam_th;
+    return district.tam_en ? toTitleCase(district.tam_en) : district.tam_th;
   }
   return `ต.${district.tam_th}`;
 }
@@ -108,7 +129,7 @@ export function formatAmphoeName(
   locale: Locale,
 ): string {
   if (locale === 'en') {
-    return district.amp_en || district.amp_th;
+    return district.amp_en ? toTitleCase(district.amp_en) : district.amp_th;
   }
   return `อ.${district.amp_th}`;
 }
@@ -120,7 +141,9 @@ export function formatDistrictContext(
   const amp = formatAmphoeName(district, locale);
   const prov =
     locale === 'en'
-      ? district.pro_en || district.pro_th
+      ? district.pro_en
+        ? toTitleCase(district.pro_en)
+        : district.pro_th
       : district.pro_th || district.pro_en;
   return `${amp} • ${prov}`;
 }
@@ -139,6 +162,24 @@ export function formatMobilityMonth(
   if (yyyymm) {
     const enMon = EN_SHORT_MONTHS_BY_NUM[yyyymm[2]] ?? yyyymm[2];
     return `${enMon} ${yyyymm[1]}`;
+  }
+  return value;
+}
+
+export function formatMobilityMonthCompact(
+  value: string | undefined,
+  locale: Locale,
+): string {
+  if (!value) return '';
+  if (locale === 'th') return formatMobilityMonthTh(value);
+  const monYear = value.match(/^([A-Za-z]{3})-(\d{2})$/);
+  if (monYear) {
+    return `${monYear[1]} '${monYear[2]}`;
+  }
+  const yyyymm = value.match(/^(\d{4})(\d{2})$/);
+  if (yyyymm) {
+    const enMon = EN_SHORT_MONTHS_BY_NUM[yyyymm[2]] ?? yyyymm[2];
+    return `${enMon} '${yyyymm[1].slice(-2)}`;
   }
   return value;
 }
@@ -178,7 +219,7 @@ export function resolveSubdistrictNameByRaw(
   const matched = districts.find(
     (d) => d.tam_th === rawName || d.tam_en === rawName,
   );
-  return matched?.tam_en || rawName;
+  return toTitleCase(matched?.tam_en || rawName);
 }
 
 export function getEntryExitModeLabel(

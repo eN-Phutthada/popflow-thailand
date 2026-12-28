@@ -18,6 +18,7 @@ import {
   formatMobilityMonth,
   formatProvinceFromRaw,
   formatSubdistrictName,
+  toTitleCase,
   useLocale,
 } from '../../i18n';
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
@@ -69,7 +70,9 @@ export default function HotspotDetailCard({
   } = useBottomSheetDrag({ onClose });
 
   const title =
-    (locale === 'en' ? matchedDistrict?.amp_en : hotspot.amp_th) ??
+    (locale === 'en' && matchedDistrict?.amp_en
+      ? toTitleCase(matchedDistrict.amp_en)
+      : hotspot.amp_th) ??
     hotspot.amp_th ??
     (matchedDistrict
       ? t.details.hotspotFallbackWithDistrict(
@@ -81,7 +84,7 @@ export default function HotspotDetailCard({
         ));
   const provinceText =
     locale === 'en'
-      ? matchedDistrict?.pro_en ||
+      ? (matchedDistrict?.pro_en ? toTitleCase(matchedDistrict.pro_en) : '') ||
         formatProvinceFromRaw(hotspot.province ?? hotspot.pro_th ?? 'LAMPHUN', 'en')
       : formatProvinceFromRaw(hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN', 'th');
   const monthLabel = formatMobilityMonth(
@@ -344,7 +347,9 @@ export default function HotspotDetailCard({
           >
             {t.details.hotspotViewSubdistrictBtn(
               locale === 'en'
-                ? matchedDistrict.tam_en || matchedDistrict.tam_th
+                ? matchedDistrict.tam_en
+                  ? toTitleCase(matchedDistrict.tam_en)
+                  : matchedDistrict.tam_th
                 : matchedDistrict.tam_th,
             )}
           </Button>

@@ -15,6 +15,7 @@ import {
   formatDistrictContext,
   formatProvinceName,
   formatSubdistrictName,
+  toTitleCase,
   useLocale,
 } from '../../i18n';
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
@@ -241,7 +242,9 @@ export default function LocationSearchInput({
     } else {
       const displayName =
         locale === 'en'
-          ? item.district.tam_en || item.district.tam_th
+          ? item.district.tam_en
+            ? toTitleCase(item.district.tam_en)
+            : item.district.tam_th
           : item.district.tam_th;
       setLocalValue(displayName);
       onChange(displayName);

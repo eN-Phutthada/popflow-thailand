@@ -48,14 +48,16 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
 
     const lamphunBtn = page.getByRole('button', { name: 'ลำพูน', exact: true });
     await lamphunBtn.click();
+    const resetBtn = page.getByRole('button', { name: 'รีเซ็ต' });
+    await expect(resetBtn).toBeHidden();
     const searchInput = page.getByPlaceholder(/ค้นหา/);
     await searchInput.fill('เมือง');
-    const resetBtn = page.getByRole('button', { name: 'รีเซ็ต' });
+    await expect(resetBtn).toBeVisible();
     await expect(resetBtn).toBeEnabled();
     await resetBtn.click();
-    await expect(resetBtn).toBeDisabled();
+    await expect(resetBtn).toBeHidden();
     await expect(searchInput).toHaveValue('');
-    await expect(lamphunBtn).toHaveClass(/bg-zinc-900/);
+    await expect(lamphunBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('avoids FilterPanel & MapLegend overlap on Fold Landscape (860x744)', async ({
@@ -203,9 +205,9 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.locator('label', { hasText: 'หญิง' }).click();
 
     await expect(detailCard.getByText('จำนวนตามตัวกรอง')).toBeVisible();
-    await expect(detailCard.getByText('100.00%', { exact: true })).toBeVisible();
-    await expect(detailCard.getByText('0.00%', { exact: true })).toBeVisible();
-    await expect(detailCard.getByText('0 คน').first()).toBeVisible();
+    await expect(detailCard.getByText('100.0%', { exact: true })).toBeVisible();
+    await expect(detailCard.getByText('0.0%', { exact: true })).toBeVisible();
+    await expect(detailCard.getByText('0', { exact: true }).first()).toBeVisible();
 
     await page.locator('#filter-migration-month').click();
     await page.getByRole('option', { name: 'ก.ย. 68' }).click();

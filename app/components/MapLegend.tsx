@@ -106,7 +106,7 @@ const MapLegend = memo(function MapLegend({
     <>
       {legendStops.length > 0 && (
         <div
-          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-2.5 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2 short:right-2.5 short:bottom-1.5 short:left-auto short:w-[min(22rem,calc(100vw-1.25rem))] short:translate-x-0 short:px-2 short:py-1`}
+          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-3 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2 short:right-2.5 short:bottom-1.5 short:left-auto short:w-[min(22rem,calc(100vw-1.25rem))] short:translate-x-0 short:px-2 short:py-1`}
         >
           {showTimeControls && (
             <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
@@ -274,11 +274,12 @@ const MapLegend = memo(function MapLegend({
                   <button
                     key={mode}
                     type="button"
+                    aria-pressed={basemapMode === mode}
                     onClick={() => onBasemapModeChange(mode)}
                     className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                       basemapMode === mode
-                        ? 'bg-zinc-900 text-white shadow-sm'
-                        : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
+                        ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
+                        : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     {label}
@@ -354,11 +355,12 @@ const MapLegend = memo(function MapLegend({
               <button
                 key={mode}
                 type="button"
+                aria-pressed={basemapMode === mode}
                 onClick={() => onBasemapModeChange(mode)}
                 className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
                   basemapMode === mode
-                    ? 'bg-zinc-900 text-white shadow-sm'
-                    : 'text-zinc-700 hover:bg-white/60 hover:text-zinc-900'
+                    ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
+                    : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 {label}

@@ -99,6 +99,7 @@ interface UseMapInstanceParams {
   failedWmsSourcesRef: MutableRefObject<Set<string>>;
   activeTabRef: MutableRefObject<MenuTab>;
   densityViewModeRef: MutableRefObject<'polygon' | 'circles'>;
+  selectedTamCodeRef: MutableRefObject<string | null>;
   selectedProvinceCodeRef: MutableRefObject<string>;
   mobilitySliceRef: MutableRefObject<MobilitySliceState>;
   filterRef: MutableRefObject<DemographicFilter>;
@@ -148,6 +149,7 @@ export function useMapInstance({
   failedWmsSourcesRef,
   activeTabRef,
   densityViewModeRef,
+  selectedTamCodeRef,
   selectedProvinceCodeRef,
   mobilitySliceRef,
   filterRef,
@@ -351,7 +353,7 @@ export function useMapInstance({
         btn.style.alignItems = 'center';
         btn.style.justifyContent = 'center';
         btn.innerHTML =
-          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>';
         btn.onclick = () => {
           const fc = rawGeoJsonRef.current;
           const bbox = fc ? computeCollectionBbox(fc) : null;
@@ -532,6 +534,7 @@ export function useMapInstance({
           localeRef,
           activeTabRef,
           densityViewModeRef,
+          selectedTamCodeRef,
           selectedProvinceCodeRef,
           mobilitySliceRef,
           filterRef,
@@ -694,6 +697,7 @@ export function useMapInstance({
     rawGeoJsonRef,
     routeFilterMultiplierRef,
     selectedProvinceCodeRef,
+    selectedTamCodeRef,
     setCompareSecondary,
     setContextMenu,
     setGeoserverError,

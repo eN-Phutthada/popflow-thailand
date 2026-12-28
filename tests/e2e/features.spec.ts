@@ -906,13 +906,37 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     // Shell, Legend, and open DistrictDetailCard translate immediately
     await expect(page.getByText('Search & Filters')).toBeVisible();
     await expect(page.getByText('Present Population (people)')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Suthep' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Suthep', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('12-Month Trend', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Compare Subdistrict →' }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Compare Months →' }),
     ).toBeVisible();
+
+    // Desktop Legend and Basemap switcher share the same bottom-3 baseline
+    const desktopLegendBox = await page
+      .getByText('Present Population (people)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const desktopBasemapBox = await page
+      .getByText('Basemap', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    expect(desktopLegendBox).not.toBeNull();
+    expect(desktopBasemapBox).not.toBeNull();
+    if (desktopLegendBox && desktopBasemapBox) {
+      expect(
+        Math.abs(
+          desktopLegendBox.y +
+            desktopLegendBox.height -
+            (desktopBasemapBox.y + desktopBasemapBox.height),
+        ),
+      ).toBeLessThanOrEqual(2);
+    }
 
     // Data Dictionary modal translates in EN
     await page.getByRole('button', { name: 'About data and sources' }).click();

@@ -12,6 +12,7 @@ import {
   formatSubdistrictName,
   getEntryExitModeLabel,
   resolveSubdistrictNameByRaw,
+  toTitleCase,
   useLocale,
 } from '../i18n';
 import type {
@@ -228,7 +229,9 @@ const RankingPanel = memo(function RankingPanel({
                 ? districts.find((d) => d.tam_code === h.tam_code)
                 : undefined;
               const hotspotName =
-                (locale === 'en' ? matchedDist?.amp_en : h.amp_th) ??
+                (locale === 'en' && matchedDist?.amp_en
+                  ? toTitleCase(matchedDist.amp_en)
+                  : h.amp_th) ??
                 h.amp_th ??
                 t.ranking.hotspotFallbackLabel(
                   idx + 1,

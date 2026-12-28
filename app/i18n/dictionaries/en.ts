@@ -64,7 +64,7 @@ export const en: Dictionary = {
     viewRoiEt: 'Roi Et',
     missingGridTitle: 'No 100m Grid data for this province',
     switchToLamphun: 'Switch to Lamphun →',
-    searchPlaceholder: 'Search province / district / subdistrict...',
+    searchPlaceholder: 'Search area or lat, lng...',
     searchingCoordAriaLabel: 'Looking up coordinate',
     clearSearchAriaLabel: 'Clear search',
     goToCoordLabel: (formatted) => `Go to ${formatted}`,
@@ -251,8 +251,10 @@ export const en: Dictionary = {
     hourlyPeakLabel: (timeLabel, formattedVal) =>
       `Peak ${timeLabel} (${formattedVal})`,
     hourlyNoData: 'No hourly data',
-    monthlyTrendTitle: '12-Month Trend (click to switch)',
-    monthlyPeakSuffix: (monthLabel) => `(Peak ${monthLabel})`,
+    monthlyTrendTitle: '12-Month Trend',
+    monthlyTrendTooltip: 'Click a point to switch month',
+    monthlyPeakLabel: (monthLabel, formattedVal) =>
+      `Peak ${monthLabel} · ${formattedVal}`,
     monthlyNoData: 'No monthly data',
     hotspotFallbackWithDistrict: (districtLabel) =>
       `100m Grid • ${districtLabel}`,

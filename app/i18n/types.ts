@@ -254,7 +254,8 @@ export interface Dictionary {
     hourlyPeakLabel: (timeLabel: string, formattedVal: string) => string;
     hourlyNoData: string;
     monthlyTrendTitle: string;
-    monthlyPeakSuffix: (monthLabel: string) => string;
+    monthlyTrendTooltip: string;
+    monthlyPeakLabel: (monthLabel: string, formattedVal: string) => string;
     monthlyNoData: string;
     hotspotFallbackWithDistrict: (districtLabel: string) => string;
     hotspotSubtitleSuffix: string;

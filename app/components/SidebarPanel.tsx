@@ -2,6 +2,7 @@
 
 import { memo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { Info } from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -63,7 +64,7 @@ const SidebarPanel = memo(function SidebarPanel({
         <div className="flex min-w-0 items-center gap-2.5">
           <PopFlowLogo className="h-8 w-8 shrink-0 shadow-sm md:h-9 md:w-9" />
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">
                 PopFlow Thailand
               </span>
@@ -73,9 +74,9 @@ const SidebarPanel = memo(function SidebarPanel({
                     type="button"
                     onClick={() => setShowAbout(true)}
                     aria-label={t.sidebar.aboutAriaLabel}
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-[10px] font-bold text-zinc-600 transition-colors hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                   >
-                    i
+                    <Info className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={6}>
@@ -216,7 +217,7 @@ const SidebarPanel = memo(function SidebarPanel({
                 aria-pressed={active}
                 className={`rounded-[10px] px-2 py-1 uppercase transition-colors short:py-0.5 ${
                   active
-                    ? 'bg-zinc-900 text-white shadow-xs'
+                    ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >

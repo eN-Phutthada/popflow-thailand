@@ -18,10 +18,11 @@ import type { MapContextMenuState } from '../components/MapContextMenu';
 import { MAP_DEFAULTS } from '../config/map.config';
 import {
   DICTIONARIES,
-  formatDistrictContext,
+  formatAmphoeName,
   formatProvinceFromRaw,
   formatSubdistrictName,
   type Locale,
+  toTitleCase,
 } from '../i18n';
 import {
   formatMobilityProvinceTh,
@@ -81,6 +82,7 @@ export interface RegisterMapInteractionsParams {
   localeRef: MutableRefObject<Locale>;
   activeTabRef: MutableRefObject<MenuTab>;
   densityViewModeRef: MutableRefObject<'polygon' | 'circles'>;
+  selectedTamCodeRef: MutableRefObject<string | null>;
   selectedProvinceCodeRef: MutableRefObject<string>;
   mobilitySliceRef: MutableRefObject<MobilitySliceState>;
   filterRef: MutableRefObject<DemographicFilter>;
@@ -160,6 +162,7 @@ export function registerMapInteractions({
   localeRef,
   activeTabRef,
   densityViewModeRef,
+  selectedTamCodeRef,
   selectedProvinceCodeRef,
   mobilitySliceRef,
   filterRef,
@@ -190,6 +193,7 @@ export function registerMapInteractions({
     closeButton: false,
     closeOnClick: false,
     offset: 14,
+    maxWidth: '280px',
     className: 'pointer-events-none',
   });
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -497,9 +501,6 @@ export function registerMapInteractions({
 
   const onDragStart = () => {
     isDraggingMap = true;
-    if (clearHoverPopupRef) {
-      clearHoverPopupRef.current = () => {};
-    }
     clearHoverPopup();
     setMapCursor('grabbing');
   };
@@ -536,11 +537,11 @@ export function registerMapInteractions({
           const dict = DICTIONARIES[loc];
           const fromLabel =
             loc === 'en'
-              ? p.from_name || p.from_th || ''
+              ? toTitleCase(p.from_name || '') || p.from_th || ''
               : p.from_th || p.from_name || '';
           const toLabel =
             loc === 'en'
-              ? p.to_name || p.to_th || ''
+              ? toTitleCase(p.to_name || '') || p.to_th || ''
               : p.to_th || p.to_name || '';
           const filteredCommuters = Math.round(
             Number(p.commuters ?? 0) * routeFilterMultiplierRef.current,
@@ -580,10 +581,7 @@ export function registerMapInteractions({
     setMapCursor(lastHoverCursor);
 
     if (!inThailand || popup.isOpen()) {
-      if (clearHoverPopupRef) {
-      clearHoverPopupRef.current = () => {};
-    }
-    clearHoverPopup();
+      clearHoverPopup();
       return;
     }
 
@@ -636,7 +634,9 @@ export function registerMapInteractions({
                 ? districtsByCodeRef.current.get(hotspotData.tam_code)
                 : undefined;
               const hotspotArea =
-                (loc === 'en' ? matchedDist?.amp_en : hotspotData.amp_th) ??
+                (loc === 'en' && matchedDist?.amp_en
+                  ? toTitleCase(matchedDist.amp_en)
+                  : hotspotData.amp_th) ??
                 hotspotData.amp_th ??
                 dict.map.hotspotFallbackName(
                   hotspotData.lat.toFixed(4),
@@ -644,7 +644,9 @@ export function registerMapInteractions({
                 );
               const hotspotProv =
                 loc === 'en'
-                  ? matchedDist?.pro_en ||
+                  ? (matchedDist?.pro_en
+                      ? toTitleCase(matchedDist.pro_en)
+                      : '') ||
                     formatProvinceFromRaw(
                       hotspotData.province ?? hotspotData.pro_th,
                       'en',
@@ -656,12 +658,12 @@ export function registerMapInteractions({
               hoverPopup
                 .setLngLat(latestHoverLngLat ?? e.lngLat)
                 .setHTML(
-                  `<div style="color:#111827;font-size:12px;">
-                    <strong>${escapeHtml(hotspotArea)}</strong> <span style="color:#6b7280;">${escapeHtml(hotspotProv)}</span><br/>
-                    ${escapeHtml(dict.map.hotspotDensityLabel)} <strong>${Number(hotspotData.raw_density ?? hotspotData.density) === 0
+                  `<div style="color:#111827;font-size:12px;line-height:1.4;">
+                    <div><strong>${escapeHtml(hotspotArea)}</strong> <span style="color:#52525b;">· ${escapeHtml(hotspotProv)}</span></div>
+                    <div>${escapeHtml(dict.map.hotspotDensityLabel)} <strong>${Number(hotspotData.raw_density ?? hotspotData.density) === 0
                     ? '&lt; 30'
                     : hotspotData.density.toLocaleString()
-                  }</strong> ${escapeHtml(dict.common.peoplePerHourUnit)}
+                  }</strong> ${escapeHtml(dict.common.peoplePerHourUnit)}</div>
                   </div>`,
                 )
                 .addTo(map);
@@ -692,7 +694,12 @@ export function registerMapInteractions({
         const f = dInfo.features?.[0];
         const tamCode = String(f?.properties?.tam_code ?? f?.id ?? '');
         const props = districtsByCodeRef.current.get(tamCode) ?? f?.properties;
-        if (!props?.tam_th) {
+        const resolvedTamCode = props?.tam_code || tamCode;
+        if (
+          !props?.tam_th ||
+          (selectedTamCodeRef.current &&
+            resolvedTamCode === selectedTamCodeRef.current)
+        ) {
           hoverPopup.remove();
           return;
         }
@@ -714,9 +721,9 @@ export function registerMapInteractions({
         hoverPopup
           .setLngLat(latestHoverLngLat ?? e.lngLat)
           .setHTML(
-            `<div style="color:#111827;font-size:12px;">
-              <strong>${escapeHtml(formatSubdistrictName(props, loc))}</strong> <span style="color:#6b7280;">${escapeHtml(formatDistrictContext(props, loc))}</span><br/>
-              ${metricLine}
+            `<div style="color:#111827;font-size:12px;line-height:1.4;">
+              <div><strong>${escapeHtml(formatSubdistrictName(props, loc))}</strong> <span style="color:#52525b;">· ${escapeHtml(formatAmphoeName(props, loc))}</span></div>
+              <div>${metricLine}</div>
             </div>`,
           )
           .addTo(map);
@@ -730,9 +737,6 @@ export function registerMapInteractions({
     isDraggingMap = false;
     lastHoverCursor = '';
     setMapCursor('');
-    if (clearHoverPopupRef) {
-      clearHoverPopupRef.current = () => {};
-    }
     clearHoverPopup();
     if (hoveredRouteIdRef.current) {
       hoveredRouteIdRef.current = null;
@@ -757,9 +761,6 @@ export function registerMapInteractions({
   };
 
   const onClick = async (e: MapLayerMouseEvent) => {
-    if (clearHoverPopupRef) {
-      clearHoverPopupRef.current = () => {};
-    }
     clearHoverPopup();
     if (wmsClickAbort) wmsClickAbort.abort();
     const controller = new AbortController();

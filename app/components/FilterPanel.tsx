@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useLocale } from '../i18n';
+import { resolveSubdistrictNameByRaw, useLocale } from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
@@ -239,27 +239,24 @@ const FilterPanel = memo(function FilterPanel({
               </TooltipContent>
             </Tooltip>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={!hasAnyFilterActive}
-            onClick={() => {
-              if (onResetAll) {
-                onResetAll();
-              } else {
-                onFilterChange(DEFAULT_DEMOGRAPHIC_FILTER);
-                onRouteMinCommutersChange(0);
-              }
-            }}
-            className={`h-6 px-1.5 text-xs font-medium ${
-              hasAnyFilterActive
-                ? 'text-blue-600 hover:bg-blue-50 hover:text-blue-700'
-                : 'cursor-default text-zinc-400'
-            }`}
-          >
-            {t.common.reset}
-          </Button>
+          {hasAnyFilterActive && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                if (onResetAll) {
+                  onResetAll();
+                } else {
+                  onFilterChange(DEFAULT_DEMOGRAPHIC_FILTER);
+                  onRouteMinCommutersChange(0);
+                }
+              }}
+              className="h-6 px-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+            >
+              {t.common.reset}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -352,7 +349,7 @@ const FilterPanel = memo(function FilterPanel({
                   <span className="text-[11px] font-medium text-zinc-600">
                     {t.filters.routeCountLabel}
                   </span>
-                  <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
+                  <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
                     {[
                       { value: 30, label: t.filters.top30 },
                       { value: 80, label: t.filters.top80 },
@@ -363,10 +360,11 @@ const FilterPanel = memo(function FilterPanel({
                         <button
                           key={opt.value}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => onRouteTopLimitChange(opt.value)}
-                          className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                             active
-                              ? 'bg-zinc-900 text-white shadow-xs'
+                              ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                               : 'text-zinc-600 hover:text-zinc-900'
                           }`}
                         >
@@ -385,15 +383,11 @@ const FilterPanel = memo(function FilterPanel({
                       <span className="truncate">
                         {t.filters.focusLabel}{' '}
                         <strong>
-                          {(() => {
-                            if (locale !== 'en') return focusedTravelSubdistrict;
-                            const matched = districts.find(
-                              (d) =>
-                                d.tam_th === focusedTravelSubdistrict ||
-                                d.tam_en === focusedTravelSubdistrict,
-                            );
-                            return matched?.tam_en || focusedTravelSubdistrict;
-                          })()}
+                          {resolveSubdistrictNameByRaw(
+                            focusedTravelSubdistrict,
+                            districts,
+                            locale,
+                          )}
                         </strong>
                       </span>
                     </span>
@@ -445,14 +439,15 @@ const FilterPanel = memo(function FilterPanel({
               <span className="text-[11px] font-medium text-zinc-700">
                 {t.filters.viewModeLabel}
               </span>
-              <div className="inline-flex rounded-md bg-zinc-200/75 p-0.5">
+              <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
                 <button
                   type="button"
+                  aria-pressed={densityViewMode === 'polygon'}
                   onClick={() => onDensityViewModeChange('polygon')}
-                  className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                  className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                     densityViewMode === 'polygon'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'text-zinc-700 hover:text-zinc-900'
+                      ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   {t.filters.viewModePolygon}
@@ -461,11 +456,12 @@ const FilterPanel = memo(function FilterPanel({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
+                      aria-pressed={densityViewMode === 'circles'}
                       onClick={() => onDensityViewModeChange('circles')}
-                      className={`whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                         densityViewMode === 'circles'
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'text-zinc-700 hover:text-zinc-900'
+                          ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
+                          : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       {t.filters.viewModeGrid}

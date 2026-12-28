@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { formatSubdistrictName, useLocale } from '../i18n';
+import { formatSubdistrictName, toTitleCase, useLocale } from '../i18n';
 import type { GeoServerDistrictProps } from '../types/geo';
 
 export interface MapContextMenuState {
@@ -109,7 +109,9 @@ export default function MapContextMenu({
             <div className="truncate text-xs font-semibold text-zinc-900">
               {formatSubdistrictName(menu.district, locale)} (
               {locale === 'en'
-                ? menu.district.pro_en || menu.district.pro_th
+                ? menu.district.pro_en
+                  ? toTitleCase(menu.district.pro_en)
+                  : menu.district.pro_th
                 : menu.district.pro_th}
               )
             </div>

@@ -64,7 +64,7 @@ export const th: Dictionary = {
     viewRoiEt: 'ดูร้อยเอ็ด',
     missingGridTitle: 'ยังไม่มีข้อมูล Grid Lat/Lng สำหรับจังหวัดนี้',
     switchToLamphun: 'สลับไปดูจังหวัดลำพูน →',
-    searchPlaceholder: 'ค้นหาจังหวัด / อำเภอ / ตำบล...',
+    searchPlaceholder: 'ค้นหาตำบล / จังหวัด / พิกัด...',
     searchingCoordAriaLabel: 'กำลังค้นหาพิกัด',
     clearSearchAriaLabel: 'ล้างคำค้นหา',
     goToCoordLabel: (formatted) => `ไปยังพิกัด ${formatted}`,
@@ -251,8 +251,10 @@ export const th: Dictionary = {
     hourlyPeakLabel: (timeLabel, formattedVal) =>
       `พีค ${timeLabel} (${formattedVal})`,
     hourlyNoData: 'ไม่มีข้อมูลรายชั่วโมง',
-    monthlyTrendTitle: 'แนวโน้ม 12 เดือน (คลิกสลับเดือน)',
-    monthlyPeakSuffix: (monthLabel) => `(พีค ${monthLabel})`,
+    monthlyTrendTitle: 'แนวโน้ม 12 เดือน',
+    monthlyTrendTooltip: 'คลิกจุดบนกราฟเพื่อสลับเดือน',
+    monthlyPeakLabel: (monthLabel, formattedVal) =>
+      `พีค ${monthLabel} · ${formattedVal}`,
     monthlyNoData: 'ไม่มีข้อมูลรายเดือน',
     hotspotFallbackWithDistrict: (districtLabel) =>
       `จุดพิกัด 100 ม. • ${districtLabel}`,

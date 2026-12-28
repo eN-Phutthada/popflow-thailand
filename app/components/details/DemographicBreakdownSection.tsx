@@ -164,8 +164,11 @@ export default function DemographicBreakdownSection({
     <>
       {hasGender && (
         <div>
-          <div className="mb-1 flex items-center justify-between font-semibold text-zinc-700">
+          <div className="mb-1 flex items-baseline justify-between font-semibold text-zinc-700">
             <span>{t.details.genderShareTitle}</span>
+            <span className="text-[10px] font-medium text-zinc-600">
+              ({t.common.peopleUnit})
+            </span>
           </div>
           <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-rose-400">
             <div
@@ -183,11 +186,11 @@ export default function DemographicBreakdownSection({
                   {t.filters.male}
                 </span>
                 <span className="font-medium tabular-nums">
-                  {malePct.toFixed(2)}%
+                  {malePct.toFixed(1)}%
                 </span>
               </div>
               <div className="font-semibold tabular-nums">
-                {maleCount.toLocaleString()} {t.common.peopleUnit}
+                {maleCount.toLocaleString()}
               </div>
             </div>
             <div className="rounded-lg bg-zinc-50 px-2.5 py-0.5 text-zinc-900 ring-1 ring-zinc-200/70">
@@ -197,11 +200,11 @@ export default function DemographicBreakdownSection({
                   {t.filters.female}
                 </span>
                 <span className="font-medium tabular-nums">
-                  {femalePct.toFixed(2)}%
+                  {femalePct.toFixed(1)}%
                 </span>
               </div>
               <div className="font-semibold tabular-nums">
-                {femaleCount.toLocaleString()} {t.common.peopleUnit}
+                {femaleCount.toLocaleString()}
               </div>
             </div>
           </div>
@@ -210,8 +213,11 @@ export default function DemographicBreakdownSection({
 
       {maxAgePct > 0 && (
         <div className="border-t border-zinc-100 pt-2">
-          <div className="mb-1 font-semibold text-zinc-700">
-            {t.details.ageGroupsTitle}
+          <div className="mb-1 flex items-baseline justify-between font-semibold text-zinc-700">
+            <span>{t.details.ageGroupsTitle}</span>
+            <span className="text-[10px] font-medium text-zinc-600">
+              ({t.common.peopleUnit})
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {ageItems.map((age) => {
@@ -234,11 +240,11 @@ export default function DemographicBreakdownSection({
                           : 'font-medium text-zinc-700'
                       }`}
                     >
-                      {age.pct.toFixed(2)}%
+                      {age.pct.toFixed(1)}%
                     </span>
                   </div>
                   <div className="text-xs font-semibold text-zinc-900 tabular-nums">
-                    {age.count.toLocaleString()} {t.common.peopleUnit}
+                    {age.count.toLocaleString()}
                   </div>
                   <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
                     <div
@@ -259,8 +265,11 @@ export default function DemographicBreakdownSection({
 
       {maxAffPct > 0 && (
         <div className="border-t border-zinc-100 pt-2">
-          <div className="mb-1 font-semibold text-zinc-700">
-            {t.details.affordabilityTitle}
+          <div className="mb-1 flex items-baseline justify-between font-semibold text-zinc-700">
+            <span>{t.details.affordabilityTitle}</span>
+            <span className="text-[10px] font-medium text-zinc-600">
+              ({t.common.peopleUnit})
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {affItems.map((aff) => {
@@ -268,24 +277,36 @@ export default function DemographicBreakdownSection({
               return (
                 <div
                   key={aff.label}
-                  className={`rounded-lg px-2 py-0.5 text-xs ring-1 ${
+                  className={`rounded-lg border px-2 py-0.5 ${
                     isTop
-                      ? 'bg-violet-50/50 ring-violet-300'
-                      : 'bg-zinc-50 ring-zinc-200/70'
+                      ? 'border-violet-300 bg-violet-50/50'
+                      : 'border-zinc-200/80 bg-zinc-50/50'
                   }`}
                 >
-                  <div className="flex justify-between text-[11px] text-zinc-600">
-                    <span>{aff.label}</span>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-zinc-600">{aff.label}</span>
                     <span
                       className={`tabular-nums ${
-                        isTop ? 'font-semibold text-violet-700' : 'font-medium'
+                        isTop
+                          ? 'font-semibold text-violet-700'
+                          : 'font-medium text-zinc-700'
                       }`}
                     >
-                      {aff.pct.toFixed(2)}%
+                      {aff.pct.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="font-semibold text-zinc-900 tabular-nums">
-                    {aff.count.toLocaleString()} {t.common.peopleUnit}
+                  <div className="text-xs font-semibold text-zinc-900 tabular-nums">
+                    {aff.count.toLocaleString()}
+                  </div>
+                  <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+                    <div
+                      className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                        isTop ? 'bg-violet-600' : 'bg-violet-300'
+                      }`}
+                      style={{
+                        transform: `scaleX(${Math.min(100, Math.max(0, aff.pct)) / 100})`,
+                      }}
+                    />
                   </div>
                 </div>
               );

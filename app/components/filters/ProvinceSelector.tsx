@@ -96,7 +96,7 @@ export default function ProvinceSelector({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1">
+      <div className="grid grid-cols-3 gap-0.5 rounded-xl bg-zinc-100 p-0.5 ring-1 ring-zinc-200/80">
         {QUICK_PROVINCE_CODES.map((code) => {
           const label = formatProvinceByCode(code, locale);
           const isSelected = selectedProvinceCode === code;
@@ -106,26 +106,21 @@ export default function ProvinceSelector({
               <TooltipTrigger asChild>
                 <button
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     setShowProvinceMenu(false);
                     onSelectProvince(code);
                   }}
-                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-center text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-1 py-1.5 text-center text-[10.5px] font-semibold transition-colors ${
                     isSelected
-                      ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900'
+                      ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   <span
                     aria-hidden="true"
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      hasData
-                        ? isSelected
-                          ? 'bg-emerald-400'
-                          : 'bg-emerald-500'
-                        : isSelected
-                          ? 'bg-zinc-500'
-                          : 'bg-zinc-300'
+                      hasData ? 'bg-emerald-500' : 'bg-zinc-400'
                     }`}
                   />
                   <span className="truncate">{label}</span>

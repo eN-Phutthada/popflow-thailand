@@ -6,6 +6,7 @@ import {
   formatDistrictContext,
   formatHourLabel,
   formatMobilityMonth,
+  formatMobilityMonthCompact,
   formatProvinceByCode,
   formatProvinceFromRaw,
   formatProvinceName,
@@ -14,6 +15,8 @@ import {
   getEntryExitModeLabel,
   getMigrationTypeLabel,
   resolveGeoserverErrorMessage,
+  resolveSubdistrictNameByRaw,
+  toTitleCase,
 } from '../../app/i18n/formatters';
 
 function collectKeys(obj: Record<string, unknown>, prefix = ''): string[] {
@@ -61,6 +64,19 @@ describe('i18n formatters', () => {
     expect(formatMobilityMonth('Oct-25', 'en')).toBe('Oct 2025');
     expect(formatMobilityMonth('202510', 'th')).toBe('ต.ค. 68');
     expect(formatMobilityMonth('202510', 'en')).toBe('Oct 2025');
+    expect(formatMobilityMonthCompact('Nov-24', 'th')).toBe('พ.ย. 67');
+    expect(formatMobilityMonthCompact('Nov-24', 'en')).toBe("Nov '24");
+    expect(formatMobilityMonthCompact('202510', 'en')).toBe("Oct '25");
+  });
+
+  it('converts ALL-CAPS English strings to Title Case without altering Thai or mixed case', () => {
+    expect(toTitleCase('SUTHEP')).toBe('Suthep');
+    expect(toTitleCase('MUEANG CHIANG MAI')).toBe('Mueang Chiang Mai');
+    expect(toTitleCase('BAN-THI')).toBe('Ban-Thi');
+    expect(toTitleCase('Chiang Mai')).toBe('Chiang Mai');
+    expect(toTitleCase('ต.สุเทพ')).toBe('ต.สุเทพ');
+    expect(toTitleCase('อ.เมืองเชียงใหม่')).toBe('อ.เมืองเชียงใหม่');
+    expect(toTitleCase('')).toBe('');
   });
 
   it('formats trip dates and hour labels for TH and EN', () => {
@@ -77,18 +93,18 @@ describe('i18n formatters', () => {
     expect(formatProvinceFromRaw('ROI ET', 'en')).toBe('Roi Et');
     expect(
       formatProvinceName(
-        { pro_code: '51', pro_th: 'ลำพูน', pro_en: 'Lamphun' },
+        { pro_code: '51', pro_th: 'ลำพูน', pro_en: 'LAMPHUN' },
         'en',
       ),
     ).toBe('Lamphun');
 
     const sample = {
       tam_th: 'สุเทพ',
-      tam_en: 'Suthep',
+      tam_en: 'SUTHEP',
       amp_th: 'เมืองเชียงใหม่',
-      amp_en: 'Mueang Chiang Mai',
+      amp_en: 'MUEANG CHIANG MAI',
       pro_th: 'เชียงใหม่',
-      pro_en: 'Chiang Mai',
+      pro_en: 'CHIANG MAI',
     };
     expect(formatSubdistrictName(sample, 'th')).toBe('ต.สุเทพ');
     expect(formatSubdistrictName(sample, 'en')).toBe('Suthep');
@@ -99,6 +115,10 @@ describe('i18n formatters', () => {
     );
     expect(formatDistrictContext(sample, 'en')).toBe(
       'Mueang Chiang Mai • Chiang Mai',
+    );
+    expect(resolveSubdistrictNameByRaw('สุเทพ', [sample], 'en')).toBe('Suthep');
+    expect(resolveSubdistrictNameByRaw('CHANG PHUEAK', [], 'en')).toBe(
+      'Chang Phueak',
     );
   });
 
