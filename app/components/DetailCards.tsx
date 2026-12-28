@@ -49,6 +49,7 @@ interface DetailCardsProps {
   onStartCompare?: (district: GeoServerDistrictProps) => void;
   onStartCompareMonths?: (district: GeoServerDistrictProps) => void;
   onFocusTravelSubdistrict?: (subdistrictName: string) => void;
+  onFocusOnMap?: () => void;
 }
 
 const DetailCards = memo(function DetailCards({
@@ -82,6 +83,7 @@ const DetailCards = memo(function DetailCards({
   onStartCompare,
   onStartCompareMonths,
   onFocusTravelSubdistrict,
+  onFocusOnMap,
 }: DetailCardsProps) {
   const matchedHotspotDistrict = useMemo(
     () =>
@@ -122,6 +124,7 @@ const DetailCards = memo(function DetailCards({
           filteredPop={selectedFilteredPop}
           entryExit={selectedEntryExit}
           onSelectMonth={onSelectMonth}
+          onFocusOnMap={onFocusOnMap}
           onClose={onCloseDistrict}
           onStartCompare={onStartCompare}
           onStartCompareMonths={onStartCompareMonths}
@@ -139,6 +142,7 @@ const DetailCards = memo(function DetailCards({
           tripDate={tripDate}
           filter={filter}
           onSelectHour={onSelectHour}
+          onFocusOnMap={onFocusOnMap}
           onClose={onCloseRoute}
           onFocusSubdistrict={onFocusTravelSubdistrict}
         />
@@ -159,6 +163,7 @@ const DetailCards = memo(function DetailCards({
             missingInSlice={hotspotMissingInSlice}
             currentHour={currentHour}
             onSelectHour={onSelectHour}
+            onFocusOnMap={onFocusOnMap}
             onClose={onCloseHotspot}
             onSelectDistrict={onSelectDistrictFromHotspot}
           />

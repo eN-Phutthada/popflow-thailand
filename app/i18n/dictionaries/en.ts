@@ -185,6 +185,9 @@ export const en: Dictionary = {
   },
   map: {
     fitProvinceControlLabel: 'Fit map to province',
+    focusOnMapAriaLabel: 'Focus on map',
+    focusOnMapTooltip: 'Focus on map',
+    backToTarget: (label) => `Back to ${label}`,
     originMarkerPrefix: 'Origin',
     destinationMarkerPrefix: 'Destination',
     focusMarkerPrefix: 'Focus',
@@ -310,6 +313,8 @@ export const en: Dictionary = {
     districtsSubtitleEmpty:
       'Click a second subdistrict on the map or choose below',
     closeCompareAriaLabel: 'Close comparison mode',
+    focusBothAriaLabel: 'Focus both subdistricts on map',
+    focusDistrictAriaLabel: (name) => `Focus ${name} on map`,
     selectSecondaryLabel: (primaryName) =>
       `Select 2nd subdistrict to compare with ${primaryName}`,
     selectSecondaryPlaceholder: '-- Click on map or choose subdistrict --',

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { X } from 'lucide-react';
+import { Crosshair, X } from 'lucide-react';
 import {
   type GeoJSONSource,
   type Map as MapLibreMap,
@@ -44,6 +44,7 @@ import { useCoordinateSearch } from '../hooks/useCoordinateSearch';
 import { useDistrictHighlight } from '../hooks/useDistrictHighlight';
 import { useHotspotData } from '../hooks/useHotspotData';
 import { useMapInstance } from '../hooks/useMapInstance';
+import { useMapTargetFocus } from '../hooks/useMapTargetFocus';
 import { useProvinceData } from '../hooks/useProvinceData';
 import { useTimelapse } from '../hooks/useTimelapse';
 import { useTravelRoutes } from '../hooks/useTravelRoutes';
@@ -56,6 +57,7 @@ import {
   resolveSubdistrictNameByRaw,
   useLocale,
 } from '../i18n';
+import type { LngLatBoundsTuple } from '../utils/mapFocus';
 import {
   buildHotspotHighlightRadiusExpr,
   getMotionDuration,
@@ -165,6 +167,7 @@ export default function MapView() {
   const [selectedDistrict, setSelectedDistrict] =
     useState<GeoServerDistrictProps | null>(null);
   const endpointMarkersRef = useRef<Marker[]>([]);
+  const districtBoundsRef = useRef<Map<string, LngLatBoundsTuple>>(new Map());
 
   const handleClearExternalSelections = useCallback(() => {
     clearExternalSelectionsRef.current();
@@ -612,10 +615,33 @@ export default function MapView() {
     mapRef,
     activeTabRef,
     mobilitySliceRef,
+    districtBoundsRef,
     highlightDistrictByCodeRef,
     selectedDistrict,
     comparePrimary,
     compareSecondary,
+  });
+
+  const {
+    focusSelectedTarget,
+    focusDistrict,
+    activeTargetLabel,
+    isTargetOffScreen,
+  } = useMapTargetFocus({
+    mapRef,
+    softwareWebGLRef,
+    rawGeoJsonRef,
+    districtBoundsRef,
+    activeTab,
+    densityViewMode,
+    showRanking,
+    districts,
+    selectedDistrict: activeSelectedDistrict,
+    selectedRoute,
+    activeSelectedHotspot,
+    comparePrimary,
+    compareSecondary,
+    compareMonthsDistrict,
   });
 
   const handleFocusTravelSubdistrict = useCallback(
@@ -1262,6 +1288,32 @@ export default function MapView() {
           </div>
         )}
 
+      {isTargetOffScreen &&
+        activeTargetLabel &&
+        !showRanking &&
+        !geoserverError &&
+        !mobileFilterOpen &&
+        !(
+          !isGridCirclesMode &&
+          !compareMonthsDistrict &&
+          comparePrimary &&
+          !compareSecondary
+        ) && (
+          <button
+            type="button"
+            onClick={focusSelectedTarget}
+            className="animate-panel-in motion-reduce:animate-none absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-colors hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0"
+          >
+            <Crosshair
+              className="h-3.5 w-3.5 shrink-0 text-violet-700"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {t.map.backToTarget(activeTargetLabel)}
+            </span>
+          </button>
+        )}
+
       <MapLegend
         activeTab={activeTab}
         densityViewMode={densityViewMode}
@@ -1318,6 +1370,7 @@ export default function MapView() {
             )}
             filter={filter}
             onSelectMapMonth={handleSelectMonth}
+            onFocusOnMap={focusSelectedTarget}
             onClose={handleCloseCompareMonths}
           />
         </div>
@@ -1329,6 +1382,8 @@ export default function MapView() {
             districts={districts}
             filter={filter}
             onSelectSecondary={setCompareSecondary}
+            onFocusOnMap={focusSelectedTarget}
+            onFocusDistrict={focusDistrict}
             onClose={handleCloseCompareDistricts}
           />
         </div>
@@ -1364,6 +1419,7 @@ export default function MapView() {
           onStartCompare={handleStartCompare}
           onStartCompareMonths={handleStartCompareMonths}
           onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
+          onFocusOnMap={focusSelectedTarget}
         />
       )}
 

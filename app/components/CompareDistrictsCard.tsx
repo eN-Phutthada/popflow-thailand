@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { Crosshair, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -30,6 +30,8 @@ interface CompareDistrictsCardProps {
   districts: GeoServerDistrictProps[];
   filter: DemographicFilter;
   onSelectSecondary: (district: GeoServerDistrictProps) => void;
+  onFocusOnMap?: () => void;
+  onFocusDistrict?: (district: GeoServerDistrictProps) => void;
   onClose: () => void;
 }
 
@@ -39,6 +41,8 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
   districts,
   filter,
   onSelectSecondary,
+  onFocusOnMap,
+  onFocusDistrict,
   onClose,
 }: CompareDistrictsCardProps) {
   const { locale, t } = useLocale();
@@ -210,16 +214,39 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
               : t.compare.districtsSubtitleEmpty}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label={t.compare.closeCompareAriaLabel}
-          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onFocusOnMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onFocusOnMap}
+              title={
+                secondary
+                  ? t.compare.focusBothAriaLabel
+                  : t.map.focusOnMapTooltip
+              }
+              aria-label={
+                secondary
+                  ? t.compare.focusBothAriaLabel
+                  : t.map.focusOnMapAriaLabel
+              }
+              className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+            >
+              <Crosshair className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label={t.compare.closeCompareAriaLabel}
+            className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
       <div className="mt-3">
@@ -257,15 +284,49 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       {secondary && b ? (
         <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200">
           <div className="grid grid-cols-3 bg-zinc-100 px-2.5 py-2 text-[11px] font-bold text-zinc-700">
-            <div>{t.compare.metricHeader}</div>
-            <div className="flex items-center justify-end gap-1 text-amber-700">
-              <span className="h-2 w-2 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
-              <span className="truncate">{primaryLabel}</span>
-            </div>
-            <div className="flex items-center justify-end gap-1 text-cyan-700">
-              <span className="h-2 w-2 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
-              <span className="truncate">{secondaryLabel}</span>
-            </div>
+            <div className="self-center">{t.compare.metricHeader}</div>
+            {onFocusDistrict ? (
+              <button
+                type="button"
+                onClick={() => onFocusDistrict(primary)}
+                title={t.compare.focusDistrictAriaLabel(primaryLabel)}
+                aria-label={t.compare.focusDistrictAriaLabel(primaryLabel)}
+                className="group flex min-w-0 items-center justify-end gap-1 rounded px-1 py-0.5 text-amber-700 transition-colors hover:bg-amber-100/80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
+                <span className="truncate">{primaryLabel}</span>
+                <Crosshair
+                  className="h-3 w-3 shrink-0 opacity-65 transition-opacity group-hover:opacity-100"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <div className="flex items-center justify-end gap-1 text-amber-700">
+                <span className="h-2 w-2 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
+                <span className="truncate">{primaryLabel}</span>
+              </div>
+            )}
+            {onFocusDistrict ? (
+              <button
+                type="button"
+                onClick={() => onFocusDistrict(secondary)}
+                title={t.compare.focusDistrictAriaLabel(secondaryLabel)}
+                aria-label={t.compare.focusDistrictAriaLabel(secondaryLabel)}
+                className="group flex min-w-0 items-center justify-end gap-1 rounded px-1 py-0.5 text-cyan-700 transition-colors hover:bg-cyan-100/80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
+                <span className="truncate">{secondaryLabel}</span>
+                <Crosshair
+                  className="h-3 w-3 shrink-0 opacity-65 transition-opacity group-hover:opacity-100"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <div className="flex items-center justify-end gap-1 text-cyan-700">
+                <span className="h-2 w-2 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
+                <span className="truncate">{secondaryLabel}</span>
+              </div>
+            )}
           </div>
           <div className="divide-y divide-zinc-100 bg-white text-xs">
             {rows.map((r) => {

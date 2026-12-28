@@ -1408,4 +1408,74 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('shows off-screen Back-to pill when panning away from selected subdistrict and refocuses cleanly', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    // 1. Select Suthep via search -> DistrictDetailCard opens with Focus button
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('สุเทพ');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+
+    await expect(
+      page.getByRole('heading', { name: 'ต.สุเทพ', exact: true }),
+    ).toBeVisible();
+    const focusBtn = page.getByRole('button', {
+      name: 'โฟกัสตำแหน่งนี้บนแผนที่',
+    });
+    await expect(focusBtn).toBeVisible();
+
+    // 2. Pan map far away from Suthep (~25 km at zoom ~12) so it leaves the viewport
+    const canvas = page.locator('.maplibregl-canvas');
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      const startX = box.x + box.width * 0.58;
+      const startY = box.y + box.height * 0.52;
+      for (let i = 0; i < 5; i++) {
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(startX - 320, startY - 220, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(80);
+      }
+    }
+
+    // 3. Off-screen floating pill appears -> click it -> map refocuses and pill disappears
+    const backPill = page.getByRole('button', { name: 'กลับไปที่ ต.สุเทพ' });
+    await expect(backPill).toBeVisible({ timeout: 8000 });
+    await backPill.click();
+    await expect(backPill).toBeHidden({ timeout: 8000 });
+
+    // 4. Compare 2 Subdistricts exposes both header focus-both button and per-district focus buttons
+    await page.getByRole('button', { name: /เทียบกับตำบลอื่น/ }).click();
+    await page.locator('#compare-secondary-district').click();
+    await page.getByRole('option').first().click();
+
+    await expect(
+      page.getByRole('button', { name: 'โฟกัสทั้ง 2 ตำบลบนแผนที่' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'โฟกัส ต.สุเทพ บนแผนที่' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'โฟกัสทั้ง 2 ตำบลบนแผนที่' }).click();
+
+    expect(pageErrors).toEqual([]);
+  });
 });

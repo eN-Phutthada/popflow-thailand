@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Crosshair, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
@@ -36,6 +36,7 @@ interface RouteDetailCardProps {
   tripDate?: string;
   filter?: DemographicFilter;
   onSelectHour?: (hour: number) => void;
+  onFocusOnMap?: () => void;
   onClose: () => void;
   onFocusSubdistrict?: (subdistrictName: string) => void;
 }
@@ -55,6 +56,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
   tripDate = DEFAULT_MOBILITY_SLICE.tripDate,
   filter,
   onSelectHour,
+  onFocusOnMap,
   onClose,
   onFocusSubdistrict,
 }: RouteDetailCardProps) {
@@ -145,16 +147,31 @@ const RouteDetailCard = memo(function RouteDetailCard({
             {t.details.routeSubtitlePrefix} • {cityLabel}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label={t.details.closeRouteAriaLabel}
-          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onFocusOnMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onFocusOnMap}
+              title={t.map.focusOnMapTooltip}
+              aria-label={t.map.focusOnMapAriaLabel}
+              className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+            >
+              <Crosshair className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label={t.details.closeRouteAriaLabel}
+            className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
       <div className="mt-3 space-y-2 text-sm">
         {overlappingRoutes.length > 1 && onSelectOverlappingRoute && (

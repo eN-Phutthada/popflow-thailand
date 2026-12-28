@@ -9,11 +9,17 @@ import {
   buildSingleSubdistrictHighlightWfsUrl,
   resolveEffectiveMigrationParam,
 } from '../utils/geoserver';
+import {
+  computeGeometryBounds,
+  type LngLatBoundsTuple,
+  mergeBounds,
+} from '../utils/mapFocus';
 
 interface UseDistrictHighlightParams {
   mapRef: RefObject<MapLibreMap | null>;
   activeTabRef: RefObject<MenuTab>;
   mobilitySliceRef: RefObject<MobilitySliceState>;
+  districtBoundsRef?: RefObject<Map<string, LngLatBoundsTuple>>;
   highlightDistrictByCodeRef: RefObject<
     (tamCode: string, sourceId?: string) => Promise<void>
   >;
@@ -26,6 +32,7 @@ export function useDistrictHighlight({
   mapRef,
   activeTabRef,
   mobilitySliceRef,
+  districtBoundsRef,
   highlightDistrictByCodeRef,
   selectedDistrict,
   comparePrimary,
@@ -62,6 +69,20 @@ export function useDistrictHighlight({
         if (!res.ok || controller.signal.aborted) return;
         const fc = (await res.json()) as FeatureCollection<Geometry>;
         if (controller.signal.aborted) return;
+        if (districtBoundsRef?.current) {
+          const bbox = mergeBounds(
+            fc.features.map((f) => computeGeometryBounds(f.geometry)),
+          );
+          if (bbox) {
+            if (districtBoundsRef.current.size >= 60) {
+              const firstKey = districtBoundsRef.current.keys().next().value;
+              if (firstKey !== undefined) {
+                districtBoundsRef.current.delete(firstKey);
+              }
+            }
+            districtBoundsRef.current.set(tamCode, bbox);
+          }
+        }
         const source = mapRef.current?.getSource(sourceId) as
           | GeoJSONSource
           | undefined;
@@ -75,7 +96,13 @@ export function useDistrictHighlight({
         }
       }
     },
-    [mapRef, activeTabRef, mobilitySliceRef, abortHighlightForSource],
+    [
+      mapRef,
+      activeTabRef,
+      mobilitySliceRef,
+      districtBoundsRef,
+      abortHighlightForSource,
+    ],
   );
 
   useEffect(() => {

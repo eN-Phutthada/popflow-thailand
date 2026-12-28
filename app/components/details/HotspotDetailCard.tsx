@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Crosshair, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -39,6 +39,7 @@ interface HotspotDetailCardProps {
   missingInSlice?: boolean;
   currentHour?: number;
   onSelectHour?: (hour: number) => void;
+  onFocusOnMap?: () => void;
   onClose: () => void;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
 }
@@ -56,6 +57,7 @@ export default function HotspotDetailCard({
   missingInSlice = false,
   currentHour = hotspot.hour ?? 8,
   onSelectHour,
+  onFocusOnMap,
   onClose,
   onSelectDistrict,
 }: HotspotDetailCardProps) {
@@ -158,16 +160,31 @@ export default function HotspotDetailCard({
             </span>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label={t.details.closeHotspotAriaLabel}
-          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onFocusOnMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onFocusOnMap}
+              title={t.map.focusOnMapTooltip}
+              aria-label={t.map.focusOnMapAriaLabel}
+              className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+            >
+              <Crosshair className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label={t.details.closeHotspotAriaLabel}
+            className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
       <div className="mt-2 space-y-2 text-xs">

@@ -191,6 +191,9 @@ export interface Dictionary {
   };
   map: {
     fitProvinceControlLabel: string;
+    focusOnMapAriaLabel: string;
+    focusOnMapTooltip: string;
+    backToTarget: (label: string) => string;
     originMarkerPrefix: string;
     destinationMarkerPrefix: string;
     focusMarkerPrefix: string;
@@ -304,6 +307,8 @@ export interface Dictionary {
     districtsSubtitlePair: (a: string, b: string) => string;
     districtsSubtitleEmpty: string;
     closeCompareAriaLabel: string;
+    focusBothAriaLabel: string;
+    focusDistrictAriaLabel: (name: string) => string;
     selectSecondaryLabel: (primaryName: string) => string;
     selectSecondaryPlaceholder: string;
     metricHeader: string;

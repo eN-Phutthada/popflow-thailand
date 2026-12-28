@@ -185,6 +185,9 @@ export const th: Dictionary = {
   },
   map: {
     fitProvinceControlLabel: 'ซูมกลับพอดีจังหวัด',
+    focusOnMapAriaLabel: 'โฟกัสตำแหน่งนี้บนแผนที่',
+    focusOnMapTooltip: 'โฟกัสตำแหน่งนี้บนแผนที่',
+    backToTarget: (label) => `กลับไปที่ ${label}`,
     originMarkerPrefix: 'ต้นทาง',
     destinationMarkerPrefix: 'ปลายทาง',
     focusMarkerPrefix: 'โฟกัส',
@@ -309,6 +312,8 @@ export const th: Dictionary = {
     districtsSubtitleEmpty:
       'คลิกตำบลที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง',
     closeCompareAriaLabel: 'ปิดโหมดเปรียบเทียบ',
+    focusBothAriaLabel: 'โฟกัสทั้ง 2 ตำบลบนแผนที่',
+    focusDistrictAriaLabel: (name) => `โฟกัส ${name} บนแผนที่`,
     selectSecondaryLabel: (primaryName) =>
       `เลือกตำบลที่ 2 เพื่อเปรียบเทียบกับ ${primaryName}`,
     selectSecondaryPlaceholder: '-- คลิกบนแผนที่ หรือเลือกตำบล --',

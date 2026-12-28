@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { CalendarRange, GitCompareArrows, X } from 'lucide-react';
+import { CalendarRange, Crosshair, GitCompareArrows, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -45,6 +45,7 @@ interface DistrictDetailCardProps {
   filteredPop: number;
   entryExit: ReturnType<typeof computeEntryExitByGender>;
   onSelectMonth?: (month: string) => void;
+  onFocusOnMap?: () => void;
   onClose: () => void;
   onStartCompare?: (district: GeoServerDistrictProps) => void;
   onStartCompareMonths?: (district: GeoServerDistrictProps) => void;
@@ -60,6 +61,7 @@ export default function DistrictDetailCard({
   filteredPop,
   entryExit,
   onSelectMonth,
+  onFocusOnMap,
   onClose,
   onStartCompare,
   onStartCompareMonths,
@@ -206,16 +208,31 @@ export default function DistrictDetailCard({
             </div>
           )}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label={t.details.closeDistrictAriaLabel}
-          className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onFocusOnMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onFocusOnMap}
+              title={t.map.focusOnMapTooltip}
+              aria-label={t.map.focusOnMapAriaLabel}
+              className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+            >
+              <Crosshair className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label={t.details.closeDistrictAriaLabel}
+            className="flex h-8 w-8 shrink-0 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
       {!district.has_data ? (
