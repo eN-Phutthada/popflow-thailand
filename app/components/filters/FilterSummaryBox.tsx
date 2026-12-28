@@ -54,6 +54,8 @@ export default function FilterSummaryBox({
   onClearTravelFilters,
 }: FilterSummaryBoxProps) {
   const { locale, t } = useLocale();
+  const recoveryBtnClass =
+    'h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 transition-[background-color,border-color,color,transform] duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] hover:bg-amber-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100';
 
   if (activeTab === 'travel') {
     const hasActiveTravelFilter =
@@ -68,7 +70,10 @@ export default function FilterSummaryBox({
       onClearTravelFilters
     ) {
       return (
-        <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+        <div
+          key="summary-travel-empty"
+          className="animate-swap-in rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">{t.filters.summaryTravelNoMatches}</span>
             <span className="shrink-0 rounded-md bg-amber-100/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-950 tabular-nums">
@@ -81,7 +86,7 @@ export default function FilterSummaryBox({
               variant="outline"
               size="xs"
               onClick={onClearTravelFilters}
-              className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+              className={recoveryBtnClass}
             >
               {t.filters.summaryTravelClearFilters}
             </Button>
@@ -91,7 +96,8 @@ export default function FilterSummaryBox({
     }
     return (
       <div
-        className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+        key="summary-travel"
+        className={`animate-swap-in flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
           loadingProvince || loadingRoutes ? 'motion-safe:animate-pulse opacity-60' : ''
         }`}
       >
@@ -118,7 +124,8 @@ export default function FilterSummaryBox({
     if (selectedProvinceCode === '51') {
       return (
         <div
-          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+          key="summary-grid-lamphun"
+          className={`animate-swap-in flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
             loadingProvince ? 'motion-safe:animate-pulse opacity-60' : ''
           }`}
         >
@@ -141,7 +148,10 @@ export default function FilterSummaryBox({
       );
     }
     return (
-      <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+      <div
+        key="summary-grid-other"
+        className="animate-swap-in rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950"
+      >
         <div className="font-medium">
           {t.filters.summaryGridOnlyLamphunPrefix}{' '}
           <span className="font-semibold">
@@ -154,7 +164,7 @@ export default function FilterSummaryBox({
             variant="outline"
             size="xs"
             onClick={() => onSelectProvince('51')}
-            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+            className={recoveryBtnClass}
           >
             {t.filters.summaryGridViewLamphun}
           </Button>
@@ -167,7 +177,8 @@ export default function FilterSummaryBox({
     if (activeTab === 'entry-exit' && entryExitMode === 'net') {
       return (
         <div
-          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+          key="summary-entry-exit-net"
+          className={`animate-swap-in flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
             loadingProvince ? 'motion-safe:animate-pulse opacity-60' : ''
           }`}
         >
@@ -198,8 +209,9 @@ export default function FilterSummaryBox({
 
     return (
       <div
-        className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-          loadingProvince ? 'animate-pulse opacity-60' : ''
+        key="summary-population"
+        className={`animate-swap-in flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+          loadingProvince ? 'motion-safe:animate-pulse opacity-60' : ''
         }`}
       >
         <div className="min-w-0">
@@ -230,10 +242,26 @@ export default function FilterSummaryBox({
     );
   }
 
-  if (loadingProvince) return null;
+  if (loadingProvince) {
+    return (
+      <div
+        aria-hidden="true"
+        className="flex h-[46px] items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 motion-safe:animate-pulse"
+      >
+        <div className="space-y-1.5">
+          <div className="h-2.5 w-20 rounded bg-zinc-200/80" />
+          <div className="h-3.5 w-28 rounded bg-zinc-200" />
+        </div>
+        <div className="h-5 w-14 rounded-md bg-zinc-200/80" />
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950">
+    <div
+      key="summary-no-data"
+      className="animate-swap-in rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950"
+    >
       <div className="font-medium">{t.filters.summaryNoSubdistrictData}</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {selectedProvinceCode === '51' && onSwitchToCircles && (
@@ -242,7 +270,7 @@ export default function FilterSummaryBox({
             variant="outline"
             size="xs"
             onClick={onSwitchToCircles}
-            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+            className={recoveryBtnClass}
           >
             {t.filters.summarySwitchToGrid}
           </Button>
@@ -253,7 +281,7 @@ export default function FilterSummaryBox({
             variant="outline"
             size="xs"
             onClick={onSwitchToTravel}
-            className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+            className={recoveryBtnClass}
           >
             {t.filters.summaryGoToTravel}
           </Button>
@@ -263,7 +291,7 @@ export default function FilterSummaryBox({
           variant="outline"
           size="xs"
           onClick={() => onSelectProvince('50')}
-          className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+          className={recoveryBtnClass}
         >
           {t.filters.viewChiangMai}
         </Button>
@@ -272,7 +300,7 @@ export default function FilterSummaryBox({
           variant="outline"
           size="xs"
           onClick={() => onSelectProvince('45')}
-          className="h-6 border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+          className={recoveryBtnClass}
         >
           {t.filters.viewRoiEt}
         </Button>

@@ -92,7 +92,7 @@ export default function ProvinceSelector({
           leading: (
             <span
               aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] ${
                 hasData ? 'bg-emerald-500' : 'bg-zinc-400'
               }`}
             />
@@ -157,7 +157,7 @@ export default function ProvinceSelector({
           {showProvinceMenu && (
             <div
               role="listbox"
-              className="thin-scrollbar absolute right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
+              className="ui-scrollbar animate-panel-in motion-reduce:animate-none absolute right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
             >
               {provinceMenuOptions.map((opt) => {
                 const isSelected = opt.code === selectedProvinceCode;

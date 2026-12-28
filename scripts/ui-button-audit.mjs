@@ -351,6 +351,17 @@ async function waitForSettle(
         ]);
         await raf();
       }
+
+      // Also wait for any exiting presence surfaces ([data-state="closed"][aria-hidden="true"])
+      // to finish unmounting so screenshots never capture half-faded overlays.
+      const exitDeadline = performance.now() + 200;
+      while (
+        document.querySelector('[data-state="closed"][aria-hidden="true"]') &&
+        performance.now() < exitDeadline
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await raf();
       return true;
     }, maxAnimTimeoutMs)
     .catch(() => false);

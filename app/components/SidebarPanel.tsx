@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   ArrowUpDown,
@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/tooltip';
 import { type Locale, useLocale } from '../i18n';
 import type { MenuTab } from '../types/geo';
+import { isReducedMotionPreferred } from '../utils/animatedPresence';
 import PopFlowLogo from './PopFlowLogo';
 import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 
@@ -47,6 +48,102 @@ const SidebarPanel = memo(function SidebarPanel({
 }: SidebarPanelProps) {
   const [showAbout, setShowAbout] = useState(false);
   const { locale, setLocale, t } = useLocale();
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Record<MenuTab, HTMLButtonElement | null>>({
+    density: null,
+    travel: null,
+    'entry-exit': null,
+  });
+  const hasMeasuredRef = useRef(false);
+  const activeTabRef = useRef<MenuTab>(activeTab);
+  const lastMeasuredTabRef = useRef<MenuTab>(activeTab);
+  const [indicator, setIndicator] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    ready: boolean;
+    animate: boolean;
+  }>({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+    animate: false,
+  });
+
+  const measureIndicator = useCallback(
+    (targetTab: MenuTab, shouldAnimate: boolean) => {
+      const btn = buttonRefs.current[targetTab];
+      if (!btn) return;
+      const nextX = btn.offsetLeft;
+      const nextY = btn.offsetTop;
+      const nextWidth = btn.offsetWidth;
+      const nextHeight = btn.offsetHeight;
+      if (nextWidth <= 0 || nextHeight <= 0) return;
+
+      const allowMotion = shouldAnimate && !isReducedMotionPreferred();
+      hasMeasuredRef.current = true;
+      lastMeasuredTabRef.current = targetTab;
+      setIndicator((prev) => {
+        if (
+          prev.ready &&
+          prev.x === nextX &&
+          prev.y === nextY &&
+          prev.width === nextWidth &&
+          prev.height === nextHeight &&
+          prev.animate === allowMotion
+        ) {
+          return prev;
+        }
+        return {
+          x: nextX,
+          y: nextY,
+          width: nextWidth,
+          height: nextHeight,
+          ready: true,
+          animate: allowMotion,
+        };
+      });
+    },
+    [],
+  );
+
+  // Single long-lived ResizeObserver (no teardown/recreation on tab or locale changes)
+  useEffect(() => {
+    const container = menuContainerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+
+    let resizeRafId = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRafId);
+      resizeRafId = requestAnimationFrame(() =>
+        measureIndicator(activeTabRef.current, false),
+      );
+    });
+
+    observer.observe(container);
+    for (const btn of Object.values(buttonRefs.current)) {
+      if (btn) observer.observe(btn);
+    }
+
+    return () => {
+      cancelAnimationFrame(resizeRafId);
+      observer.disconnect();
+    };
+  }, [measureIndicator]);
+
+  // Re-measure when activeTab or locale changes
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    const tabChanged =
+      hasMeasuredRef.current && lastMeasuredTabRef.current !== activeTab;
+    const rafId = requestAnimationFrame(() =>
+      measureIndicator(activeTab, tabChanged),
+    );
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab, locale, measureIndicator]);
 
   const menuItems: { id: MenuTab; label: string; shortLabel: string }[] = [
     {
@@ -125,49 +222,78 @@ const SidebarPanel = memo(function SidebarPanel({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5 short:grid short:grid-cols-3 short:gap-1">
-        {menuItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={activeTab === item.id ? 'page' : undefined}
-            onClick={() => onTabChange(item.id)}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${activeTab === item.id
-              ? 'bg-zinc-900 text-white shadow-sm'
-              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+      <div
+        ref={menuContainerRef}
+        className="relative grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5 short:grid short:grid-cols-3 short:gap-1"
+      >
+        {indicator.ready && (
+          <span
+            aria-hidden="true"
+            data-slot="sidebar-active-indicator"
+            style={{
+              width: `${indicator.width}px`,
+              height: `${indicator.height}px`,
+              transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)`,
+            }}
+            className={`pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-zinc-900 shadow-sm ${
+              indicator.animate
+                ? 'transition-[transform,width,height] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none'
+                : 'transition-none'
+            }`}
+          />
+        )}
+        {menuItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                buttonRefs.current[item.id] = el;
+              }}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => onTabChange(item.id)}
+              className={`relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-[background-color,color,transform] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${
+                isActive
+                  ? indicator.ready
+                    ? 'text-white'
+                    : 'bg-zinc-900 text-white shadow-sm'
+                  : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
               }`}
-          >
-            <span className="flex items-center gap-2 truncate">
-              {item.id === 'density' ? (
-                <Users
-                  aria-hidden="true"
-                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
-                />
-              ) : item.id === 'travel' ? (
-                <TrendingUp
-                  aria-hidden="true"
-                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
-                />
-              ) : (
-                <ArrowUpDown
-                  aria-hidden="true"
-                  className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+            >
+              <span className="flex items-center gap-2 truncate">
+                {item.id === 'density' ? (
+                  <Users
+                    aria-hidden="true"
+                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                  />
+                ) : item.id === 'travel' ? (
+                  <TrendingUp
+                    aria-hidden="true"
+                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                  />
+                ) : (
+                  <ArrowUpDown
+                    aria-hidden="true"
+                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                  />
+                )}
+                <span className="md:hidden short:inline">{item.shortLabel}</span>
+                <span className="hidden md:inline short:hidden">{item.label}</span>
+              </span>
+              {item.id === 'travel' && loadingRoutes && (
+                <span
+                  aria-label={t.sidebar.loadingRoutesAriaLabel}
+                  className={`ml-1.5 h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 ${
+                    isActive
+                      ? 'border-white/30 border-t-white'
+                      : 'border-zinc-300 border-t-zinc-700'
+                  }`}
                 />
               )}
-              <span className="md:hidden short:inline">{item.shortLabel}</span>
-              <span className="hidden md:inline short:hidden">{item.label}</span>
-            </span>
-            {item.id === 'travel' && loadingRoutes && (
-              <span
-                aria-label={t.sidebar.loadingRoutesAriaLabel}
-                className={`ml-1.5 h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 ${activeTab === item.id
-                  ? 'border-white/30 border-t-white'
-                  : 'border-zinc-300 border-t-zinc-700'
-                  }`}
-              />
-            )}
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5 short:mt-1.5 short:pt-1.5">

@@ -1173,14 +1173,21 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     // 2. Short Landscape (667x375) in English — Travel Time-Lapse + Filters
     await page.setViewportSize({ width: 667, height: 375 });
+    const shortInitRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await shortInitRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     const odRes = page.waitForResponse(
       (res) =>
         res.url().includes('/api/geo/geonext/ows') &&
         res.url().includes('mobility_od_trips') &&
         res.ok(),
     );
-    await page.goto('/?lang=en');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.getByRole('button', { name: /2\. Travel/ }).click();
     await odRes;
 
@@ -1684,6 +1691,311 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await assertGroupNoOverflow('Switch language');
     await assertGroupNoOverflow('Select Province');
     await assertGroupNoOverflow('Basemap');
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  for (const motionMode of ['no-preference', 'reduce'] as const) {
+    test(`handles rapid panel/menu/Escape toggles and FilterPanel accordion cleanly (${motionMode})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: motionMode });
+      const pageErrors: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const initialLoadRes = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/geo/geonext/ows') &&
+          res.url().includes('mobility_migration') &&
+          res.ok(),
+      );
+      await page.goto('/?lang=en');
+      await initialLoadRes;
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+      // 1. Rapid toggle More Filters open -> close -> open -> Escape
+      const moreBtn = page.getByRole('button', { name: 'More filters', exact: true });
+      await moreBtn.click();
+      await expect(page.getByText('More Filters', { exact: true })).toBeVisible();
+      await moreBtn.click();
+      await moreBtn.click();
+      await expect(page.getByText('More Filters', { exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByText('More Filters', { exact: true })).toBeHidden();
+
+      // 2. Rapid toggle RankingPanel open -> close -> open -> Escape
+      const top10Btn = page.getByRole('button', { name: 'Top 10 Ranking', exact: true });
+      await top10Btn.click();
+      await expect(
+        page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+      ).toBeVisible();
+      await top10Btn.click();
+      await top10Btn.click();
+      await expect(
+        page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(
+        page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+      ).toBeHidden();
+
+      // 3. Right-click canvas -> MapContextMenu opens -> Escape closes -> right-click again works immediately
+      await page
+        .context()
+        .grantPermissions(['clipboard-read', 'clipboard-write']);
+      const canvas = page.locator('canvas').first();
+      await canvas.click({ button: 'right', position: { x: 760, y: 400 } });
+      const ctxMenu = page.getByRole('menu', { name: 'Map context menu' });
+      await expect(ctxMenu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(ctxMenu).toBeHidden();
+
+      // DBG-3 regression: Copy coordinates arms a 450ms auto-close timer; right-clicking
+      // a new spot within <200ms must cancel the stale timer so the new menu stays open >600ms
+      await canvas.click({ button: 'right', position: { x: 760, y: 400 } });
+      await expect(ctxMenu).toBeVisible();
+      await page
+        .getByRole('menuitem', { name: 'Copy coordinates (Lat, Lng)' })
+        .click();
+      await expect(
+        page.getByRole('menuitem', { name: 'Coordinates copied ✓' }),
+      ).toBeVisible();
+      await canvas.click({ button: 'right', position: { x: 860, y: 460 } });
+      await expect(ctxMenu).toBeVisible();
+      await page.waitForTimeout(650);
+      await expect(ctxMenu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(ctxMenu).toBeHidden();
+
+      // Ensure no stale exiting overlays remain stuck in DOM
+      await expect
+        .poll(() =>
+          page.locator('[data-state="closed"][aria-hidden="true"]').count(),
+        )
+        .toBe(0);
+
+      // 4. Collapse FilterPanel -> body grid collapses cleanly to 0px (DBG-1) and Tab must NOT focus hidden inputs
+      const collapseBtn = page.getByRole('button', {
+        name: 'Collapse filters',
+        exact: true,
+      });
+      const expandBtn = page.getByRole('button', {
+        name: 'Expand filters',
+        exact: true,
+      });
+      await collapseBtn.click();
+      await expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+      await expect
+        .poll(async () => {
+          const box = await page
+            .locator('[data-slot="filter-panel-body-grid"]')
+            .boundingBox();
+          return box ? box.height : -1;
+        })
+        .toBeLessThanOrEqual(0.5);
+
+      const searchInput = page.locator('#filter-search');
+      await expect(
+        searchInput.locator('xpath=ancestor::*[@inert][1]'),
+      ).toHaveCount(1);
+      await expandBtn.focus();
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press('Tab');
+        const focusedInsideCollapsed = await page.evaluate(() => {
+          const active = document.activeElement;
+          return Boolean(active && active.closest('[inert]'));
+        });
+        expect(focusedInsideCollapsed).toBe(false);
+      }
+
+      // 5. Re-expand FilterPanel -> search dropdown opens unclipped on Desktop
+      await expandBtn.click();
+      await expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+      await expect
+        .poll(() =>
+          page
+            .getByText('Search & Filters', { exact: true })
+            .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+            .evaluate((el) => getComputedStyle(el).overflowY),
+        )
+        .toBe('visible');
+
+      await searchInput.click();
+      await searchInput.fill('suthep');
+      const listbox = page.getByRole('listbox').first();
+      await expect(listbox).toBeVisible();
+      const option = page.getByRole('option', { name: /Suthep/ }).first();
+      await expect(option).toBeVisible();
+      const optionBox = await option.boundingBox();
+      expect(optionBox).not.toBeNull();
+      if (optionBox) {
+        expect(optionBox.height).toBeGreaterThan(20);
+      }
+      await page.keyboard.press('Escape');
+      await expect(listbox).toBeHidden();
+
+      expect(pageErrors).toEqual([]);
+    });
+  }
+
+  test('tracks SidebarPanel sliding indicator across orientations/locales, FilterPanel View transitions, and More Filters Check/scroll-fade', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await initialLoadRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    const indicator = page.locator('[data-slot="sidebar-active-indicator"]');
+    await expect(indicator).toBeVisible();
+
+    const expectIndicatorMatchesButton = async (btnLocator: ReturnType<typeof page.getByRole>) => {
+      await expect
+        .poll(async () => {
+          const indBox = await indicator.boundingBox();
+          const btnBox = await btnLocator.boundingBox();
+          if (!indBox || !btnBox) return 999;
+          return Math.max(
+            Math.abs(indBox.x - btnBox.x),
+            Math.abs(indBox.y - btnBox.y),
+            Math.abs(indBox.width - btnBox.width),
+            Math.abs(indBox.height - btnBox.height),
+          );
+        })
+        .toBeLessThanOrEqual(2.5);
+    };
+
+    // 1. Desktop (1440x900): sliding black indicator moves vertically (y) across 3 tabs
+    const popTab = page.getByRole('button', { name: /1\. Population/ });
+    const travelTab = page.getByRole('button', { name: /2\. Travel Flows/ });
+    const flowTab = page.getByRole('button', { name: /3\. Entry \/ Exit/ });
+
+    await expectIndicatorMatchesButton(popTab);
+    const yPop = (await indicator.boundingBox())!.y;
+
+    await travelTab.click();
+    await expectIndicatorMatchesButton(travelTab);
+    const yTravel = (await indicator.boundingBox())!.y;
+    expect(yTravel).toBeGreaterThan(yPop + 10);
+
+    await flowTab.click();
+    await expectIndicatorMatchesButton(flowTab);
+    const yFlow = (await indicator.boundingBox())!.y;
+    expect(yFlow).toBeGreaterThan(yTravel + 10);
+
+    // Switch EN -> TH and verify indicator stays aligned with active tab
+    await page
+      .getByRole('group', { name: 'Switch language' })
+      .getByRole('button', { name: 'th', exact: true })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+    await expectIndicatorMatchesButton(
+      page.getByRole('button', { name: /3\. เข้า-ออก/ }),
+    );
+    // Switch back to EN and Tab 1
+    await page
+      .getByRole('group', { name: 'สลับภาษา' })
+      .getByRole('button', { name: 'en', exact: true })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await popTab.click();
+    await expectIndicatorMatchesButton(popTab);
+
+    // 2. Search & Filters: View toggle (Subdistrict <-> 100m Grid) smoothly collapses Data Month with inert
+    const viewGroup = page.getByRole('group', { name: 'View' });
+    const gridBtn = viewGroup.getByRole('button', { name: /100m Grid/ });
+    const subdistrictBtn = viewGroup.getByRole('button', { name: 'Subdistrict' });
+    await gridBtn.click();
+    await expect(
+      page.locator('#filter-migration-month').locator('xpath=ancestor::*[@inert][1]'),
+    ).toHaveCount(1);
+
+    await subdistrictBtn.click();
+    await expect(
+      page.locator('#filter-migration-month').locator('xpath=ancestor::*[@inert][1]'),
+    ).toHaveCount(0);
+
+    // Rapid tab switches keep collapsed sections inert and search dropdown unclipped
+    await travelTab.click();
+    await popTab.click();
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('suthep');
+    await expect(page.getByRole('listbox').first()).toBeVisible();
+    await expect(page.getByRole('option', { name: /Suthep/ }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 3. More Filters: unchecking chip preserves 0px horizontal label text shift (Check icon reserves space)
+    await page.getByRole('button', { name: 'More filters', exact: true }).click();
+    const femaleTextSpan = page
+      .locator('label', { hasText: /^Female$/ })
+      .locator('span:last-of-type');
+    const femaleBoxBefore = await femaleTextSpan.boundingBox();
+    expect(femaleBoxBefore).not.toBeNull();
+    await page.locator('label', { hasText: /^Female$/ }).click();
+    await expect(page.locator('#demographic-gender-female')).not.toBeChecked();
+    const femaleBoxAfter = await femaleTextSpan.boundingBox();
+    expect(femaleBoxAfter).not.toBeNull();
+    if (femaleBoxBefore && femaleBoxAfter) {
+      expect(Math.abs(femaleBoxAfter.x - femaleBoxBefore.x)).toBeLessThanOrEqual(
+        0.5,
+      );
+    }
+    await page.getByRole('button', { name: 'All', exact: true }).first().click();
+    await expect(page.locator('#demographic-gender-female')).toBeChecked();
+    await page.getByRole('button', { name: 'Close more filters', exact: true }).click();
+
+    // 4. Mobile Portrait (390x844): sliding indicator moves horizontally (x)
+    await page.setViewportSize({ width: 390, height: 844 });
+    const popShort = page.getByRole('button', { name: /1\. Pop/ });
+    const travelShort = page.getByRole('button', { name: /2\. Travel/ });
+    const flowShort = page.getByRole('button', { name: /3\. Flow/ });
+    await expectIndicatorMatchesButton(popShort);
+    const xPopMobile = (await indicator.boundingBox())!.x;
+    await travelShort.click();
+    await expectIndicatorMatchesButton(travelShort);
+    const xTravelMobile = (await indicator.boundingBox())!.x;
+    expect(xTravelMobile).toBeGreaterThan(xPopMobile + 20);
+    await flowShort.click();
+    await expectIndicatorMatchesButton(flowShort);
+    const xFlowMobile = (await indicator.boundingBox())!.x;
+    expect(xFlowMobile).toBeGreaterThan(xTravelMobile + 20);
+
+    // 5. short Landscape (667x375): sliding indicator moves horizontally + More Filters scroll fade hides at bottom
+    await page.setViewportSize({ width: 667, height: 375 });
+    await popShort.click();
+    await expectIndicatorMatchesButton(popShort);
+    const xPopShort = (await indicator.boundingBox())!.x;
+    await travelShort.click();
+    await expectIndicatorMatchesButton(travelShort);
+    const xTravelShort = (await indicator.boundingBox())!.x;
+    expect(xTravelShort).toBeGreaterThan(xPopShort + 20);
+    await popShort.click();
+    await expectIndicatorMatchesButton(popShort);
+
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('button', { name: 'More filters', exact: true }).click();
+    const scrollContainer = page.locator('[data-slot="secondary-scroll-container"]');
+    const scrollFade = page.locator('[data-slot="secondary-scroll-fade"]');
+    await expect(scrollContainer).toBeVisible();
+    await expect(scrollFade).toHaveAttribute('data-visible', 'true');
+    await expect(scrollFade).toHaveCSS('opacity', '1');
+
+    await scrollContainer.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(scrollFade).toHaveAttribute('data-visible', 'false');
+    await expect(scrollFade).toHaveCSS('opacity', '0');
 
     expect(pageErrors).toEqual([]);
   });

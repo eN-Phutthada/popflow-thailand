@@ -40,6 +40,7 @@ import {
   resolveEffectiveMigrationParam,
   SATELLITE_TILE_URL,
 } from '../utils/geoserver';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { useCoordinateSearch } from '../hooks/useCoordinateSearch';
 import { useDistrictHighlight } from '../hooks/useDistrictHighlight';
 import { useHotspotData } from '../hooks/useHotspotData';
@@ -1060,11 +1061,10 @@ export default function MapView() {
       ) {
         return;
       }
-      if (
-        document.querySelector(
-          '[role="dialog"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [role="listbox"], [role="menu"]',
-        )
-      ) {
+      const blockingOverlay = document.querySelector(
+        '[role="dialog"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [role="listbox"]:not([aria-hidden="true"]), [role="menu"][data-state="open"]',
+      );
+      if (blockingOverlay && !blockingOverlay.closest('[inert]')) {
         return;
       }
       if (contextMenu) {
@@ -1166,9 +1166,149 @@ export default function MapView() {
   const selectedFilteredPop = activeSelectedDistrict
     ? computeFilteredPopulation(activeSelectedDistrict, filter)
     : 0;
-  const selectedEntryExit = activeSelectedDistrict
-    ? computeEntryExitByGender(activeSelectedDistrict, filter)
-    : null;
+  const selectedEntryExit = useMemo(
+    () =>
+      activeSelectedDistrict
+        ? computeEntryExitByGender(activeSelectedDistrict, filter)
+        : null,
+    [activeSelectedDistrict, filter],
+  );
+
+  const [hasOpenedContextMenu, setHasOpenedContextMenu] = useState(false);
+  if (contextMenu && !hasOpenedContextMenu) {
+    setHasOpenedContextMenu(true);
+  }
+
+  const secondaryPresence = useAnimatedPresence(secondaryFilterOpen, 150, {
+    resetKey: selectedProvinceCode,
+  });
+  const mobileFilterPresence = useAnimatedPresence(mobileFilterOpen, 150);
+
+  const pickSecondHintOpen =
+    !isGridCirclesMode &&
+    !showRanking &&
+    !compareMonthsDistrict &&
+    Boolean(comparePrimary) &&
+    !compareSecondary;
+  const pickSecondPresence = useAnimatedPresence(pickSecondHintOpen, 150, {
+    resetKey: selectedProvinceCode,
+  });
+
+  const backToPillOpen = Boolean(
+    isTargetOffScreen &&
+      activeTargetLabel &&
+      !showRanking &&
+      !geoserverError &&
+      !mobileFilterOpen &&
+      !pickSecondHintOpen,
+  );
+  const backToPresence = useAnimatedPresence(backToPillOpen, 150, {
+    resetKey: selectedProvinceCode,
+    value: activeTargetLabel ?? undefined,
+  });
+
+  type RightPanelSnapshot =
+    | { kind: 'ranking' }
+    | { kind: 'compare-months'; district: GeoServerDistrictProps }
+    | {
+        kind: 'compare-districts';
+        primary: GeoServerDistrictProps;
+        secondary: GeoServerDistrictProps | null;
+      }
+    | {
+        kind: 'district';
+        district: GeoServerDistrictProps;
+        filteredPop: number;
+        entryExit: ReturnType<typeof computeEntryExitByGender>;
+      }
+    | {
+        kind: 'route';
+        route: TravelRouteStats & { filteredCommuters: number };
+        overlappingRoutes: Array<TravelRouteStats & { filteredCommuters: number }>;
+      }
+    | {
+        kind: 'hotspot';
+        hotspot: HotspotProps;
+        overlappingHotspots: HotspotProps[];
+      };
+
+  const activeRightPanel = useMemo<RightPanelSnapshot | null>(() => {
+    if (showRanking) {
+      return { kind: 'ranking' };
+    }
+    if (!isGridCirclesMode && compareMonthsDistrict) {
+      return { kind: 'compare-months', district: compareMonthsDistrict };
+    }
+    if (!isGridCirclesMode && comparePrimary) {
+      return {
+        kind: 'compare-districts',
+        primary: comparePrimary,
+        secondary: compareSecondary,
+      };
+    }
+    if (
+      activeTab !== 'travel' &&
+      !isGridCirclesMode &&
+      activeSelectedDistrict &&
+      selectedEntryExit
+    ) {
+      return {
+        kind: 'district',
+        district: activeSelectedDistrict,
+        filteredPop: selectedFilteredPop,
+        entryExit: selectedEntryExit,
+      };
+    }
+    if (activeTab === 'travel' && selectedRoute) {
+      return {
+        kind: 'route',
+        route: selectedRoute,
+        overlappingRoutes,
+      };
+    }
+    if (isGridCirclesMode && activeSelectedHotspot && !activeSelectedDistrict) {
+      return {
+        kind: 'hotspot',
+        hotspot: activeSelectedHotspot,
+        overlappingHotspots,
+      };
+    }
+    return null;
+  }, [
+    showRanking,
+    isGridCirclesMode,
+    compareMonthsDistrict,
+    comparePrimary,
+    compareSecondary,
+    activeTab,
+    activeSelectedDistrict,
+    selectedEntryExit,
+    selectedFilteredPop,
+    selectedRoute,
+    overlappingRoutes,
+    activeSelectedHotspot,
+    overlappingHotspots,
+  ]);
+
+  const rightPanelPresence = useAnimatedPresence(
+    activeRightPanel !== null,
+    160,
+    {
+      resetKey: selectedProvinceCode,
+      value: activeRightPanel ?? undefined,
+    },
+  );
+  const displayRightPanel = rightPanelPresence.displayValue;
+
+  const currentRightKind = activeRightPanel?.kind ?? null;
+  const [prevRightKind, setPrevRightKind] = useState<
+    RightPanelSnapshot['kind'] | null
+  >(currentRightKind);
+  const [didSwapRightKind, setDidSwapRightKind] = useState(false);
+  if (currentRightKind !== prevRightKind) {
+    setDidSwapRightKind(prevRightKind !== null && currentRightKind !== null);
+    setPrevRightKind(currentRightKind);
+  }
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
@@ -1193,8 +1333,21 @@ export default function MapView() {
         </div>
 
         <div
-          className={`pointer-events-none w-full max-w-sm flex-col gap-2 pr-12 md:max-w-none md:flex-row md:items-start md:pr-0 short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start short:pr-0 ${
-            mobileFilterOpen ? 'flex' : 'hidden md:flex short:hidden'
+          data-state={
+            mobileFilterPresence.shouldRender
+              ? mobileFilterPresence.dataState
+              : undefined
+          }
+          aria-hidden={mobileFilterPresence.isExiting || undefined}
+          inert={mobileFilterPresence.isExiting || undefined}
+          className={`ui-presence-mobile-drawer pointer-events-none w-full max-w-sm flex-col gap-2 pr-12 md:max-w-none md:flex-row md:items-start md:pr-0 short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start short:pr-0 ${
+            mobileFilterPresence.shouldRender
+              ? 'flex'
+              : 'hidden md:flex short:hidden'
+          } ${
+            mobileFilterPresence.isExiting
+              ? 'max-md:[&_*]:pointer-events-none short:[&_*]:pointer-events-none'
+              : ''
           }`}
         >
           <div className="pointer-events-auto w-full shrink-0 md:w-72 short:w-64 md:short:w-72">
@@ -1238,8 +1391,17 @@ export default function MapView() {
               onSwitchToTravel={handleSwitchToTravel}
             />
           </div>
-          {secondaryFilterOpen && (
-            <div className="pointer-events-auto w-full shrink-0 md:w-64 short:w-52 md:short:w-64">
+          {secondaryPresence.shouldRender && (
+            <div
+              data-state={secondaryPresence.dataState}
+              aria-hidden={secondaryPresence.isExiting || undefined}
+              inert={secondaryPresence.isExiting || undefined}
+              className={`ui-presence-panel w-full shrink-0 md:w-64 short:w-52 md:short:w-64 ${
+                secondaryPresence.isExiting
+                  ? 'pointer-events-none [&_*]:pointer-events-none'
+                  : 'pointer-events-auto'
+              }`}
+            >
               <SecondaryFilterPanel
                 filter={filter}
                 onFilterChange={setFilter}
@@ -1263,56 +1425,52 @@ export default function MapView() {
         selectedProvinceCode={selectedProvinceCode}
       />
 
-      {!isGridCirclesMode &&
-        !showRanking &&
-        !compareMonthsDistrict &&
-        comparePrimary &&
-        !compareSecondary && (
-          <div
-            role="status"
-            className="animate-pill-in motion-reduce:animate-none absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0"
-          >
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
-            />
-            <span className="truncate">{t.compare.pickSecondMapHint}</span>
-            <button
-              type="button"
-              onClick={handleCloseCompareDistricts}
-              aria-label={t.compare.cancelCompareAriaLabel}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-      {isTargetOffScreen &&
-        activeTargetLabel &&
-        !showRanking &&
-        !geoserverError &&
-        !mobileFilterOpen &&
-        !(
-          !isGridCirclesMode &&
-          !compareMonthsDistrict &&
-          comparePrimary &&
-          !compareSecondary
-        ) && (
+      {pickSecondPresence.shouldRender && (
+        <div
+          role="status"
+          data-state={pickSecondPresence.dataState}
+          aria-hidden={pickSecondPresence.isExiting || undefined}
+          inert={pickSecondPresence.isExiting || undefined}
+          className={`ui-presence-pill absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0 ${
+            pickSecondPresence.isExiting ? 'pointer-events-none' : ''
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
+          />
+          <span className="truncate">{t.compare.pickSecondMapHint}</span>
           <button
             type="button"
-            onClick={focusSelectedTarget}
-            className="animate-pill-in motion-reduce:animate-none absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0"
+            onClick={handleCloseCompareDistricts}
+            aria-label={t.compare.cancelCompareAriaLabel}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
           >
-            <Crosshair
-              className="h-3.5 w-3.5 shrink-0 text-violet-700"
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              {t.map.backToTarget(activeTargetLabel)}
-            </span>
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        )}
+        </div>
+      )}
+
+      {backToPresence.shouldRender && backToPresence.displayValue && (
+        <button
+          type="button"
+          data-state={backToPresence.dataState}
+          aria-hidden={backToPresence.isExiting || undefined}
+          inert={backToPresence.isExiting || undefined}
+          onClick={focusSelectedTarget}
+          className={`ui-presence-pill absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0 ${
+            backToPresence.isExiting ? 'pointer-events-none' : ''
+          }`}
+        >
+          <Crosshair
+            className="h-3.5 w-3.5 shrink-0 text-violet-700"
+            aria-hidden="true"
+          />
+          <span className="truncate">
+            {t.map.backToTarget(backToPresence.displayValue)}
+          </span>
+        </button>
+      )}
 
       <MapLegend
         activeTab={activeTab}
@@ -1331,102 +1489,158 @@ export default function MapView() {
         onBasemapModeChange={setBasemapMode}
       />
 
-      {showRanking ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
-          <RankingPanel
-            activeTab={activeTab}
-            densityViewMode={densityViewMode}
-            entryExitMode={mobilitySlice.entryExitMode}
-            districts={districts}
-            filter={filter}
-            travelRoutes={filteredTravelRoutes}
-            topHotspots={topHotspots}
-            loadingHotspotsRanking={loadingHotspotsRanking}
-            selectedProvinceCode={selectedProvinceCode}
-            selectedProvinceLabel={selectedProvinceLabel}
-            selectedDistrictCode={activeSelectedDistrict?.tam_code ?? null}
-            activeSliceLabel={
-              activeTab === 'travel'
-                ? `${formatTripDate(mobilitySlice.tripDate, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
-                : isGridCirclesMode
-                  ? `${formatMobilityMonth(mobilitySlice.densityMonth, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
-                  : formatMobilityMonth(mobilitySlice.migrationMonth, locale)
-            }
-            onSelectDistrict={handleSelectDistrictFromRanking}
-            onSelectRoute={handleSelectRouteFromRanking}
-            onSelectHotspot={handleSelectHotspotFromRanking}
-            onClose={handleCloseRanking}
-          />
+      {rightPanelPresence.shouldRender && displayRightPanel && (
+        <div
+          data-state={rightPanelPresence.dataState}
+          aria-hidden={rightPanelPresence.isExiting || undefined}
+          inert={rightPanelPresence.isExiting || undefined}
+          className={`ui-presence-sheet pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30 ${
+            rightPanelPresence.isExiting ? '[&_*]:pointer-events-none' : ''
+          }`}
+        >
+          <div
+            key={displayRightPanel.kind}
+            className={`flex w-full flex-col items-end ${
+              didSwapRightKind && !rightPanelPresence.isExiting
+                ? 'animate-swap-in'
+                : ''
+            }`}
+          >
+          {displayRightPanel.kind === 'ranking' ? (
+            <RankingPanel
+              activeTab={activeTab}
+              densityViewMode={densityViewMode}
+              entryExitMode={mobilitySlice.entryExitMode}
+              districts={districts}
+              filter={filter}
+              travelRoutes={filteredTravelRoutes}
+              topHotspots={topHotspots}
+              loadingHotspotsRanking={loadingHotspotsRanking}
+              selectedProvinceCode={selectedProvinceCode}
+              selectedProvinceLabel={selectedProvinceLabel}
+              selectedDistrictCode={activeSelectedDistrict?.tam_code ?? null}
+              activeSliceLabel={
+                activeTab === 'travel'
+                  ? `${formatTripDate(mobilitySlice.tripDate, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
+                  : isGridCirclesMode
+                    ? `${formatMobilityMonth(mobilitySlice.densityMonth, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
+                    : formatMobilityMonth(mobilitySlice.migrationMonth, locale)
+              }
+              onSelectDistrict={handleSelectDistrictFromRanking}
+              onSelectRoute={handleSelectRouteFromRanking}
+              onSelectHotspot={handleSelectHotspotFromRanking}
+              onClose={handleCloseRanking}
+            />
+          ) : displayRightPanel.kind === 'compare-months' ? (
+            <CompareMonthsCard
+              district={displayRightPanel.district}
+              initialMonthA={mobilitySlice.migrationMonth}
+              activeMapMonth={mobilitySlice.migrationMonth}
+              migrationParam={resolveEffectiveMigrationParam(
+                activeTab,
+                mobilitySlice,
+              )}
+              filter={filter}
+              onSelectMapMonth={handleSelectMonth}
+              onFocusOnMap={focusSelectedTarget}
+              onClose={handleCloseCompareMonths}
+            />
+          ) : displayRightPanel.kind === 'compare-districts' ? (
+            <CompareDistrictsCard
+              primary={displayRightPanel.primary}
+              secondary={displayRightPanel.secondary}
+              districts={districts}
+              filter={filter}
+              onSelectSecondary={setCompareSecondary}
+              onFocusOnMap={focusSelectedTarget}
+              onFocusDistrict={focusDistrict}
+              onClose={handleCloseCompareDistricts}
+            />
+          ) : (
+            <DetailCards
+              activeTab={
+                displayRightPanel.kind === 'route'
+                  ? 'travel'
+                  : displayRightPanel.kind === 'hotspot'
+                    ? 'density'
+                    : activeTab === 'travel'
+                      ? 'density'
+                      : activeTab
+              }
+              densityViewMode={
+                displayRightPanel.kind === 'hotspot'
+                  ? 'circles'
+                  : displayRightPanel.kind === 'district'
+                    ? 'polygon'
+                    : densityViewMode
+              }
+              entryExitMode={mobilitySlice.entryExitMode}
+              selectedDistrict={
+                displayRightPanel.kind === 'district'
+                  ? displayRightPanel.district
+                  : null
+              }
+              selectedRoute={
+                displayRightPanel.kind === 'route'
+                  ? displayRightPanel.route
+                  : null
+              }
+              overlappingRoutes={
+                displayRightPanel.kind === 'route'
+                  ? displayRightPanel.overlappingRoutes
+                  : []
+              }
+              routeMinCommuters={routeMinCommuters}
+              hotspotMinDensity={hotspotMinDensity}
+              hotspotMissingInSlice={hotspotMissingInSlice}
+              currentHour={mobilitySlice.hour}
+              tripDate={mobilitySlice.tripDate}
+              onSelectHour={handleHourChange}
+              onSelectOverlappingRoute={handleSelectOverlappingRoute}
+              onHoverOverlappingRoute={handleHoverOverlappingRoute}
+              activeSelectedHotspot={
+                displayRightPanel.kind === 'hotspot'
+                  ? displayRightPanel.hotspot
+                  : null
+              }
+              overlappingHotspots={
+                displayRightPanel.kind === 'hotspot'
+                  ? displayRightPanel.overlappingHotspots
+                  : []
+              }
+              onSelectOverlappingHotspot={setSelectedHotspot}
+              districts={districts}
+              isDemographicFiltered={isDemographicFiltered}
+              filter={filter}
+              selectedFilteredPop={
+                displayRightPanel.kind === 'district'
+                  ? displayRightPanel.filteredPop
+                  : 0
+              }
+              selectedEntryExit={
+                displayRightPanel.kind === 'district'
+                  ? displayRightPanel.entryExit
+                  : null
+              }
+              onCloseDistrict={handleCloseDistrict}
+              onCloseRoute={handleCloseRoute}
+              onCloseHotspot={handleCloseHotspot}
+              onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
+              onSelectMonth={handleSelectMonth}
+              onStartCompare={handleStartCompare}
+              onStartCompareMonths={handleStartCompareMonths}
+              onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
+              onFocusOnMap={focusSelectedTarget}
+            />
+          )}
+          </div>
         </div>
-      ) : !isGridCirclesMode && compareMonthsDistrict ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
-          <CompareMonthsCard
-            district={compareMonthsDistrict}
-            initialMonthA={mobilitySlice.migrationMonth}
-            activeMapMonth={mobilitySlice.migrationMonth}
-            migrationParam={resolveEffectiveMigrationParam(
-              activeTab,
-              mobilitySlice,
-            )}
-            filter={filter}
-            onSelectMapMonth={handleSelectMonth}
-            onFocusOnMap={focusSelectedTarget}
-            onClose={handleCloseCompareMonths}
-          />
-        </div>
-      ) : !isGridCirclesMode && comparePrimary ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
-          <CompareDistrictsCard
-            primary={comparePrimary}
-            secondary={compareSecondary}
-            districts={districts}
-            filter={filter}
-            onSelectSecondary={setCompareSecondary}
-            onFocusOnMap={focusSelectedTarget}
-            onFocusDistrict={focusDistrict}
-            onClose={handleCloseCompareDistricts}
-          />
-        </div>
-      ) : (
-        <DetailCards
-          activeTab={activeTab}
-          densityViewMode={densityViewMode}
-          entryExitMode={mobilitySlice.entryExitMode}
-          selectedDistrict={activeSelectedDistrict}
-          selectedRoute={selectedRoute}
-          overlappingRoutes={overlappingRoutes}
-          routeMinCommuters={routeMinCommuters}
-          hotspotMinDensity={hotspotMinDensity}
-          hotspotMissingInSlice={hotspotMissingInSlice}
-          currentHour={mobilitySlice.hour}
-          tripDate={mobilitySlice.tripDate}
-          onSelectHour={handleHourChange}
-          onSelectOverlappingRoute={handleSelectOverlappingRoute}
-          onHoverOverlappingRoute={handleHoverOverlappingRoute}
-          activeSelectedHotspot={activeSelectedHotspot}
-          overlappingHotspots={overlappingHotspots}
-          onSelectOverlappingHotspot={setSelectedHotspot}
-          districts={districts}
-          isDemographicFiltered={isDemographicFiltered}
-          filter={filter}
-          selectedFilteredPop={selectedFilteredPop}
-          selectedEntryExit={selectedEntryExit}
-          onCloseDistrict={handleCloseDistrict}
-          onCloseRoute={handleCloseRoute}
-          onCloseHotspot={handleCloseHotspot}
-          onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
-          onSelectMonth={handleSelectMonth}
-          onStartCompare={handleStartCompare}
-          onStartCompareMonths={handleStartCompareMonths}
-          onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
-          onFocusOnMap={focusSelectedTarget}
-        />
       )}
 
-      {contextMenu && (
+      {hasOpenedContextMenu && (
         <MapContextMenu
-          key={`${contextMenu.lng}-${contextMenu.lat}`}
           menu={contextMenu}
+          resetKey={selectedProvinceCode}
           activeCompareDistrict={comparePrimary ?? selectedDistrict}
           isComparing={Boolean(comparePrimary)}
           onClose={() => setContextMenu(null)}

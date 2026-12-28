@@ -109,7 +109,7 @@ const DetailCards = memo(function DetailCards({
     activeTab === 'density' && densityViewMode === 'circles';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30">
+    <>
       {activeTab !== 'travel' &&
         !isCirclesMode &&
         selectedDistrict &&
@@ -168,7 +168,7 @@ const DetailCards = memo(function DetailCards({
             onSelectDistrict={onSelectDistrictFromHotspot}
           />
         )}
-    </div>
+    </>
   );
 });
 

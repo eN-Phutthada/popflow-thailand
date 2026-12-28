@@ -111,7 +111,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
       </div>
 
       {loading ? (
-        <div className="h-9 w-full animate-pulse rounded bg-zinc-200/80" />
+        <div className="h-9 w-full motion-safe:animate-pulse rounded bg-zinc-200/80" />
       ) : (
         <div
           className="relative h-9 w-full cursor-pointer"

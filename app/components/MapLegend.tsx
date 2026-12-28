@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   Select,
   SelectContent,
@@ -19,6 +19,7 @@ import {
   useLocale,
 } from '../i18n';
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
+import { isReducedMotionPreferred } from '../utils/animatedPresence';
 import type { BasemapMode } from '../utils/geoserver';
 import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 
@@ -113,14 +114,55 @@ const MapLegend = memo(function MapLegend({
     (activeTab === 'travel' ||
       (activeTab === 'density' && densityViewMode === 'circles'));
 
+  const [prevShowTimeControls, setPrevShowTimeControls] =
+    useState(showTimeControls);
+  const [isTimeAnimating, setIsTimeAnimating] = useState(false);
+
+  if (showTimeControls !== prevShowTimeControls) {
+    setPrevShowTimeControls(showTimeControls);
+    if (!isReducedMotionPreferred()) {
+      setIsTimeAnimating(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!isTimeAnimating) return;
+    const fallback = setTimeout(() => setIsTimeAnimating(false), 240);
+    return () => clearTimeout(fallback);
+  }, [isTimeAnimating]);
+
   return (
     <>
       {legendStops.length > 0 && (
         <div
           className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-3 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2 short:right-2.5 short:bottom-1.5 short:left-auto short:w-[min(22rem,calc(100vw-1.25rem))] short:translate-x-0 short:px-2 short:py-1`}
         >
-          {showTimeControls && (
-            <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
+          {Boolean(onHourChange) && (
+            <div
+              aria-hidden={!showTimeControls || undefined}
+              inert={!showTimeControls || undefined}
+              onTransitionEnd={(e) => {
+                if (
+                  e.target === e.currentTarget &&
+                  e.propertyName === 'grid-template-rows'
+                ) {
+                  setIsTimeAnimating(false);
+                }
+              }}
+              className={`grid transition-[grid-template-rows,opacity,visibility] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${
+                showTimeControls
+                  ? 'visible grid-rows-[1fr] opacity-100'
+                  : 'invisible pointer-events-none grid-rows-[0fr] opacity-0'
+              }`}
+            >
+              <div
+                className={`min-h-0 ${
+                  !showTimeControls || isTimeAnimating
+                    ? 'overflow-hidden'
+                    : 'overflow-visible'
+                }`}
+              >
+                <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
               <div className="flex items-start gap-1.5 short:gap-1">
                 {onToggleTimelapse && (
                   <button
@@ -270,21 +312,23 @@ const MapLegend = memo(function MapLegend({
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-          )}
-          {showTimeControls && onBasemapModeChange && (
-            <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden short:mb-1 short:flex short:pb-1">
-              <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
-                {t.legend.basemapLabel}
-              </span>
-              <SegmentedPillSwitch
-                value={basemapMode}
-                onChange={onBasemapModeChange}
-                size="sm"
-                ariaLabel={t.legend.basemapLabel}
-                itemClassName="px-2 py-0.5"
-                options={basemapOptions}
-              />
+                </div>
+                {showTimeControls && onBasemapModeChange && (
+                  <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden short:mb-1 short:flex short:pb-1">
+                    <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
+                      {t.legend.basemapLabel}
+                    </span>
+                    <SegmentedPillSwitch
+                      value={basemapMode}
+                      onChange={onBasemapModeChange}
+                      size="sm"
+                      ariaLabel={t.legend.basemapLabel}
+                      itemClassName="px-2 py-0.5"
+                      options={basemapOptions}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           )}
           <div className="mb-1 flex items-baseline justify-between gap-2">

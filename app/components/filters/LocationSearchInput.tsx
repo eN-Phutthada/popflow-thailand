@@ -18,6 +18,7 @@ import {
   toTitleCase,
   useLocale,
 } from '../../i18n';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
 import {
   type CoordinateSearchScope,
@@ -288,6 +289,25 @@ export default function LocationSearchInput({
           : t.filters.coordOutsideData
         : t.filters.noSearchResults;
 
+  const isDropdownOpen = showSuggestions && searchLower.length > 0;
+  const dropdownSnapshot = useMemo(
+    () => ({ suggestions, emptyMessage }),
+    [suggestions, emptyMessage],
+  );
+  const dropdownPresence = useAnimatedPresence(isDropdownOpen, 150, {
+    resetKey,
+    value: dropdownSnapshot,
+  });
+  const clearBtnPresence = useAnimatedPresence(
+    !searchingCoord && localValue.length > 0,
+    140,
+    { resetKey },
+  );
+  const displaySuggestions =
+    dropdownPresence.displayValue?.suggestions ?? suggestions;
+  const displayEmptyMessage =
+    dropdownPresence.displayValue?.emptyMessage ?? emptyMessage;
+
   return (
     <div ref={wrapperRef} className="relative">
       <div className="relative">
@@ -320,7 +340,7 @@ export default function LocationSearchInput({
             setActiveIndex(-1);
           }}
           placeholder={t.filters.searchPlaceholder}
-          className="h-8 w-full rounded-lg border border-zinc-300 bg-white pr-8 pl-8 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
+          className="h-8 w-full rounded-lg border border-zinc-300 bg-white pr-8 pl-8 text-xs text-zinc-900 transition-[border-color,box-shadow] duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] placeholder:text-zinc-500 hover:border-zinc-400 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/15 focus:outline-none"
         />
         {searchingCoord ? (
           <span
@@ -328,14 +348,21 @@ export default function LocationSearchInput({
             className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
           />
         ) : (
-          localValue.length > 0 && (
+          clearBtnPresence.shouldRender && (
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
+              data-state={clearBtnPresence.dataState}
+              aria-hidden={clearBtnPresence.isExiting || undefined}
+              inert={clearBtnPresence.isExiting || undefined}
               onClick={handleClear}
               aria-label={t.filters.clearSearchAriaLabel}
-              className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              className={`absolute top-1/2 right-1 z-10 h-6 w-6 -translate-y-1/2 text-zinc-500 transition-[opacity,background-color,color] duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] hover:bg-zinc-100 hover:text-zinc-900 active:not-aria-[haspopup]:-translate-y-1/2 motion-reduce:transition-none ${
+                clearBtnPresence.isExiting
+                  ? 'pointer-events-none opacity-0'
+                  : 'opacity-100'
+              }`}
             >
               <X className="h-3.5 w-3.5" />
             </Button>
@@ -343,23 +370,30 @@ export default function LocationSearchInput({
         )}
       </div>
 
-      {showSuggestions && searchLower.length > 0 && (
-        <div className="animate-panel-in motion-reduce:animate-none absolute right-0 left-0 z-50 mt-1">
+      {dropdownPresence.shouldRender && (
+        <div
+          data-state={dropdownPresence.dataState}
+          aria-hidden={dropdownPresence.isExiting || undefined}
+          inert={dropdownPresence.isExiting || undefined}
+          className={`ui-presence-popover absolute right-0 left-0 z-50 mt-1 origin-top ${
+            dropdownPresence.isExiting ? 'pointer-events-none' : ''
+          }`}
+        >
           <Command
             shouldFilter={false}
             className="rounded-xl border border-zinc-200 bg-white p-0 shadow-xl"
           >
             <CommandList
               id="filter-search-listbox"
-              className="thin-scrollbar max-h-56 overflow-y-auto py-1"
+              className="ui-scrollbar max-h-56 overflow-y-auto py-1"
             >
-              {suggestions.length === 0 ? (
+              {displaySuggestions.length === 0 ? (
                 <CommandEmpty className="px-3 py-2 text-center text-xs text-zinc-600">
-                  {emptyMessage}
+                  {displayEmptyMessage}
                 </CommandEmpty>
               ) : (
                 <CommandGroup className="p-0">
-                  {suggestions.map((item, idx) => {
+                  {displaySuggestions.map((item, idx) => {
                     const isHighlighted = idx === activeIndex;
                     if (item.type === 'coordinate') {
                       return (
@@ -452,7 +486,7 @@ export default function LocationSearchInput({
       )}
 
       {coordError && localValue.length > 0 && (
-        <p className="mt-1 text-[11px] font-medium text-amber-700">
+        <p className="animate-swap-in mt-1 text-[11px] font-medium text-amber-700">
           {coordError}
         </p>
       )}

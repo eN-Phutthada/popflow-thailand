@@ -152,7 +152,7 @@ const RankingPanel = memo(function RankingPanel({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:w-72 short:rounded-2xl short:p-2.5 ${
+      className={`pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:w-72 short:rounded-2xl short:p-2.5 ${
         isTimeMode
           ? 'short:max-h-[calc(100dvh-9.25rem)]'
           : 'short:max-h-[calc(100dvh-7.5rem)]'
@@ -227,11 +227,27 @@ const RankingPanel = memo(function RankingPanel({
         </Tabs>
       )}
 
-      <div className="mt-2.5 space-y-1">
+      <div className="mt-2.5 space-y-1 transition-opacity duration-150">
         {isCirclesMode ? (
           loadingHotspotsRanking ? (
-            <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-600">
-              {t.ranking.loadingHotspots}
+            <div className="space-y-1.5 py-1">
+              <div className="sr-only">{t.ranking.loadingHotspots}</div>
+              {Array.from({ length: 5 }, (_, idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="rounded-lg bg-zinc-50 px-2 py-2 motion-safe:animate-pulse"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-4 w-6 rounded bg-zinc-200" />
+                      <div className="h-3.5 w-24 rounded bg-zinc-200" />
+                    </div>
+                    <div className="h-3.5 w-10 rounded bg-zinc-200" />
+                  </div>
+                  <div className="mt-1.5 ml-6 h-1 rounded-full bg-zinc-200/80" />
+                </div>
+              ))}
             </div>
           ) : topHotspots.length > 0 ? (
             topHotspots.map((h, idx) => {

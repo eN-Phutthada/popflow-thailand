@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { resolveGeoserverErrorMessage, useLocale } from '../i18n';
 
 interface MapBannersProps {
@@ -40,16 +41,34 @@ const MapBanners = memo(function MapBanners({
   }, [loadingHotspots]);
 
   const resolvedError = resolveGeoserverErrorMessage(geoserverError, t);
+  const errorPresence = useAnimatedPresence(Boolean(resolvedError), 150, {
+    value: resolvedError ?? undefined,
+  });
+  const softwarePresence = useAnimatedPresence(softwareRendererNotice, 150);
+  const loaderLabel = loadingProvince
+    ? selectedProvinceCode === 'ALL'
+      ? t.banners.loadingAllProvinces
+      : t.banners.loadingProvince
+    : t.banners.loadingHotspots;
+  const loaderOpen = (loadingProvince || showHotspotsLoader) && !resolvedError;
+  const loaderPresence = useAnimatedPresence(loaderOpen, 150, {
+    value: loaderLabel,
+  });
 
   return (
     <>
-      {resolvedError && (
+      {errorPresence.shouldRender && errorPresence.displayValue && (
         <div
           role="alert"
-          className="animate-pill-in motion-reduce:animate-none absolute top-[6.75rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3"
+          data-state={errorPresence.dataState}
+          aria-hidden={errorPresence.isExiting || undefined}
+          inert={errorPresence.isExiting || undefined}
+          className={`ui-presence-pill absolute top-[6.75rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3 ${
+            errorPresence.isExiting ? 'pointer-events-none' : ''
+          }`}
         >
           <span className="h-2 w-2 shrink-0 motion-safe:animate-pulse rounded-full bg-rose-500" />
-          <span className="truncate">{resolvedError}</span>
+          <span className="truncate">{errorPresence.displayValue}</span>
           <button
             type="button"
             disabled={retryingGeoserver}
@@ -69,9 +88,14 @@ const MapBanners = memo(function MapBanners({
         </div>
       )}
 
-      {softwareRendererNotice && (
+      {softwarePresence.shouldRender && (
         <div
-          className={`animate-pill-in motion-reduce:animate-none absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${resolvedError ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
+          data-state={softwarePresence.dataState}
+          aria-hidden={softwarePresence.isExiting || undefined}
+          inert={softwarePresence.isExiting || undefined}
+          className={`ui-presence-pill absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${
+            resolvedError ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'
+          } ${softwarePresence.isExiting ? 'pointer-events-none' : ''}`}
         >
           <span className="truncate">{t.banners.softwareRendererNotice}</span>
           <button
@@ -85,18 +109,18 @@ const MapBanners = memo(function MapBanners({
         </div>
       )}
 
-      {(loadingProvince || showHotspotsLoader) && !resolvedError && (
+      {loaderPresence.shouldRender && (
         <div
-          className={`animate-pill-in motion-reduce:animate-none pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
+          data-state={loaderPresence.dataState}
+          aria-hidden={loaderPresence.isExiting || undefined}
+          className={`ui-presence-pill pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${
+            softwareRendererNotice
+              ? 'top-[9.25rem] md:top-12'
+              : 'top-[6.75rem] md:top-3'
+          }`}
         >
           <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
-          <span>
-            {loadingProvince
-              ? selectedProvinceCode === 'ALL'
-                ? t.banners.loadingAllProvinces
-                : t.banners.loadingProvince
-              : t.banners.loadingHotspots}
-          </span>
+          <span>{loaderPresence.displayValue ?? loaderLabel}</span>
         </div>
       )}
     </>

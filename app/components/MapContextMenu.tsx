@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { formatSubdistrictName, toTitleCase, useLocale } from '../i18n';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import type { GeoServerDistrictProps } from '../types/geo';
 
 export interface MapContextMenuState {
@@ -29,7 +30,8 @@ export interface MapContextMenuState {
 }
 
 interface MapContextMenuProps {
-  menu: MapContextMenuState;
+  menu: MapContextMenuState | null;
+  resetKey?: string;
   activeCompareDistrict: GeoServerDistrictProps | null;
   isComparing: boolean;
   onClose: () => void;
@@ -40,6 +42,7 @@ interface MapContextMenuProps {
 
 export default function MapContextMenu({
   menu,
+  resetKey,
   activeCompareDistrict,
   isComparing,
   onClose,
@@ -51,13 +54,30 @@ export default function MapContextMenu({
   const [copiedCoords, setCopiedCoords] = useState<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    };
-  }, []);
+  const presence = useAnimatedPresence(Boolean(menu), 160, {
+    resetKey,
+    value: menu ?? undefined,
+  });
 
-  const coordsText = `${menu.lat.toFixed(5)}, ${menu.lng.toFixed(5)}`;
+  useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [menu]);
+
+  const activeMenu = presence.displayValue;
+  if (!presence.shouldRender || !activeMenu) {
+    return null;
+  }
+
+  const coordsText = `${activeMenu.lat.toFixed(5)}, ${activeMenu.lng.toFixed(5)}`;
   const copied = copiedCoords === coordsText;
 
   const handleCopyCoords = async () => {
@@ -73,8 +93,8 @@ export default function MapContextMenu({
 
   return (
     <DropdownMenu
-      key={`${menu.x}-${menu.y}`}
-      open
+      key={`${activeMenu.x}-${activeMenu.y}`}
+      open={Boolean(menu)}
       modal={false}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
@@ -83,7 +103,7 @@ export default function MapContextMenu({
       <DropdownMenuTrigger asChild>
         <span
           aria-hidden="true"
-          style={{ left: menu.x, top: menu.y }}
+          style={{ left: activeMenu.x, top: activeMenu.y }}
           className="pointer-events-none fixed z-40 h-px w-px"
         />
       </DropdownMenuTrigger>
@@ -93,6 +113,8 @@ export default function MapContextMenu({
         sideOffset={2}
         collisionPadding={8}
         aria-label={t.contextMenu.ariaLabel}
+        aria-hidden={presence.isExiting || undefined}
+        inert={presence.isExiting || undefined}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => {
           const orig = e.detail.originalEvent;
@@ -102,17 +124,19 @@ export default function MapContextMenu({
             e.preventDefault();
           }
         }}
-        className="w-56 rounded-xl border border-zinc-200 bg-white/95 p-1 text-xs text-zinc-800 shadow-2xl"
+        className={`w-56 rounded-xl border border-zinc-200 bg-white/95 p-1 text-xs text-zinc-800 shadow-2xl ${
+          presence.isExiting ? 'pointer-events-none' : ''
+        }`}
       >
         <DropdownMenuLabel className="px-2.5 py-1.5 font-normal">
-          {menu.district && (
+          {activeMenu.district && (
             <div className="truncate text-xs font-semibold text-zinc-900">
-              {formatSubdistrictName(menu.district, locale)} (
+              {formatSubdistrictName(activeMenu.district, locale)} (
               {locale === 'en'
-                ? menu.district.pro_en
-                  ? toTitleCase(menu.district.pro_en)
-                  : menu.district.pro_th
-                : menu.district.pro_th}
+                ? activeMenu.district.pro_en
+                  ? toTitleCase(activeMenu.district.pro_en)
+                  : activeMenu.district.pro_th
+                : activeMenu.district.pro_th}
               )
             </div>
           )}
@@ -121,13 +145,13 @@ export default function MapContextMenu({
 
         <DropdownMenuSeparator className="my-1 bg-zinc-100" />
 
-        {menu.district &&
-          menu.district.has_data &&
+        {activeMenu.district &&
+          activeMenu.district.has_data &&
           (!isComparing ||
-            activeCompareDistrict?.tam_code !== menu.district.tam_code) && (
+            activeCompareDistrict?.tam_code !== activeMenu.district.tam_code) && (
             <DropdownMenuItem
               onSelect={() => {
-                if (menu.district) onCompareDistrict(menu.district);
+                if (activeMenu.district) onCompareDistrict(activeMenu.district);
                 onClose();
               }}
               className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-violet-700 focus:bg-violet-50 focus:text-violet-900"
@@ -135,7 +159,7 @@ export default function MapContextMenu({
               <GitCompareArrows className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {activeCompareDistrict &&
-                activeCompareDistrict.tam_code !== menu.district.tam_code
+                activeCompareDistrict.tam_code !== activeMenu.district.tam_code
                   ? t.contextMenu.compareWith(
                       formatSubdistrictName(activeCompareDistrict, locale),
                     )
@@ -146,7 +170,7 @@ export default function MapContextMenu({
 
         <DropdownMenuItem
           onSelect={() => {
-            onZoomHere(menu.lng, menu.lat);
+            onZoomHere(activeMenu.lng, activeMenu.lat);
             onClose();
           }}
           className="cursor-pointer gap-2 rounded-lg px-2.5 py-1.5 text-xs focus:bg-zinc-100"
@@ -175,7 +199,7 @@ export default function MapContextMenu({
         <DropdownMenuItem
           onSelect={() => {
             window.open(
-              `https://www.google.com/maps?q=${menu.lat},${menu.lng}`,
+              `https://www.google.com/maps?q=${activeMenu.lat},${activeMenu.lng}`,
               '_blank',
               'noopener,noreferrer',
             );
