@@ -46,15 +46,15 @@ const MapBanners = memo(function MapBanners({
       {resolvedError && (
         <div
           role="alert"
-          className="absolute top-[6.75rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3"
+          className="animate-pill-in motion-reduce:animate-none absolute top-[6.75rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3"
         >
-          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-500" />
+          <span className="h-2 w-2 shrink-0 motion-safe:animate-pulse rounded-full bg-rose-500" />
           <span className="truncate">{resolvedError}</span>
           <button
             type="button"
             disabled={retryingGeoserver}
             onClick={onRetryGeoserver}
-            className="shrink-0 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+            className="shrink-0 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-rose-700 active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-60"
           >
             {retryingGeoserver ? t.banners.retrying : t.banners.retry}
           </button>
@@ -71,7 +71,7 @@ const MapBanners = memo(function MapBanners({
 
       {softwareRendererNotice && (
         <div
-          className={`absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${resolvedError ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
+          className={`animate-pill-in motion-reduce:animate-none absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${resolvedError ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
         >
           <span className="truncate">{t.banners.softwareRendererNotice}</span>
           <button
@@ -87,9 +87,9 @@ const MapBanners = memo(function MapBanners({
 
       {(loadingProvince || showHotspotsLoader) && !resolvedError && (
         <div
-          className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
+          className={`animate-pill-in motion-reduce:animate-none pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${softwareRendererNotice ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'}`}
         >
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
+          <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
           <span>
             {loadingProvince
               ? selectedProvinceCode === 'ALL'

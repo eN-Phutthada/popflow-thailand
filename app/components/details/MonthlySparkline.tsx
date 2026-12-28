@@ -164,7 +164,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
                   className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1.5 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zinc-900"
                 >
                   <span
-                    className={`block rounded-full transition-transform duration-150 ${
+                    className={`block rounded-full transition-[transform,background-color,opacity] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${
                       isCurrent
                         ? 'h-2.5 w-2.5 bg-zinc-900 ring-2 ring-violet-500/45 ring-offset-1 ring-offset-white'
                         : isPeak

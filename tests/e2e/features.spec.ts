@@ -1478,4 +1478,85 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('verifies SegmentedPillSwitch aria-pressed states and non-overflow on Desktop and 667x375', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await initialLoadRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    const assertGroupNoOverflow = async (groupName: string) => {
+      const group = page.getByRole('group', { name: groupName }).first();
+      await expect(group).toBeVisible();
+      const groupBox = await group.boundingBox();
+      expect(groupBox).not.toBeNull();
+      const buttons = group.getByRole('button');
+      const count = await buttons.count();
+      expect(count).toBeGreaterThanOrEqual(2);
+      for (let i = 0; i < count; i++) {
+        const btn = buttons.nth(i);
+        const btnBox = await btn.boundingBox();
+        expect(btnBox).not.toBeNull();
+        if (groupBox && btnBox) {
+          expect(btnBox.x).toBeGreaterThanOrEqual(groupBox.x - 1);
+          expect(btnBox.x + btnBox.width).toBeLessThanOrEqual(
+            groupBox.x + groupBox.width + 1,
+          );
+        }
+      }
+    };
+
+    // Desktop checks across Language, Province, View Mode, Basemap
+    await assertGroupNoOverflow('Switch language');
+    await assertGroupNoOverflow('Select Province');
+    await assertGroupNoOverflow('View');
+    await assertGroupNoOverflow('Basemap');
+
+    // Toggle Basemap and verify aria-pressed flips cleanly
+    const darkBtn = page
+      .getByRole('group', { name: 'Basemap' })
+      .getByRole('button', { name: 'Dark', exact: true });
+    const satBtn = page
+      .getByRole('group', { name: 'Basemap' })
+      .getByRole('button', { name: 'Satellite', exact: true });
+    await darkBtn.click();
+    await expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(satBtn).toHaveAttribute('aria-pressed', 'false');
+    await satBtn.click();
+    await expect(satBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Travel tab -> verify Route Limit group
+    const odRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: /2\. Travel Flows/ }).click();
+    await odRes;
+    await assertGroupNoOverflow('Route Limit');
+
+    // Short Landscape 667x375 -> verify Language, Province, Basemap do not clip or overflow
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.getByRole('button', { name: /1\. Pop/ }).click();
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await assertGroupNoOverflow('Switch language');
+    await assertGroupNoOverflow('Select Province');
+    await assertGroupNoOverflow('Basemap');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

@@ -1270,7 +1270,7 @@ export default function MapView() {
         !compareSecondary && (
           <div
             role="status"
-            className="animate-panel-in motion-reduce:animate-none absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-[0_8px_24px_rgba(0,0,0,0.1)] md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0"
+            className="animate-pill-in motion-reduce:animate-none absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0"
           >
             <span
               aria-hidden="true"
@@ -1302,7 +1302,7 @@ export default function MapView() {
           <button
             type="button"
             onClick={focusSelectedTarget}
-            className="animate-panel-in motion-reduce:animate-none absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-colors hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0"
+            className="animate-pill-in motion-reduce:animate-none absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0"
           >
             <Crosshair
               className="h-3.5 w-3.5 shrink-0 text-violet-700"

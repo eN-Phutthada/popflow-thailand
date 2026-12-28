@@ -31,13 +31,18 @@ export function useBottomSheetDrag({
     };
   }, []);
 
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
   const applyTransform = (y: number, animate: boolean) => {
     const el = sheetRef.current;
     if (!el) return;
     el.style.animation = 'none';
-    el.style.transition = animate
-      ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
-      : 'none';
+    el.style.transition =
+      animate && !prefersReducedMotion()
+        ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'none';
     el.style.transform = y === 0 ? '' : `translate3d(0, ${y}px, 0)`;
   };
 
@@ -119,10 +124,14 @@ export function useBottomSheetDrag({
 
     if (snap === 'half') {
       if (deltaY > 140 || (deltaY > 50 && velocity > 0.85)) {
+        if (prefersReducedMotion()) {
+          onClose();
+          return;
+        }
         const el = sheetRef.current;
         if (el) {
           el.style.transition =
-            'transform 0.16s ease-in, opacity 0.16s ease-in';
+            'transform 160ms ease-in, opacity 160ms ease-in';
           el.style.transform = 'translate3d(0, 100%, 0)';
           el.style.opacity = '0';
         }
@@ -139,9 +148,13 @@ export function useBottomSheetDrag({
 
     // snap === 'peek'
     if (deltaY > 55 || isFastFlick) {
+      if (prefersReducedMotion()) {
+        onClose();
+        return;
+      }
       const el = sheetRef.current;
       if (el) {
-        el.style.transition = 'transform 0.16s ease-in, opacity 0.16s ease-in';
+        el.style.transition = 'transform 160ms ease-in, opacity 160ms ease-in';
         el.style.transform = 'translate3d(0, 100%, 0)';
         el.style.opacity = '0';
       }

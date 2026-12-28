@@ -33,7 +33,7 @@ export default function DataDictionaryModal({
     >
       <DialogContent
         showCloseButton={false}
-        className="thin-scrollbar max-h-[85dvh] w-full max-w-md gap-0 overflow-y-auto rounded-2xl border border-zinc-200/85 bg-white p-5 text-sm text-zinc-800 shadow-2xl sm:max-w-md"
+        className="ui-scrollbar max-h-[85dvh] w-full max-w-md gap-0 overflow-y-auto rounded-2xl border border-zinc-200/85 bg-white p-5 text-sm text-zinc-800 shadow-2xl sm:max-w-md"
       >
         <DialogHeader className="flex-row items-start justify-between gap-2 border-b border-zinc-200 pb-3 text-left">
           <div className="space-y-0.5">

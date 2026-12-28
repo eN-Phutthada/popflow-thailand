@@ -292,7 +292,7 @@ const FilterPanel = memo(function FilterPanel({
       </div>
 
       {!collapsed && (
-        <div className="thin-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain p-2.5 pt-1.5">
+        <div className="ui-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain p-2.5 pt-1.5">
           <ProvinceSelector
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}

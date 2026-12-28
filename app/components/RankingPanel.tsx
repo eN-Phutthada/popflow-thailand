@@ -152,7 +152,7 @@ const RankingPanel = memo(function RankingPanel({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:w-72 short:rounded-2xl short:p-2.5 ${
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:w-72 short:rounded-2xl short:p-2.5 ${
         isTimeMode
           ? 'short:max-h-[calc(100dvh-9.25rem)]'
           : 'short:max-h-[calc(100dvh-7.5rem)]'
@@ -210,16 +210,16 @@ const RankingPanel = memo(function RankingPanel({
           onValueChange={(v) => setFlowMode(v as 'inflow' | 'outflow')}
           className="mt-2.5"
         >
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-full bg-zinc-100 p-0.5 ring-1 ring-zinc-200/90">
             <TabsTrigger
               value="inflow"
-              className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-emerald-600 data-active:text-white data-active:shadow-sm"
+              className="rounded-full py-1 text-xs font-semibold text-zinc-600 transition-[background-color,color,box-shadow] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none data-active:bg-emerald-600 data-active:text-white data-active:shadow-xs"
             >
               {t.ranking.inflowTab}
             </TabsTrigger>
             <TabsTrigger
               value="outflow"
-              className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-amber-600 data-active:text-white data-active:shadow-sm"
+              className="rounded-full py-1 text-xs font-semibold text-zinc-600 transition-[background-color,color,box-shadow] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none data-active:bg-amber-600 data-active:text-white data-active:shadow-xs"
             >
               {t.ranking.outflowTab}
             </TabsTrigger>

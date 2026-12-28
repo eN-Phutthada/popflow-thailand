@@ -166,7 +166,7 @@ export default function DistrictDetailCard({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 short:max-h-[calc(100dvh-7.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 short:max-h-[calc(100dvh-7.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
@@ -255,7 +255,7 @@ export default function DistrictDetailCard({
                   {districtInsights.rankIndex > 0 && (
                     <Badge
                       variant="outline"
-                      className="h-auto bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700"
+                      className="h-auto bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 tabular-nums"
                     >
                       {t.details.rankBadge(
                         districtInsights.rankIndex,
@@ -268,7 +268,7 @@ export default function DistrictDetailCard({
                   <div className="text-lg font-bold text-zinc-900 tabular-nums">
                     {filteredPop.toLocaleString()} {t.common.peopleUnit}
                     {isDemographicFiltered && (
-                      <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
+                      <span className="ml-1.5 text-[11px] font-normal text-zinc-600 tabular-nums">
                         {t.details.fullTotalLabel(
                           Number(district.population).toLocaleString(),
                         )}
@@ -276,7 +276,7 @@ export default function DistrictDetailCard({
                     )}
                   </div>
                   {districtInsights.ratioToAvg > 0 && (
-                    <span className="text-[11px] font-medium text-zinc-600">
+                    <span className="text-[11px] font-medium text-zinc-600 tabular-nums">
                       {districtInsights.ratioToAvg >= 1
                         ? t.details.aboveAverageRatio(
                             districtInsights.ratioToAvg.toFixed(1),
@@ -311,10 +311,10 @@ export default function DistrictDetailCard({
                     ? t.details.totalEntryExitFiltered
                     : t.details.totalEntryExitAll}
                 </div>
-                <div className="text-xl font-bold text-zinc-900">
+                <div className="text-xl font-bold text-zinc-900 tabular-nums">
                   {entryExit.trafficVolume.toLocaleString()} {t.common.peopleUnit}
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-600">
+                <div className="mt-0.5 text-xs text-zinc-600 tabular-nums">
                   {t.details.netLabel}{' '}
                   <span
                     className={
@@ -331,19 +331,19 @@ export default function DistrictDetailCard({
                   <div className="mt-2">
                     <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-200">
                       <div
-                        className="h-full bg-emerald-500 transition-all duration-300"
+                        className="h-full bg-emerald-500 transition-[width] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none"
                         style={{
                           width: `${(entryExit.entryTotal / entryExit.trafficVolume) * 100}%`,
                         }}
                       />
                       <div
-                        className="h-full bg-amber-500 transition-all duration-300"
+                        className="h-full bg-amber-500 transition-[width] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none"
                         style={{
                           width: `${(entryExit.exitTotal / entryExit.trafficVolume) * 100}%`,
                         }}
                       />
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] font-medium text-zinc-600">
+                    <div className="mt-1 flex justify-between text-[10px] font-medium text-zinc-600 tabular-nums">
                       <span className="text-emerald-700">
                         {t.details.inboundLabel}{' '}
                         {Math.round(
@@ -369,10 +369,10 @@ export default function DistrictDetailCard({
                   <div className="text-xs font-medium text-emerald-700">
                     {t.details.inboundInLabel}
                   </div>
-                  <div className="text-base font-bold">
+                  <div className="text-base font-bold tabular-nums">
                     +{entryExit.entryTotal.toLocaleString()}
                   </div>
-                  <div className="mt-1 space-y-0.5 text-xs text-emerald-800">
+                  <div className="mt-1 space-y-0.5 text-xs text-emerald-800 tabular-nums">
                     <div>
                       {t.details.maleCountPrefix}{' '}
                       {entryExit.entryMale.toLocaleString()}
@@ -388,10 +388,10 @@ export default function DistrictDetailCard({
                   <div className="text-xs font-medium text-amber-700">
                     {t.details.outboundOutLabel}
                   </div>
-                  <div className="text-base font-bold">
+                  <div className="text-base font-bold tabular-nums">
                     -{entryExit.exitTotal.toLocaleString()}
                   </div>
-                  <div className="mt-1 space-y-0.5 text-xs text-amber-800">
+                  <div className="mt-1 space-y-0.5 text-xs text-amber-800 tabular-nums">
                     <div>
                       {t.details.maleCountPrefix}{' '}
                       {entryExit.exitMale.toLocaleString()}

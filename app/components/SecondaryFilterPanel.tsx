@@ -98,7 +98,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
         <div
           ref={scrollRef}
           onScroll={updateScrollFade}
-          className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2"
+          className="ui-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2"
         >
           <DemographicFilters
             filter={filter}

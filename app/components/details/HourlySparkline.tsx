@@ -124,7 +124,7 @@ const HourlySparkline = memo(function HourlySparkline({
                 className="group flex h-full flex-1 cursor-pointer items-end focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zinc-900"
               >
                 <span
-                  className={`w-full rounded-t-[2px] transition-all duration-150 ${barClass}`}
+                  className={`w-full rounded-t-[2px] transition-[height,background-color,opacity] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${barClass}`}
                   style={{ height: `${pct}%` }}
                 />
               </button>

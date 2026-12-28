@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { getSegmentedThumbMetrics } from '../../utils/segmentedPill';
 
 export interface SegmentedPillSwitchOption<T extends string | number> {
   value: T;
@@ -88,9 +89,56 @@ export function SegmentedPillSwitch<T extends string | number>({
   if (count === 0) return null;
 
   const activeIndex = options.findIndex((opt) => opt.value === value);
-  const hasSelection = activeIndex >= 0;
-  const safeIndex = hasSelection ? activeIndex : 0;
+  const metrics = getSegmentedThumbMetrics(count, activeIndex);
   const palette = TONE_CLASSES[tone];
+
+  // Single-option edge case: render calm static pill without an empty sliding track
+  if (metrics.isStatic) {
+    const single = options[0];
+    const isActive = single.value === value;
+    const singleBtn = (
+      <button
+        type="button"
+        disabled={single.disabled}
+        aria-pressed={isActive}
+        aria-label={single.ariaLabel}
+        onClick={() => {
+          if (!single.disabled) onChange(single.value);
+        }}
+        className={cn(
+          'inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-center font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-50',
+          !single.disabled && 'cursor-pointer',
+          SIZE_CLASSES[size],
+          palette.thumb,
+          palette.activeText,
+          itemClassName,
+          single.className,
+        )}
+      >
+        {single.leading}
+        <span className="truncate">{single.label}</span>
+      </button>
+    );
+
+    return (
+      <div
+        role="group"
+        aria-label={ariaLabel}
+        className={cn('inline-flex items-center', className)}
+      >
+        {single.tooltip ? (
+          <Tooltip>
+            <TooltipTrigger asChild>{singleBtn}</TooltipTrigger>
+            <TooltipContent side={single.tooltipSide ?? 'top'} sideOffset={6}>
+              {single.tooltip}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          singleBtn
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -105,15 +153,15 @@ export function SegmentedPillSwitch<T extends string | number>({
         <span
           aria-hidden="true"
           style={{
-            width: `${100 / count}%`,
-            transform: `translateX(${safeIndex * 100}%)`,
+            width: `${metrics.widthPercent}%`,
+            transform: `translateX(${metrics.translatePercent}%)`,
           }}
           className={cn(
             'pointer-events-none absolute inset-y-0 left-0 rounded-full',
             palette.thumb,
-            hasSelection ? 'opacity-100' : 'opacity-0',
-            count > 1 && animateReady
-              ? 'transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+            metrics.hasSelection ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
+            animateReady
+              ? 'transition-[transform,opacity] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none'
               : 'transition-none',
           )}
         />
@@ -130,7 +178,7 @@ export function SegmentedPillSwitch<T extends string | number>({
                 if (!opt.disabled) onChange(opt.value);
               }}
               className={cn(
-                'relative z-10 inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-center font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-50',
+                'relative z-10 inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-center font-semibold transition-colors duration-[var(--duration-ui-slide)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-50',
                 !opt.disabled && 'cursor-pointer',
                 SIZE_CLASSES[size],
                 isActive ? palette.activeText : palette.inactiveText,

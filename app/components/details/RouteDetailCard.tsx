@@ -111,7 +111,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
     <Card
       ref={sheetRef}
       {...sheetTouchHandlers}
-      className={`animate-sheet-in md:animate-panel-in pointer-events-auto thin-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:max-h-[calc(100dvh-9.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+      className={`animate-sheet-in md:animate-panel-in pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-96 lg:p-3.5 short:max-h-[calc(100dvh-9.25rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
     >
       <div
         className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
@@ -186,7 +186,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
               <div
                 ref={listRef}
                 onScroll={updateScrollFade}
-                className="thin-scrollbar flex max-h-[118px] flex-col gap-1 overflow-y-auto pr-1 pb-2"
+                className="ui-scrollbar flex max-h-[118px] flex-col gap-1 overflow-y-auto pr-1 pb-2"
               >
                 {overlappingRoutes.map((item, idx) => {
                   const active = item.id === route.id;
@@ -251,7 +251,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
             {t.details.routeTripsPerHourFullUnit}
           </div>
           {route.filteredCommuters !== route.commuters && (
-            <div className="mt-0.5 text-[11px] text-zinc-600">
+            <div className="mt-0.5 text-[11px] text-zinc-600 tabular-nums">
               {t.details.routeFullTotal(
                 Number(route.commuters).toLocaleString(),
               )}
@@ -268,7 +268,7 @@ const RouteDetailCard = memo(function RouteDetailCard({
         </div>
         <div className="flex justify-between text-xs text-zinc-600">
           <span>{t.details.routeDistanceDurationLabel}</span>
-          <span className="font-semibold text-zinc-900">
+          <span className="font-semibold text-zinc-900 tabular-nums">
             {route.distanceKm > 0
               ? t.details.routeDistanceDurationValue(
                   route.distanceKm,

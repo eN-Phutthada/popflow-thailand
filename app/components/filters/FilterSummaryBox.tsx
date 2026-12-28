@@ -91,8 +91,8 @@ export default function FilterSummaryBox({
     }
     return (
       <div
-        className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-          loadingProvince || loadingRoutes ? 'animate-pulse opacity-60' : ''
+        className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+          loadingProvince || loadingRoutes ? 'motion-safe:animate-pulse opacity-60' : ''
         }`}
       >
         <div className="min-w-0">
@@ -107,7 +107,7 @@ export default function FilterSummaryBox({
             </span>
           </div>
         </div>
-        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 tabular-nums">
           {travelRouteCount.toLocaleString()} {t.common.routesUnit}
         </span>
       </div>
@@ -118,8 +118,8 @@ export default function FilterSummaryBox({
     if (selectedProvinceCode === '51') {
       return (
         <div
-          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-            loadingProvince ? 'animate-pulse opacity-60' : ''
+          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+            loadingProvince ? 'motion-safe:animate-pulse opacity-60' : ''
           }`}
         >
           <div className="min-w-0">
@@ -167,8 +167,8 @@ export default function FilterSummaryBox({
     if (activeTab === 'entry-exit' && entryExitMode === 'net') {
       return (
         <div
-          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-            loadingProvince ? 'animate-pulse opacity-60' : ''
+          className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity duration-150 ${
+            loadingProvince ? 'motion-safe:animate-pulse opacity-60' : ''
           }`}
         >
           <div className="min-w-0">
@@ -189,7 +189,7 @@ export default function FilterSummaryBox({
               </span>
             </div>
           </div>
-          <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+          <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 tabular-nums">
             {activeDistrictCount} {t.common.subdistrictsUnit}
           </span>
         </div>
@@ -223,7 +223,7 @@ export default function FilterSummaryBox({
             )}
           </div>
         </div>
-        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 tabular-nums">
           {activeDistrictCount.toLocaleString()} {t.common.subdistrictsUnit}
         </span>
       </div>
