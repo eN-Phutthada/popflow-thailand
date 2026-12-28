@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "sync:sld": "node scripts/sync-sld-styles.mjs",
+    "audit:ui": "node scripts/ui-button-audit.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
   },
