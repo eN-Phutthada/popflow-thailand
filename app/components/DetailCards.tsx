@@ -131,6 +131,7 @@ const DetailCards = memo(function DetailCards({
       {activeTab === 'travel' && selectedRoute && (
         <RouteDetailCard
           route={selectedRoute}
+          districts={districts}
           overlappingRoutes={overlappingRoutes}
           onSelectOverlappingRoute={onSelectOverlappingRoute}
           onHoverOverlappingRoute={onHoverOverlappingRoute}

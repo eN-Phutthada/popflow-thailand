@@ -3,15 +3,18 @@
 import { memo, useMemo, useState } from 'react';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import { useMonthlyTrend } from '../hooks/useMonthlyTrend';
+import {
+  formatDistrictContext,
+  formatMobilityMonth,
+  formatSubdistrictName,
+  useLocale,
+} from '../i18n';
 import type {
   DemographicFilter,
   GeoServerDistrictProps,
   MigrationType,
 } from '../types/geo';
-import {
-  formatMobilityMonthTh,
-  MOBILITY_MONTHS,
-} from '../utils/dataSources';
+import { MOBILITY_MONTHS } from '../utils/dataSources';
 import {
   computeEntryExitByGender,
   computeFilteredPopulation,
@@ -38,6 +41,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
   onSelectMapMonth,
   onClose,
 }: CompareMonthsCardProps) {
+  const { locale, t } = useLocale();
   const {
     sheetRef,
     snap,
@@ -98,7 +102,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
 
     const formatDelta = (valA: number, valB: number, suffix = '') => {
       const diff = valB - valA;
-      if (diff === 0) return 'เท่าเดิม';
+      if (diff === 0) return t.compare.deltaUnchanged;
       const pct =
         valA !== 0
           ? ` (${diff > 0 ? '+' : ''}${((diff * 100) / Math.abs(valA)).toFixed(1)}%)`
@@ -110,9 +114,9 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
       statsA && statsB
         ? [
             {
-              label: 'ประชากร (ตามตัวกรอง)',
-              valA: `${statsA.pop.toLocaleString()} คน`,
-              valB: `${statsB.pop.toLocaleString()} คน`,
+              label: t.compare.metricPopulationFiltered,
+              valA: `${statsA.pop.toLocaleString()} ${t.common.peopleUnit}`,
+              valB: `${statsB.pop.toLocaleString()} ${t.common.peopleUnit}`,
               delta: formatDelta(statsA.pop, statsB.pop),
               deltaColor:
                 statsB.pop - statsA.pop >= 0
@@ -120,14 +124,14 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                   : 'text-amber-700',
             },
             {
-              label: 'ความหนาแน่น',
-              valA: `${statsA.densityPerSqKm.toLocaleString()} /ตร.กม.`,
-              valB: `${statsB.densityPerSqKm.toLocaleString()} /ตร.กม.`,
+              label: t.compare.metricDensityShort,
+              valA: `${statsA.densityPerSqKm.toLocaleString()} ${t.compare.densityUnitShort}`,
+              valB: `${statsB.densityPerSqKm.toLocaleString()} ${t.compare.densityUnitShort}`,
               delta: formatDelta(statsA.densityPerSqKm, statsB.densityPerSqKm),
               deltaColor: 'text-zinc-600',
             },
             {
-              label: 'ย้ายเข้า (In)',
+              label: t.compare.metricInbound,
               valA: `+${statsA.entry.toLocaleString()}`,
               valB: `+${statsB.entry.toLocaleString()}`,
               delta: formatDelta(statsA.entry, statsB.entry),
@@ -137,14 +141,14 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                   : 'text-amber-700',
             },
             {
-              label: 'ย้ายออก (Out)',
+              label: t.compare.metricOutbound,
               valA: `-${statsA.exit.toLocaleString()}`,
               valB: `-${statsB.exit.toLocaleString()}`,
               delta: formatDelta(statsA.exit, statsB.exit),
               deltaColor: 'text-zinc-600',
             },
             {
-              label: 'สุทธิ (เข้า − ออก)',
+              label: t.compare.metricNetShort,
               valA: `${statsA.netFlow >= 0 ? '+' : ''}${statsA.netFlow.toLocaleString()}`,
               valB: `${statsB.netFlow >= 0 ? '+' : ''}${statsB.netFlow.toLocaleString()}`,
               delta: formatDelta(statsA.netFlow, statsB.netFlow),
@@ -154,14 +158,14 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                   : 'text-amber-700',
             },
             {
-              label: 'สัดส่วน 18–25 ปี',
+              label: t.compare.metricAge18To25Share,
               valA: `${statsA.age18to25Pct.toFixed(1)}%`,
               valB: `${statsB.age18to25Pct.toFixed(1)}%`,
               delta: `${statsB.age18to25Pct - statsA.age18to25Pct >= 0 ? '+' : ''}${(statsB.age18to25Pct - statsA.age18to25Pct).toFixed(1)} pp`,
               deltaColor: 'text-zinc-600',
             },
             {
-              label: 'ผู้สูงอายุ 60+',
+              label: t.compare.metricElderlyShort,
               valA: `${statsA.elderlyPct.toFixed(1)}%`,
               valB: `${statsB.elderlyPct.toFixed(1)}%`,
               delta: `${statsB.elderlyPct - statsA.elderlyPct >= 0 ? '+' : ''}${(statsB.elderlyPct - statsA.elderlyPct).toFixed(1)} pp`,
@@ -171,7 +175,14 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
         : [];
 
     return computedRows;
-  }, [monthlyTrend.rowsByMonth, monthA, monthB, metricFilter]);
+  }, [
+    monthlyTrend.rowsByMonth,
+    monthA,
+    monthB,
+    metricFilter,
+    t.common.peopleUnit,
+    t.compare,
+  ]);
 
   return (
     <div
@@ -188,10 +199,10 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
           onClick={cycleSnap}
           aria-label={
             snap === 'expanded'
-              ? 'ย่อหน้าต่าง'
+              ? t.sheet.collapse
               : snap === 'peek'
-                ? 'เปิดขนาดกลาง'
-                : 'ขยายหน้าต่าง'
+                ? t.sheet.medium
+                : t.sheet.expand
           }
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
@@ -200,16 +211,17 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900">
-            เทียบข้ามเดือน • ต.{district.tam_th}
+            {t.compare.monthsTitle(formatSubdistrictName(district, locale))}
           </h2>
           <p className="text-[11px] text-zinc-600">
-            อ.{district.amp_th} • {district.pro_th} (พ.ย. 67 – ต.ค. 68)
+            {formatDistrictContext(district, locale)}{' '}
+            {t.compare.monthsDateRange}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="ปิดการเปรียบเทียบข้ามเดือน"
+          aria-label={t.compare.closeCompareMonthsAriaLabel}
           className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
@@ -237,7 +249,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 htmlFor="compare-month-a"
                 className="block text-[10px] font-semibold text-zinc-600"
               >
-                เดือนหลัก (A)
+                {t.compare.monthALabel}
               </label>
               {onSelectMapMonth && (
                 <button
@@ -249,7 +261,9 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                       : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100'
                   }`}
                 >
-                  {activeMapMonth === monthA ? 'บนแผนที่' : 'ดูแผนที่'}
+                  {activeMapMonth === monthA
+                    ? t.compare.onMapBadge
+                    : t.compare.viewOnMapBtn}
                 </button>
               )}
             </div>
@@ -268,7 +282,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
             >
               {MOBILITY_MONTHS.map((m) => (
                 <option key={m} value={m}>
-                  {formatMobilityMonthTh(m)}
+                  {formatMobilityMonth(m, locale)}
                 </option>
               ))}
             </select>
@@ -279,7 +293,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                 htmlFor="compare-month-b"
                 className="block text-[10px] font-semibold text-violet-700"
               >
-                เดือนเทียบ (B)
+                {t.compare.monthBLabel}
               </label>
               {onSelectMapMonth && (
                 <button
@@ -291,7 +305,9 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
                       : 'bg-white text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100'
                   }`}
                 >
-                  {activeMapMonth === monthB ? 'บนแผนที่' : 'ดูแผนที่'}
+                  {activeMapMonth === monthB
+                    ? t.compare.onMapBadge
+                    : t.compare.viewOnMapBtn}
                 </button>
               )}
             </div>
@@ -308,7 +324,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
             >
               {MOBILITY_MONTHS.map((m) => (
                 <option key={m} value={m}>
-                  {formatMobilityMonthTh(m)}
+                  {formatMobilityMonth(m, locale)}
                 </option>
               ))}
             </select>
@@ -317,7 +333,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
 
         {monthlyTrend.loading ? (
           <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-600">
-            กำลังโหลดข้อมูลเปรียบเทียบ 12 เดือน...
+            {t.compare.loading12Months}
           </div>
         ) : rows.length > 0 ? (
           <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200/80">
@@ -338,7 +354,7 @@ const CompareMonthsCard = memo(function CompareMonthsCard({
           </div>
         ) : (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-900">
-            ไม่พบข้อมูลสำหรับเดือนที่เลือก
+            {t.compare.noMonthData}
           </div>
         )}
       </div>

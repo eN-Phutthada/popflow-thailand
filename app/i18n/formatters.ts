@@ -163,6 +163,24 @@ export function formatHourLabel(hour: number, locale: Locale): string {
   return locale === 'th' ? `${hh}:00 น.` : `${hh}:00`;
 }
 
+export function formatHourRangeLabel(hour: number, locale: Locale): string {
+  const start = String(hour).padStart(2, '0');
+  const end = String((hour + 1) % 24).padStart(2, '0');
+  return locale === 'th' ? `${start}:00 – ${end}:00 น.` : `${start}:00 – ${end}:00`;
+}
+
+export function resolveSubdistrictNameByRaw(
+  rawName: string,
+  districts: readonly Pick<GeoServerDistrictProps, 'tam_th' | 'tam_en'>[],
+  locale: Locale,
+): string {
+  if (locale !== 'en' || !rawName) return rawName;
+  const matched = districts.find(
+    (d) => d.tam_th === rawName || d.tam_en === rawName,
+  );
+  return matched?.tam_en || rawName;
+}
+
 export function getEntryExitModeLabel(
   mode: EntryExitViewMode,
   locale: Locale,

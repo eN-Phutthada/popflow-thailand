@@ -60,11 +60,11 @@ const SidebarPanel = memo(function SidebarPanel({
   return (
     <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:p-3 short:w-fit short:max-w-[calc(100vw-4rem)] short:p-1.5">
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:px-1.5 md:pb-2.5 short:mb-1 short:pb-1">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <PopFlowLogo className="h-8 w-8 shrink-0 shadow-sm md:h-9 md:w-9" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-[15px]">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">
                 PopFlow Thailand
               </span>
               <Tooltip>
@@ -83,68 +83,41 @@ const SidebarPanel = memo(function SidebarPanel({
                 </TooltipContent>
               </Tooltip>
             </div>
-            <div className="hidden text-xs text-zinc-600 md:mt-0.5 md:block short:hidden">
+            <div className="hidden truncate text-xs text-zinc-600 md:mt-0.5 md:block short:hidden">
               {t.sidebar.subtitle}
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div
-            role="group"
-            aria-label={t.sidebar.languageSwitchAriaLabel}
-            className="inline-flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 text-[10px] font-semibold ring-1 ring-zinc-200/80"
+        {onToggleMobileFilter && (
+          <button
+            type="button"
+            onClick={onToggleMobileFilter}
+            aria-expanded={mobileFilterOpen}
+            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
+              ? 'bg-zinc-900 text-white'
+              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+              }`}
           >
-            {(['th', 'en'] as const satisfies readonly Locale[]).map((code) => {
-              const active = locale === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLocale(code)}
-                  aria-pressed={active}
-                  className={`rounded-md px-1.5 py-0.5 uppercase transition-colors ${
-                    active
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  {code}
-                </button>
-              );
-            })}
-          </div>
-
-          {onToggleMobileFilter && (
-            <button
-              type="button"
-              onClick={onToggleMobileFilter}
-              aria-expanded={mobileFilterOpen}
-              className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
-                ? 'bg-zinc-900 text-white'
-                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                }`}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="h-3.5 w-3.5"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-3.5 w-3.5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3 6h18M7 12h10m-7 6h4"
-                />
-              </svg>
-              <span>{t.sidebar.filterToggle}</span>
-              {hasActiveFilter && (
-                <span className="h-2 w-2 rounded-full bg-blue-500" />
-              )}
-            </button>
-          )}
-        </div>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 6h18M7 12h10m-7 6h4"
+              />
+            </svg>
+            <span>{t.sidebar.filterToggle}</span>
+            {hasActiveFilter && (
+              <span className="h-2 w-2 rounded-full bg-blue-500" />
+            )}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5 short:grid short:grid-cols-3 short:gap-1">
@@ -202,8 +175,8 @@ const SidebarPanel = memo(function SidebarPanel({
         ))}
       </div>
 
-      {onToggleRanking && (
-        <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5 short:mt-1.5 short:pt-1.5">
+      <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5 short:mt-1.5 short:pt-1.5">
+        {onToggleRanking && (
           <button
             type="button"
             onClick={onToggleRanking}
@@ -225,10 +198,34 @@ const SidebarPanel = memo(function SidebarPanel({
                 d="M8 21h8m-4-4v4M6 4h12v5a6 6 0 0 1-12 0V4Z"
               />
             </svg>
-            <span>{t.sidebar.top10Ranking}</span>
+            <span className="truncate">{t.sidebar.top10Ranking}</span>
           </button>
+        )}
+        <div
+          role="group"
+          aria-label={t.sidebar.languageSwitchAriaLabel}
+          className="inline-flex shrink-0 items-center rounded-xl bg-zinc-100 p-0.5 text-[11px] font-semibold ring-1 ring-zinc-200/80"
+        >
+          {(['th', 'en'] as const satisfies readonly Locale[]).map((code) => {
+            const active = locale === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLocale(code)}
+                aria-pressed={active}
+                className={`rounded-[10px] px-2 py-1 uppercase transition-colors short:py-0.5 ${
+                  active
+                    ? 'bg-zinc-900 text-white shadow-xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                {code}
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       {showAbout && <DataDictionaryModal onClose={() => setShowAbout(false)} />}
     </div>

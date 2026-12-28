@@ -2,6 +2,7 @@
 
 import { memo, useState } from 'react';
 import type { HourlyTrendBar } from '../../hooks/useHourlyTrend';
+import { formatHourLabel, useLocale } from '../../i18n';
 
 interface HourlySparklineProps {
   bars: HourlyTrendBar[];
@@ -26,6 +27,7 @@ const HourlySparkline = memo(function HourlySparkline({
   loading = false,
   onSelectHour,
 }: HourlySparklineProps) {
+  const { locale, t } = useLocale();
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
   const inspectedBar =
     hoveredHour !== null
@@ -41,22 +43,24 @@ const HourlySparkline = memo(function HourlySparkline({
     <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
       <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
         <span className="font-semibold text-zinc-700">
-          แนวโน้ม 24 ชม. (คลิกสลับเวลา)
+          {t.details.hourlyTrendTitle}
         </span>
         {loading ? (
-          <span className="text-zinc-600">กำลังโหลด...</span>
+          <span className="text-zinc-600">{t.details.hourlyLoading}</span>
         ) : inspectedBar ? (
           <span className="font-semibold text-zinc-900 tabular-nums">
-            {String(inspectedBar.hour).padStart(2, '0')}:00 น. •{' '}
+            {formatHourLabel(inspectedBar.hour, locale)} •{' '}
             {formatBarValue(inspectedBar)}
           </span>
         ) : peakValue > 0 ? (
           <span className="font-semibold text-purple-800 tabular-nums">
-            พีค {String(peakHour).padStart(2, '0')}:00 น. (
-            {peakValue.toLocaleString()})
+            {t.details.hourlyPeakLabel(
+              formatHourLabel(peakHour, locale),
+              peakValue.toLocaleString(),
+            )}
           </span>
         ) : (
-          <span className="text-zinc-600">ไม่มีข้อมูลรายชั่วโมง</span>
+          <span className="text-zinc-600">{t.details.hourlyNoData}</span>
         )}
       </div>
       {subtitle && (
@@ -100,6 +104,7 @@ const HourlySparkline = memo(function HourlySparkline({
                     : 'bg-zinc-200/80';
 
             const labelVal = formatBarValue(bar);
+            const hourText = formatHourLabel(bar.hour, locale);
             return (
               <button
                 key={bar.hour}
@@ -107,8 +112,8 @@ const HourlySparkline = memo(function HourlySparkline({
                 onClick={() => onSelectHour?.(bar.hour)}
                 onMouseEnter={() => setHoveredHour(bar.hour)}
                 onFocus={() => setHoveredHour(bar.hour)}
-                aria-label={`${String(bar.hour).padStart(2, '0')}:00 น. ${labelVal}`}
-                title={`${String(bar.hour).padStart(2, '0')}:00 น. : ${labelVal}`}
+                aria-label={`${hourText} ${labelVal}`}
+                title={`${hourText} : ${labelVal}`}
                 className="group flex h-full flex-1 cursor-pointer items-end focus:outline-none"
               >
                 <span

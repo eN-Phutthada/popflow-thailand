@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useLocale } from '../i18n';
 
 interface DataDictionaryModalProps {
   open?: boolean;
@@ -19,6 +20,9 @@ export default function DataDictionaryModal({
   open = true,
   onClose,
 }: DataDictionaryModalProps) {
+  const { t } = useLocale();
+  const dd = t.dataDictionary;
+
   return (
     <Dialog
       open={open}
@@ -33,16 +37,16 @@ export default function DataDictionaryModal({
         <DialogHeader className="flex-row items-start justify-between gap-2 border-b border-zinc-200 pb-3 text-left">
           <div className="space-y-0.5">
             <DialogTitle className="text-base font-bold text-zinc-900">
-              แหล่งที่มาและคำอธิบายข้อมูล
+              {dd.title}
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-600">
-              PopFlow Thailand — เชียงใหม่, ลำพูน, ร้อยเอ็ด
+              {dd.subtitle}
             </DialogDescription>
           </div>
           <DialogClose asChild>
             <button
               type="button"
-              aria-label="ปิดหน้าต่างข้อมูล"
+              aria-label={dd.closeAriaLabel}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -53,46 +57,41 @@ export default function DataDictionaryModal({
         <div className="mt-3.5 space-y-3 text-xs leading-relaxed text-zinc-700">
           <div className="rounded-lg bg-zinc-50 p-3">
             <div className="font-semibold text-zinc-900">
-              1. จำนวนประชากรในพื้นที่รายตำบล
+              {dd.section1Title}
             </div>
             <p className="mt-0.5 text-zinc-600">
-              รวมกลุ่มคนที่อยู่ในพื้นที่จริง ณ เดือนที่เลือก (พ.ย. 67 – ต.ค. 68):{' '}
-              <strong>ไม่ย้ายถิ่น + ย้ายเข้า + ย้ายในเขต</strong> จำแนกเพศ, 6 ช่วงอายุ
-              (&lt;18, 18–25, 26–35, 36–45, 46–60, 60+ ปี) และ 4 ระดับกำลังซื้อ
-              (สูงมาก, สูง, ปานกลาง, ต่ำ) ครอบคลุมจังหวัดเชียงใหม่และร้อยเอ็ด
+              {dd.section1BodyBefore}
+              <strong>{dd.section1BodyStrong}</strong>
+              {dd.section1BodyAfter}
             </p>
           </div>
 
           <div className="rounded-lg bg-zinc-50 p-3">
             <div className="font-semibold text-zinc-900">
-              2. ความหนาแน่นระดับพิกัด (Grid 100 ม.)
+              {dd.section2Title}
             </div>
             <p className="mt-0.5 text-zinc-600">
-              ข้อมูลความหนาแน่นระดับพิกัดรายชั่วโมง (00:00–23:00 น.) ประจำเดือน ต.ค.
-              2568 สำหรับจังหวัดลำพูน แสดงจุดพิกัดจริงราย 100 ม. (จุดที่มีผู้ใช้งาน{' '}
-              <strong>&lt; 30 คน</strong>{' '}
-              จะแสดงเป็นจุดเทาจางเมื่อซูมใกล้และปกปิดข้อมูลย่อยเพื่อความเป็นส่วนตัว)
+              {dd.section2BodyBefore}
+              <strong>{dd.section2BodyStrong}</strong>
+              {dd.section2BodyAfter}
             </p>
           </div>
 
           <div className="rounded-lg bg-zinc-50 p-3">
             <div className="font-semibold text-zinc-900">
-              3. เส้นทางการเดินทางต้นทาง–ปลายทาง
+              {dd.section3Title}
             </div>
-            <p className="mt-0.5 text-zinc-600">
-              ข้อมูลปริมาณการเดินทางระหว่างคู่พื้นที่รายวัน (1–30 ก.ย. 2568) และรายชั่วโมง
-              พร้อมระยะทางและเวลาเฉลี่ย ครอบคลุมทั้งเชียงใหม่ ลำพูน และร้อยเอ็ด
-            </p>
+            <p className="mt-0.5 text-zinc-600">{dd.section3Body}</p>
           </div>
 
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
             <div className="font-semibold text-emerald-950">
-              4. เข้า–ออกเขตและการย้ายถิ่นรายตำบล
+              {dd.section4Title}
             </div>
             <p className="mt-0.5 text-emerald-900/90">
-              ค่าเริ่มต้นแสดงส่วนต่างระหว่างกลุ่มย้ายเข้ากับกลุ่มย้ายออก
-              ในเดือนที่เลือก และสามารถสลับดูแยกเฉพาะ{' '}
-              <strong>ย้ายเข้า, ย้ายในเขต, ย้ายออก, ไม่ย้ายถิ่น</strong> ได้ในเมนูนี้
+              {dd.section4BodyBefore}
+              <strong>{dd.section4BodyStrong}</strong>
+              {dd.section4BodyAfter}
             </p>
           </div>
         </div>

@@ -2,7 +2,7 @@
 
 import { memo, useId, useMemo, useState } from 'react';
 import type { MonthlyTrendBar } from '../../hooks/useMonthlyTrend';
-import { formatMobilityMonthTh } from '../../utils/dataSources';
+import { formatMobilityMonth, useLocale } from '../../i18n';
 
 interface MonthlySparklineProps {
   bars: MonthlyTrendBar[];
@@ -23,6 +23,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
   loading = false,
   onSelectMonth,
 }: MonthlySparklineProps) {
+  const { locale, t } = useLocale();
   const gradId = useId();
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
   const inspected =
@@ -77,21 +78,22 @@ const MonthlySparkline = memo(function MonthlySparkline({
     <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
       <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px]">
         <span className="font-semibold text-zinc-700">
-          แนวโน้ม 12 เดือน (คลิกสลับเดือน)
+          {t.details.monthlyTrendTitle}
         </span>
         {loading ? (
-          <span className="text-zinc-600">กำลังโหลด...</span>
+          <span className="text-zinc-600">{t.details.hourlyLoading}</span>
         ) : inspected ? (
           <span className="font-semibold text-zinc-900 tabular-nums">
-            {inspected.labelTh} • {inspected.count.toLocaleString()} คน
+            {formatMobilityMonth(inspected.month, locale)} •{' '}
+            {inspected.count.toLocaleString()} {t.common.peopleUnit}
           </span>
         ) : peakValue > 0 ? (
           <span className="font-medium text-violet-700 tabular-nums">
-            {minVal.toLocaleString()}–{peakValue.toLocaleString()} (พีค{' '}
-            {formatMobilityMonthTh(peakMonth)})
+            {minVal.toLocaleString()}–{peakValue.toLocaleString()}{' '}
+            {t.details.monthlyPeakSuffix(formatMobilityMonth(peakMonth, locale))}
           </span>
         ) : (
-          <span className="text-zinc-600">ไม่มีข้อมูลรายเดือน</span>
+          <span className="text-zinc-600">{t.details.monthlyNoData}</span>
         )}
       </div>
 
@@ -135,6 +137,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
               const leftPct = (pt.x / W) * 100;
               const topPct = (pt.y / H) * 100;
 
+              const monthLabel = formatMobilityMonth(pt.month, locale);
               return (
                 <button
                   key={pt.month}
@@ -142,8 +145,8 @@ const MonthlySparkline = memo(function MonthlySparkline({
                   onClick={() => onSelectMonth?.(pt.month)}
                   onMouseEnter={() => setHoveredMonth(pt.month)}
                   onFocus={() => setHoveredMonth(pt.month)}
-                  aria-label={`${pt.labelTh} ${pt.count.toLocaleString()} คน`}
-                  title={`${pt.labelTh} : ${pt.count.toLocaleString()} คน`}
+                  aria-label={`${monthLabel} ${pt.count.toLocaleString()} ${t.common.peopleUnit}`}
+                  title={`${monthLabel} : ${pt.count.toLocaleString()} ${t.common.peopleUnit}`}
                   style={{ left: `${leftPct}%`, top: `${topPct}%` }}
                   className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer p-1.5 focus:outline-none"
                 >
@@ -164,10 +167,10 @@ const MonthlySparkline = memo(function MonthlySparkline({
       )}
 
       <div className="mt-0.5 flex justify-between text-[9px] font-medium text-zinc-600 tabular-nums">
-        <span>พ.ย. 67</span>
-        <span>มี.ค. 68</span>
-        <span>ก.ค. 68</span>
-        <span>ต.ค. 68</span>
+        <span>{formatMobilityMonth('Nov-24', locale)}</span>
+        <span>{formatMobilityMonth('Mar-25', locale)}</span>
+        <span>{formatMobilityMonth('Jul-25', locale)}</span>
+        <span>{formatMobilityMonth('Oct-25', locale)}</span>
       </div>
     </div>
   );

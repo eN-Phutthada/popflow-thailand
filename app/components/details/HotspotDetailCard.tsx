@@ -14,12 +14,14 @@ import {
 
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useHourlyTrend } from '../../hooks/useHourlyTrend';
-import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import {
-  DEFAULT_MOBILITY_SLICE,
-  formatMobilityMonthTh,
-  formatMobilityProvinceTh,
-} from '../../utils/dataSources';
+  formatMobilityMonth,
+  formatProvinceFromRaw,
+  formatSubdistrictName,
+  useLocale,
+} from '../../i18n';
+import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
+import { DEFAULT_MOBILITY_SLICE } from '../../utils/dataSources';
 import type { HotspotProps } from '../../utils/geoserver';
 import CloseIcon from './CloseIcon';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
@@ -56,6 +58,7 @@ export default function HotspotDetailCard({
   onClose,
   onSelectDistrict,
 }: HotspotDetailCardProps) {
+  const { locale, t } = useLocale();
   const {
     sheetRef,
     snap,
@@ -66,12 +69,24 @@ export default function HotspotDetailCard({
   } = useBottomSheetDrag({ onClose });
 
   const title =
+    (locale === 'en' ? matchedDistrict?.amp_en : hotspot.amp_th) ??
     hotspot.amp_th ??
     (matchedDistrict
-      ? `จุดพิกัด 100 ม. • ต.${matchedDistrict.tam_th}`
-      : `จุดพิกัด 100 ม. (${Number(hotspot.lat).toFixed(4)}, ${Number(hotspot.lng).toFixed(4)})`);
-  const provinceText = formatMobilityProvinceTh(
-    hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN',
+      ? t.details.hotspotFallbackWithDistrict(
+          formatSubdistrictName(matchedDistrict, locale),
+        )
+      : t.map.hotspotFallbackName(
+          Number(hotspot.lat).toFixed(4),
+          Number(hotspot.lng).toFixed(4),
+        ));
+  const provinceText =
+    locale === 'en'
+      ? matchedDistrict?.pro_en ||
+        formatProvinceFromRaw(hotspot.province ?? hotspot.pro_th ?? 'LAMPHUN', 'en')
+      : formatProvinceFromRaw(hotspot.pro_th ?? hotspot.province ?? 'LAMPHUN', 'th');
+  const monthLabel = formatMobilityMonth(
+    hotspot.month ?? DEFAULT_MOBILITY_SLICE.densityMonth,
+    locale,
   );
   const hourlyTrend = useHourlyTrend({
     kind: 'hotspot',
@@ -96,10 +111,10 @@ export default function HotspotDetailCard({
           onClick={cycleSnap}
           aria-label={
             snap === 'expanded'
-              ? 'ย่อหน้าต่าง'
+              ? t.sheet.collapse
               : snap === 'peek'
-                ? 'เปิดขนาดกลาง'
-                : 'ขยายหน้าต่าง'
+                ? t.sheet.medium
+                : t.sheet.expand
           }
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
@@ -110,7 +125,9 @@ export default function HotspotDetailCard({
             {title}
           </h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-600">
-            <span>{provinceText} • ความหนาแน่นระดับ Grid สะสมรายเดือน</span>
+            <span>
+              {provinceText} • {t.details.hotspotSubtitleSuffix}
+            </span>
           </div>
         </div>
         <Button
@@ -118,7 +135,7 @@ export default function HotspotDetailCard({
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
-          aria-label="ปิดรายละเอียดจุดพิกัด"
+          aria-label={t.details.closeHotspotAriaLabel}
           className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
@@ -183,7 +200,7 @@ export default function HotspotDetailCard({
                   variant="secondary"
                   className="h-6 shrink-0 rounded-md bg-zinc-200/80 px-1.5 font-mono text-[10px] font-semibold text-zinc-800 tabular-nums"
                 >
-                  จุด {selectedIdx + 1}/{total}
+                  {t.details.overlappingHotspotBadge(selectedIdx + 1, total)}
                 </Badge>
                 <Select
                   value={String(selectedIdx)}
@@ -194,7 +211,7 @@ export default function HotspotDetailCard({
                 >
                   <SelectTrigger
                     size="sm"
-                    aria-label="เลือกจุดพิกัดที่ซ้อนทับ"
+                    aria-label={t.details.overlappingHotspotSelectAriaLabel}
                     className="h-6 min-w-0 flex-1 border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-900 *:data-[slot=select-value]:w-full"
                   >
                     <SelectValue />
@@ -214,7 +231,7 @@ export default function HotspotDetailCard({
                             {idx + 1}. {formatLabel(item)}
                           </span>
                           <span className="shrink-0 font-mono text-[11px] font-semibold text-zinc-900 tabular-nums">
-                            {formatDensity(item)} คน
+                            {formatDensity(item)} {t.common.peopleUnit}
                           </span>
                         </span>
                       </SelectItem>
@@ -225,7 +242,7 @@ export default function HotspotDetailCard({
                   type="button"
                   variant="outline"
                   size="icon-xs"
-                  aria-label="จุดซ้อนทับก่อนหน้า"
+                  aria-label={t.details.overlappingHotspotPrevAriaLabel}
                   onClick={() =>
                     onSelectOverlappingHotspot(
                       overlappingHotspots[(selectedIdx - 1 + total) % total],
@@ -239,7 +256,7 @@ export default function HotspotDetailCard({
                   type="button"
                   variant="outline"
                   size="icon-xs"
-                  aria-label="จุดซ้อนทับถัดไป"
+                  aria-label={t.details.overlappingHotspotNextAriaLabel}
                   onClick={() =>
                     onSelectOverlappingHotspot(
                       overlappingHotspots[(selectedIdx + 1) % total],
@@ -256,8 +273,8 @@ export default function HotspotDetailCard({
           <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600">
             <span>
               {isDemographicFiltered
-                ? 'จำนวนผู้ใช้งานสะสม (ตามตัวกรอง)'
-                : 'จำนวนผู้ใช้งานสะสม (ต.ค. 68)'}
+                ? t.details.hotspotCumulativeFiltered
+                : t.details.hotspotCumulativeMonth(monthLabel)}
             </span>
             <span className="font-mono text-[11px] font-medium text-zinc-600">
               {Number(hotspot.lat).toFixed(5)}, {Number(hotspot.lng).toFixed(5)}
@@ -265,36 +282,41 @@ export default function HotspotDetailCard({
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
             {Number(hotspot.raw_density ?? hotspot.density) === 0
-              ? '< 30 คน'
-              : `${Number(hotspot.density).toLocaleString()} คน`}
+              ? `< 30 ${t.common.peopleUnit}`
+              : `${Number(hotspot.density).toLocaleString()} ${t.common.peopleUnit}`}
             {isDemographicFiltered &&
               hotspot.raw_density !== undefined &&
               Number(hotspot.raw_density) > 0 && (
                 <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
-                  (ยอดเต็ม {Number(hotspot.raw_density).toLocaleString()})
+                  {t.details.fullTotalLabel(
+                    Number(hotspot.raw_density).toLocaleString(),
+                  )}
                 </span>
               )}
           </div>
           {Number(hotspot.raw_density ?? hotspot.density) === 0 && (
             <div className="mt-1 text-[11px] text-zinc-600">
-              ข้อมูลย่อยถูกปกปิดเพื่อความเป็นส่วนตัว (&lt; 30 คน)
+              {t.details.hotspotSuppressedNotice}
             </div>
           )}
           {Number(hotspot.density) > 0 && (
             <div className="mt-0.5 text-[11px] font-medium text-zinc-600 tabular-nums">
-              เฉลี่ย ~{Math.round(Number(hotspot.density) / 31).toLocaleString()} คน/วัน
+              {t.details.hotspotDailyAverage(
+                Math.round(Number(hotspot.density) / 31).toLocaleString(),
+              )}
             </div>
           )}
           {missingInSlice ? (
             <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
-              ไม่พบข้อมูลจุดพิกัดนี้ในชั่วโมงที่เลือก (แสดงข้อมูลล่าสุดก่อนหน้า)
+              {t.details.hotspotMissingInHourNotice}
             </div>
           ) : (
             minDensityThreshold > 0 &&
             Number(hotspot.density) < minDensityThreshold && (
               <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
-                จุดนี้ถูกซ่อนจากแผนที่เนื่องจากต่ำกว่าเกณฑ์ขั้นต่ำ (
-                {minDensityThreshold.toLocaleString()} คน)
+                {t.details.hotspotHiddenBelowMin(
+                  minDensityThreshold.toLocaleString(),
+                )}
               </div>
             )
           )}
@@ -306,7 +328,7 @@ export default function HotspotDetailCard({
           peakHour={hourlyTrend.peakHour}
           peakValue={hourlyTrend.peakValue}
           maxValue={hourlyTrend.maxValue}
-          unit="คน"
+          unit={t.common.peopleUnit}
           loading={hourlyTrend.loading}
           onSelectHour={onSelectHour}
         />
@@ -320,15 +342,16 @@ export default function HotspotDetailCard({
             onClick={() => onSelectDistrict(matchedDistrict)}
             className="w-full bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-700"
           >
-            ดูข้อมูลตำบล {matchedDistrict.tam_th}
+            {t.details.hotspotViewSubdistrictBtn(
+              locale === 'en'
+                ? matchedDistrict.tam_en || matchedDistrict.tam_th
+                : matchedDistrict.tam_th,
+            )}
           </Button>
         )}
 
         <p className="border-t border-zinc-200 pt-1 text-[11px] text-zinc-600">
-          ที่มา: ข้อมูลความหนาแน่นระดับพิกัด •{' '}
-          {formatMobilityMonthTh(
-            hotspot.month ?? DEFAULT_MOBILITY_SLICE.densityMonth,
-          )}
+          {t.details.hotspotSourcePrefix} • {monthLabel}
         </p>
       </div>
     </Card>

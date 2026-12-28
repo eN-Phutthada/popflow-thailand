@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '../../i18n';
 import type { DemographicFilter } from '../../types/geo';
 import {
   getFilterRatio,
@@ -16,6 +17,7 @@ export default function DemographicBreakdownSection({
   data,
   filter,
 }: DemographicBreakdownSectionProps) {
+  const { t } = useLocale();
   const isFiltered = Boolean(filter && !isFullDemographicFilter(filter));
   const { genderRatio, ageRatio, affordabilityRatio } = filter
     ? getFilterRatio(data, filter)
@@ -49,37 +51,37 @@ export default function DemographicBreakdownSection({
 
   const ageRaw = [
     {
-      label: '< 18 ปี',
+      label: t.filters.ageUnder18,
       enabled: filter ? filter.ageLessthan18 : true,
       pctProp: data.age_lessthan_18_percent,
       count: Number(data.age_lessthan_18 ?? 0),
     },
     {
-      label: '18–25 ปี',
+      label: t.filters.age18To25,
       enabled: filter ? filter.age18To25 : true,
       pctProp: data.age_18to25_percent,
       count: Number(data.age_18to25 ?? 0),
     },
     {
-      label: '26–35 ปี',
+      label: t.filters.age26To35,
       enabled: filter ? filter.age26To35 : true,
       pctProp: data.age_26to35_percent,
       count: Number(data.age_26to35 ?? 0),
     },
     {
-      label: '36–45 ปี',
+      label: t.filters.age36To45,
       enabled: filter ? filter.age36To45 : true,
       pctProp: data.age_36to45_percent,
       count: Number(data.age_36to45 ?? 0),
     },
     {
-      label: '46–60 ปี',
+      label: t.filters.age46To60,
       enabled: filter ? filter.age46To60 : true,
       pctProp: data.age_46to60_percent,
       count: Number(data.age_46to60 ?? 0),
     },
     {
-      label: '60+ ปี',
+      label: t.filters.ageOver60,
       enabled: filter ? filter.ageMorethan60 : true,
       pctProp: data.age_morethan_60_percent,
       count: Number(data.age_morethan_60 ?? 0),
@@ -107,25 +109,25 @@ export default function DemographicBreakdownSection({
 
   const affRaw = [
     {
-      label: 'สูงมาก',
+      label: t.filters.affVeryHigh,
       enabled: filter ? filter.affVeryHigh : true,
       pctProp: data.affordability_veryhigh_percent,
       count: Number(data.affordability_veryhigh ?? 0),
     },
     {
-      label: 'สูง',
+      label: t.filters.affHigh,
       enabled: filter ? filter.affHigh : true,
       pctProp: data.affordability_high_percent,
       count: Number(data.affordability_high ?? 0),
     },
     {
-      label: 'ปานกลาง',
+      label: t.filters.affMedium,
       enabled: filter ? filter.affMedium : true,
       pctProp: data.affordability_medium_percent,
       count: Number(data.affordability_medium ?? 0),
     },
     {
-      label: 'ต่ำ',
+      label: t.filters.affLow,
       enabled: filter ? filter.affLow : true,
       pctProp: data.affordability_low_percent,
       count: Number(data.affordability_low ?? 0),
@@ -163,7 +165,7 @@ export default function DemographicBreakdownSection({
       {hasGender && (
         <div>
           <div className="mb-1 flex items-center justify-between font-semibold text-zinc-700">
-            <span>สัดส่วนเพศ</span>
+            <span>{t.details.genderShareTitle}</span>
           </div>
           <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-rose-400">
             <div
@@ -178,28 +180,28 @@ export default function DemographicBreakdownSection({
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-sky-600" />
-                  ชาย
+                  {t.filters.male}
                 </span>
                 <span className="font-medium tabular-nums">
                   {malePct.toFixed(2)}%
                 </span>
               </div>
               <div className="font-semibold tabular-nums">
-                {maleCount.toLocaleString()} คน
+                {maleCount.toLocaleString()} {t.common.peopleUnit}
               </div>
             </div>
             <div className="rounded-lg bg-zinc-50 px-2.5 py-0.5 text-zinc-900 ring-1 ring-zinc-200/70">
               <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-rose-400" />
-                  หญิง
+                  {t.filters.female}
                 </span>
                 <span className="font-medium tabular-nums">
                   {femalePct.toFixed(2)}%
                 </span>
               </div>
               <div className="font-semibold tabular-nums">
-                {femaleCount.toLocaleString()} คน
+                {femaleCount.toLocaleString()} {t.common.peopleUnit}
               </div>
             </div>
           </div>
@@ -209,7 +211,7 @@ export default function DemographicBreakdownSection({
       {maxAgePct > 0 && (
         <div className="border-t border-zinc-100 pt-2">
           <div className="mb-1 font-semibold text-zinc-700">
-            ช่วงอายุ (6 ช่วง)
+            {t.details.ageGroupsTitle}
           </div>
           <div className="grid grid-cols-2 gap-1">
             {ageItems.map((age) => {
@@ -236,7 +238,7 @@ export default function DemographicBreakdownSection({
                     </span>
                   </div>
                   <div className="text-xs font-semibold text-zinc-900 tabular-nums">
-                    {age.count.toLocaleString()} คน
+                    {age.count.toLocaleString()} {t.common.peopleUnit}
                   </div>
                   <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
                     <div
@@ -257,7 +259,9 @@ export default function DemographicBreakdownSection({
 
       {maxAffPct > 0 && (
         <div className="border-t border-zinc-100 pt-2">
-          <div className="mb-1 font-semibold text-zinc-700">ระดับกำลังซื้อ</div>
+          <div className="mb-1 font-semibold text-zinc-700">
+            {t.details.affordabilityTitle}
+          </div>
           <div className="grid grid-cols-2 gap-1">
             {affItems.map((aff) => {
               const isTop = aff.pct === maxAffPct;
@@ -281,7 +285,7 @@ export default function DemographicBreakdownSection({
                     </span>
                   </div>
                   <div className="font-semibold text-zinc-900 tabular-nums">
-                    {aff.count.toLocaleString()} คน
+                    {aff.count.toLocaleString()} {t.common.peopleUnit}
                   </div>
                 </div>
               );

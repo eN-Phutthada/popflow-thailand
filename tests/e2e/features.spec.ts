@@ -847,4 +847,238 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       );
     }
   });
+
+  test('switches TH <-> EN live without reloading the map and translates shell, search, cards, ranking, and modal', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const pageErrors: string[] = [];
+    const hydrationWarnings: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+    page.on('console', (msg) => {
+      if (/hydrat|did not match/i.test(msg.text())) {
+        hydrationWarnings.push(msg.text());
+      }
+    });
+
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    // Mark the live WebGL canvas so we can prove language switching never remounts MapLibre
+    await page.locator('canvas').first().evaluate((el) => {
+      el.setAttribute('data-e2e-map-instance', 'alive');
+    });
+
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('สุเทพ');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'ต.สุเทพ' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+
+    // Switch TH -> EN live
+    await page
+      .getByRole('group', { name: 'สลับภาษา' })
+      .getByRole('button', { name: 'en', exact: true })
+      .click();
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle(/Population & Mobility Map/);
+    await expect(page.locator('canvas').first()).toHaveAttribute(
+      'data-e2e-map-instance',
+      'alive',
+    );
+
+    // Brand title must not truncate on Desktop
+    const brandTruncated = await page
+      .getByText('PopFlow Thailand', { exact: true })
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(brandTruncated).toBe(false);
+
+    // Shell, Legend, and open DistrictDetailCard translate immediately
+    await expect(page.getByText('Search & Filters')).toBeVisible();
+    await expect(page.getByText('Present Population (people)')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Suthep' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Compare Subdistrict →' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Compare Months →' }),
+    ).toBeVisible();
+
+    // Data Dictionary modal translates in EN
+    await page.getByRole('button', { name: 'About data and sources' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Data Sources & Dictionary' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close data dictionary' }).click();
+
+    // RankingPanel translates in EN
+    await page.getByRole('button', { name: 'Top 10 Ranking' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }).locator('..').getByText('Chiang Mai'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close Top 10 ranking' }).click();
+
+    // Travel tab & Legend time controls translate in EN
+    const odRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.ok(),
+    );
+    await page.getByRole('button', { name: /2\. Travel Flows/ }).click();
+    await odRes;
+    await expect(page.getByText('Travel Density (trips/hr)')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Play 24-hour Time-Lapse' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('combobox', { name: 'Select data hour' }),
+    ).toContainText('08:00');
+
+    // Switch EN -> TH live without remounting the map
+    await page
+      .getByRole('group', { name: 'Switch language' })
+      .getByRole('button', { name: 'th', exact: true })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+    await expect(page.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+    await expect(page.locator('canvas').first()).toHaveAttribute(
+      'data-e2e-map-instance',
+      'alive',
+    );
+    expect(pageErrors).toEqual([]);
+    expect(hydrationWarnings).toEqual([]);
+  });
+
+  test('keeps EN layout overlap-free on Mobile Portrait (390x844) and short Landscape (667x375)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    // 1. Mobile Portrait (390x844) in English via ?lang=en
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?lang=en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    const portraitLegend = await page
+      .getByText('Present Population (people)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const portraitBasemap = await page
+      .getByText('Basemap', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    expect(portraitLegend).not.toBeNull();
+    expect(portraitBasemap).not.toBeNull();
+    if (portraitLegend && portraitBasemap) {
+      expect(portraitBasemap.y + portraitBasemap.height).toBeLessThanOrEqual(
+        portraitLegend.y - 2,
+      );
+    }
+
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('button', { name: 'More filters' }).click();
+
+    const portraitFilter = await page
+      .getByText('Search & Filters')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const portraitSecondary = await page
+      .getByText('More Filters', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    expect(portraitFilter).not.toBeNull();
+    expect(portraitSecondary).not.toBeNull();
+    if (portraitFilter && portraitSecondary && portraitLegend) {
+      expect(portraitFilter.x + portraitFilter.width).toBeLessThanOrEqual(390);
+      expect(portraitSecondary.x + portraitSecondary.width).toBeLessThanOrEqual(
+        390,
+      );
+      expect(
+        portraitSecondary.y + portraitSecondary.height,
+      ).toBeLessThanOrEqual(portraitLegend.y + 1);
+    }
+
+    // 2. Short Landscape (667x375) in English — Travel Time-Lapse + Filters
+    await page.setViewportSize({ width: 667, height: 375 });
+    const odRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_od_trips') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.getByRole('button', { name: /2\. Travel/ }).click();
+    await odRes;
+
+    const shortLegend = await page
+      .getByText('Travel Density (trips/hr)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    expect(shortLegend).not.toBeNull();
+    if (shortLegend) {
+      expect(shortLegend.y + shortLegend.height).toBeLessThanOrEqual(375);
+    }
+
+    // Verify 2-digit ticks remain cleanly separated on 667x375 in EN
+    const enTicks = ['00:00', '06:00', '12:00', '18:00', '23:00'].map((t) =>
+      page.getByRole('button', { name: `Jump to ${t}` }),
+    );
+    const tickBoxes = [];
+    for (const btn of enTicks) {
+      const box = await btn.boundingBox();
+      expect(box).not.toBeNull();
+      tickBoxes.push(box!);
+    }
+    for (let i = 0; i < tickBoxes.length - 1; i++) {
+      expect(tickBoxes[i].x + tickBoxes[i].width).toBeLessThanOrEqual(
+        tickBoxes[i + 1].x - 4,
+      );
+    }
+
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('button', { name: 'More filters' }).click();
+
+    const shortFilter = await page
+      .getByText('Search & Filters')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const shortSecondary = await page
+      .getByText('More Filters', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .boundingBox();
+    const shortPlay = await page
+      .getByRole('button', { name: 'Play 24-hour Time-Lapse' })
+      .boundingBox();
+
+    expect(shortFilter).not.toBeNull();
+    expect(shortSecondary).not.toBeNull();
+    expect(shortPlay).not.toBeNull();
+    if (shortFilter && shortSecondary && shortPlay && shortLegend) {
+      expect(shortFilter.y + shortFilter.height).toBeLessThanOrEqual(375);
+      expect(shortSecondary.y + shortSecondary.height).toBeLessThanOrEqual(375);
+      expect(shortSecondary.y + shortSecondary.height).toBeLessThanOrEqual(
+        shortPlay.y + 1,
+      );
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
 });

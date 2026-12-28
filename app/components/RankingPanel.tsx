@@ -6,6 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
+import {
+  formatDistrictContext,
+  formatHourRangeLabel,
+  formatSubdistrictName,
+  getEntryExitModeLabel,
+  resolveSubdistrictNameByRaw,
+  useLocale,
+} from '../i18n';
 import type {
   DemographicFilter,
   EntryExitViewMode,
@@ -13,7 +21,6 @@ import type {
   MenuTab,
   TravelRouteStats,
 } from '../types/geo';
-import { ENTRY_EXIT_MODE_LABELS } from '../utils/dataSources';
 import type { HotspotProps } from '../utils/geoserver';
 import {
   computeEntryExitByGender,
@@ -51,6 +58,7 @@ const RankingPanel = memo(function RankingPanel({
   onSelectHotspot,
   onClose,
 }: RankingPanelProps) {
+  const { locale, t } = useLocale();
   const isCirclesMode = activeTab === 'density' && densityViewMode === 'circles';
   const isTimeMode = activeTab === 'travel' || isCirclesMode;
   const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
@@ -143,10 +151,10 @@ const RankingPanel = memo(function RankingPanel({
           onClick={cycleSnap}
           aria-label={
             snap === 'expanded'
-              ? 'ย่อหน้าต่าง'
+              ? t.sheet.collapse
               : snap === 'peek'
-                ? 'เปิดขนาดกลาง'
-                : 'ขยายหน้าต่าง'
+                ? t.sheet.medium
+                : t.sheet.expand
           }
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
@@ -155,14 +163,16 @@ const RankingPanel = memo(function RankingPanel({
         <div>
           <h2 className="text-sm font-bold text-zinc-900 md:text-base">
             {activeTab === 'travel'
-              ? 'Top 10 เส้นทางหนาแน่นสุด'
+              ? t.ranking.travelTitle
               : activeTab === 'entry-exit'
                 ? isNetFlow
-                  ? 'Top 10 ย้ายเข้า–ออกสุทธิรายตำบล'
-                  : `Top 10 ${ENTRY_EXIT_MODE_LABELS[entryExitMode]}`
+                  ? t.ranking.netFlowTitle
+                  : t.ranking.entryExitTitle(
+                      getEntryExitModeLabel(entryExitMode, locale),
+                    )
                 : isCirclesMode
-                  ? 'Top 10 จุดพิกัดหนาแน่นสุด'
-                  : 'Top 10 ตำบลยอดสูงสุด'}
+                  ? t.ranking.hotspotsTitle
+                  : t.ranking.districtsTitle}
           </h2>
           <p className="text-xs text-zinc-600">{selectedProvinceLabel}</p>
         </div>
@@ -171,7 +181,7 @@ const RankingPanel = memo(function RankingPanel({
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
-          aria-label="ปิดอันดับ Top 10"
+          aria-label={t.ranking.closeAriaLabel}
           className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <X className="h-4 w-4" />
@@ -189,13 +199,13 @@ const RankingPanel = memo(function RankingPanel({
               value="inflow"
               className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-emerald-600 data-active:text-white data-active:shadow-sm"
             >
-              เข้าสุทธิ (+)
+              {t.ranking.inflowTab}
             </TabsTrigger>
             <TabsTrigger
               value="outflow"
               className="rounded-md py-1.5 text-xs font-semibold text-zinc-600 data-active:bg-amber-600 data-active:text-white data-active:shadow-sm"
             >
-              ออกสุทธิ (–)
+              {t.ranking.outflowTab}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -205,7 +215,7 @@ const RankingPanel = memo(function RankingPanel({
         {isCirclesMode ? (
           loadingHotspotsRanking ? (
             <div className="rounded-lg bg-zinc-50 p-4 text-center text-xs text-zinc-600">
-              กำลังโหลดอันดับจุดพิกัด...
+              {t.ranking.loadingHotspots}
             </div>
           ) : topHotspots.length > 0 ? (
             topHotspots.map((h, idx) => {
@@ -214,6 +224,17 @@ const RankingPanel = memo(function RankingPanel({
                 4,
                 Math.round((val / maxHotspotDensity) * 100),
               );
+              const matchedDist = h.tam_code
+                ? districts.find((d) => d.tam_code === h.tam_code)
+                : undefined;
+              const hotspotName =
+                (locale === 'en' ? matchedDist?.amp_en : h.amp_th) ??
+                h.amp_th ??
+                t.ranking.hotspotFallbackLabel(
+                  idx + 1,
+                  h.lat.toFixed(4),
+                  h.lng.toFixed(4),
+                );
               return (
                 <button
                   key={`${idx}-${h.lat}-${h.lng}`}
@@ -226,8 +247,7 @@ const RankingPanel = memo(function RankingPanel({
                       <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-600">
                         #{idx + 1}
                       </span>
-                      {h.amp_th ??
-                        `จุดที่ ${idx + 1} (${h.lat.toFixed(4)}, ${h.lng.toFixed(4)})`}
+                      {hotspotName}
                     </span>
                     <span className="shrink-0 font-bold text-violet-700 tabular-nums">
                       {val.toLocaleString()}
@@ -251,7 +271,7 @@ const RankingPanel = memo(function RankingPanel({
             })
           ) : (
             <div className="rounded-lg bg-zinc-50 p-3 text-center text-xs text-zinc-600">
-              ไม่มีข้อมูลจุดพิกัดสำหรับจังหวัด/ตัวกรองนี้
+              {t.ranking.noHotspots}
             </div>
           )
         ) : activeTab === 'travel' ? (
@@ -275,10 +295,22 @@ const RankingPanel = memo(function RankingPanel({
                   </span>
                   <div className="min-w-0">
                     <div className="truncate font-semibold text-zinc-900">
-                      {route.fromName} → {route.toName}
+                      {resolveSubdistrictNameByRaw(
+                        route.fromName,
+                        districts,
+                        locale,
+                      )}{' '}
+                      →{' '}
+                      {resolveSubdistrictNameByRaw(
+                        route.toName,
+                        districts,
+                        locale,
+                      )}
                     </div>
                     <div className="truncate text-[10px] text-zinc-600">
-                      {route.peakHour}
+                      {route.hour !== undefined
+                        ? formatHourRangeLabel(route.hour, locale)
+                        : route.peakHour}
                     </div>
                   </div>
                 </div>
@@ -289,7 +321,7 @@ const RankingPanel = memo(function RankingPanel({
             ))
           ) : (
             <p className="py-4 text-center text-xs text-zinc-600">
-              ไม่พบเส้นทางที่ตรงกับตัวกรอง
+              {t.ranking.noRoutes}
             </p>
           )
         ) : topDistricts.length > 0 ? (
@@ -318,10 +350,10 @@ const RankingPanel = memo(function RankingPanel({
                 </span>
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-zinc-900">
-                    ต.{district.tam_th}
+                    {formatSubdistrictName(district, locale)}
                   </div>
                   <div className="truncate text-[10px] text-zinc-600">
-                    อ.{district.amp_th} • {district.pro_th}
+                    {formatDistrictContext(district, locale)}
                   </div>
                 </div>
               </div>
@@ -341,7 +373,7 @@ const RankingPanel = memo(function RankingPanel({
           ))
         ) : (
           <p className="py-4 text-center text-xs text-zinc-600">
-            ยังไม่มีข้อมูลตำบลในเงื่อนไขนี้
+            {t.ranking.noDistricts}
           </p>
         )}
       </div>

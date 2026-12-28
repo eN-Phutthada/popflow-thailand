@@ -17,6 +17,11 @@ import {
   DEFAULT_PROVINCE_CODE,
   MAP_DEFAULTS,
 } from '../config/map.config';
+import {
+  formatProvinceByCode,
+  formatProvinceName,
+  useLocale,
+} from '../i18n';
 import type {
   GeoServerDistrictProps,
   MenuTab,
@@ -99,6 +104,7 @@ export function useProvinceData({
   setMobileFilterOpen,
   onClearExternalSelections,
 }: UseProvinceDataParams) {
+  const { locale } = useLocale();
   const [provinces, setProvinces] = useState<ProvinceOption[]>([]);
   const [selectedProvinceCode, setSelectedProvinceCode] = useState<string>(
     DEFAULT_PROVINCE_CODE,
@@ -122,13 +128,14 @@ export function useProvinceData({
 
   const selectedProvinceLabel = useMemo(() => {
     if (selectedProvinceCode === 'ALL') {
-      return 'ทั้ง 3 จังหวัด (เชียงใหม่, ลำพูน, ร้อยเอ็ด)';
+      return locale === 'en'
+        ? 'All 3 Provinces (Chiang Mai, Lamphun, Roi Et)'
+        : 'ทั้ง 3 จังหวัด (เชียงใหม่, ลำพูน, ร้อยเอ็ด)';
     }
-    return (
-      provinces.find((p) => p.pro_code === selectedProvinceCode)?.pro_th ??
-      'เชียงใหม่'
-    );
-  }, [provinces, selectedProvinceCode]);
+    const found = provinces.find((p) => p.pro_code === selectedProvinceCode);
+    if (found) return formatProvinceName(found, locale);
+    return formatProvinceByCode(selectedProvinceCode || DEFAULT_PROVINCE_CODE, locale);
+  }, [provinces, selectedProvinceCode, locale]);
 
   const loadDistrictsForSlice = useCallback(
     async (

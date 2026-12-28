@@ -6,6 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useBottomSheetDrag } from '../../hooks/useBottomSheetDrag';
 import { useMonthlyTrend } from '../../hooks/useMonthlyTrend';
+import {
+  formatDistrictContext,
+  formatMobilityMonth,
+  formatSubdistrictName,
+  getEntryExitModeLabel,
+  getMigrationTypeLabel,
+  useLocale,
+} from '../../i18n';
 import type {
   DemographicFilter,
   EntryExitViewMode,
@@ -14,9 +22,6 @@ import type {
 } from '../../types/geo';
 import {
   DEFAULT_MOBILITY_SLICE,
-  ENTRY_EXIT_MODE_LABELS,
-  formatMobilityMonthTh,
-  MIGRATION_TYPE_LABELS,
   type MigrationType,
 } from '../../utils/dataSources';
 import { resolveEffectiveMigrationParam } from '../../utils/geoserver';
@@ -58,6 +63,7 @@ export default function DistrictDetailCard({
   onStartCompare,
   onStartCompareMonths,
 }: DistrictDetailCardProps) {
+  const { locale, t } = useLocale();
   const showNetFlowSection =
     activeTab === 'entry-exit' && entryExitMode === 'net';
   const effectiveMigration = resolveEffectiveMigrationParam(activeTab, {
@@ -90,18 +96,18 @@ export default function DistrictDetailCard({
     }
     if (Number(district.age_morethan_60_percent) >= 20) {
       badges.push({
-        label: `ผู้สูงอายุ ${district.age_morethan_60_percent}%`,
+        label: t.details.elderlyBadge(district.age_morethan_60_percent),
         cls: 'bg-zinc-100 text-zinc-700 ring-zinc-200',
       });
     }
     if (entryExit.netFlow >= 2000) {
       badges.push({
-        label: 'พื้นที่ดึงดูด/ย้ายเข้าสุทธิสูง',
+        label: t.details.highInflowBadge,
         cls: 'bg-emerald-50/50 text-emerald-800 ring-emerald-200/70',
       });
     } else if (entryExit.netFlow <= -2000) {
       badges.push({
-        label: 'พื้นที่ย้ายออกสุทธิสูง',
+        label: t.details.highOutflowBadge,
         cls: 'bg-amber-50/50 text-amber-800 ring-amber-200/70',
       });
     }
@@ -111,7 +117,9 @@ export default function DistrictDetailCard({
         : 0;
     if (densityPerSqKm >= 1000) {
       badges.push({
-        label: `${Math.round(densityPerSqKm).toLocaleString()} คน/ตร.กม.`,
+        label: t.details.densityPerSqKmBadge(
+          Math.round(densityPerSqKm).toLocaleString(),
+        ),
         cls: 'bg-zinc-100 text-zinc-700 ring-zinc-200',
       });
     }
@@ -134,10 +142,18 @@ export default function DistrictDetailCard({
         : 0;
 
     return { badges, ratioToAvg, rankIndex, activeCount: active.length };
-  }, [district, entryExit, districts, isDemographicFiltered, filter, filteredPop]);
+  }, [
+    district,
+    entryExit,
+    districts,
+    isDemographicFiltered,
+    filter,
+    filteredPop,
+    t.details,
+  ]);
 
   const migrationLabel =
-    MIGRATION_TYPE_LABELS[district.migration as MigrationType] ??
+    getMigrationTypeLabel(district.migration as MigrationType, locale) ??
     district.migration;
 
   return (
@@ -155,10 +171,10 @@ export default function DistrictDetailCard({
           onClick={cycleSnap}
           aria-label={
             snap === 'expanded'
-              ? 'ย่อหน้าต่าง'
+              ? t.sheet.collapse
               : snap === 'peek'
-                ? 'เปิดขนาดกลาง'
-                : 'ขยายหน้าต่าง'
+                ? t.sheet.medium
+                : t.sheet.expand
           }
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
@@ -166,10 +182,11 @@ export default function DistrictDetailCard({
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900">
-            ต.{district.tam_th}
+            {formatSubdistrictName(district, locale)}
           </h2>
           <p className="text-[11px] text-zinc-600">
-            รหัส {district.tam_code} • อ.{district.amp_th} • {district.pro_th}
+            {t.details.codePrefix} {district.tam_code} •{' '}
+            {formatDistrictContext(district, locale)}
           </p>
           {districtInsights.badges.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -190,7 +207,7 @@ export default function DistrictDetailCard({
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
-          aria-label="ปิดรายละเอียดตำบล"
+          aria-label={t.details.closeDistrictAriaLabel}
           className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           <CloseIcon />
@@ -199,7 +216,7 @@ export default function DistrictDetailCard({
 
       {!district.has_data ? (
         <div className="mt-3.5 rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900">
-          ยังไม่มีข้อมูลประชากร/การย้ายถิ่นในเดือนที่เลือกสำหรับตำบลนี้
+          {t.details.noDistrictDataInMonth}
         </div>
       ) : (
         <div className="mt-2 space-y-1.5 text-xs">
@@ -209,35 +226,43 @@ export default function DistrictDetailCard({
                 <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600">
                   <span>
                     {isDemographicFiltered
-                      ? 'จำนวนตามตัวกรอง'
+                      ? t.details.filteredCountLabel
                       : activeTab === 'entry-exit'
-                        ? ENTRY_EXIT_MODE_LABELS[entryExitMode]
-                        : 'ประชากรในพื้นที่'}
+                        ? getEntryExitModeLabel(entryExitMode, locale)
+                        : t.details.presentPopulationLabel}
                   </span>
                   {districtInsights.rankIndex > 0 && (
                     <Badge
                       variant="outline"
                       className="h-auto bg-white px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700"
                     >
-                      อันดับ #{districtInsights.rankIndex}/
-                      {districtInsights.activeCount}
+                      {t.details.rankBadge(
+                        districtInsights.rankIndex,
+                        districtInsights.activeCount,
+                      )}
                     </Badge>
                   )}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1.5">
                   <div className="text-lg font-bold text-zinc-900 tabular-nums">
-                    {filteredPop.toLocaleString()} คน
+                    {filteredPop.toLocaleString()} {t.common.peopleUnit}
                     {isDemographicFiltered && (
                       <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
-                        (ยอดเต็ม {Number(district.population).toLocaleString()})
+                        {t.details.fullTotalLabel(
+                          Number(district.population).toLocaleString(),
+                        )}
                       </span>
                     )}
                   </div>
                   {districtInsights.ratioToAvg > 0 && (
                     <span className="text-[11px] font-medium text-zinc-600">
                       {districtInsights.ratioToAvg >= 1
-                        ? `สูงกว่าค่าเฉลี่ย ${districtInsights.ratioToAvg.toFixed(1)}x`
-                        : `เทียบค่าเฉลี่ย ${districtInsights.ratioToAvg.toFixed(1)}x`}
+                        ? t.details.aboveAverageRatio(
+                            districtInsights.ratioToAvg.toFixed(1),
+                          )
+                        : t.details.vsAverageRatio(
+                            districtInsights.ratioToAvg.toFixed(1),
+                          )}
                     </span>
                   )}
                 </div>
@@ -261,13 +286,13 @@ export default function DistrictDetailCard({
             <div className="space-y-3">
               <div className="rounded-lg bg-zinc-50 p-3">
                 <div className="text-xs text-zinc-600">
-                  การย้ายถิ่นเข้า–ออกรวม (ตามตัวกรอง)
+                  {t.details.totalEntryExitFiltered}
                 </div>
                 <div className="text-xl font-bold text-zinc-900">
-                  {entryExit.trafficVolume.toLocaleString()} คน
+                  {entryExit.trafficVolume.toLocaleString()} {t.common.peopleUnit}
                 </div>
                 <div className="mt-0.5 text-xs text-zinc-600">
-                  สุทธิ:{' '}
+                  {t.details.netLabel}{' '}
                   <span
                     className={
                       entryExit.netFlow >= 0
@@ -276,7 +301,7 @@ export default function DistrictDetailCard({
                     }
                   >
                     {entryExit.netFlow >= 0 ? '+' : ''}
-                    {entryExit.netFlow.toLocaleString()} คน
+                    {entryExit.netFlow.toLocaleString()} {t.common.peopleUnit}
                   </span>
                 </div>
                 {entryExit.trafficVolume > 0 && (
@@ -297,7 +322,7 @@ export default function DistrictDetailCard({
                     </div>
                     <div className="mt-1 flex justify-between text-[10px] font-medium text-zinc-600">
                       <span className="text-emerald-700">
-                        ย้ายเข้า{' '}
+                        {t.details.inboundLabel}{' '}
                         {Math.round(
                           (entryExit.entryTotal / entryExit.trafficVolume) *
                             100,
@@ -305,7 +330,7 @@ export default function DistrictDetailCard({
                         %
                       </span>
                       <span className="text-amber-700">
-                        ย้ายออก{' '}
+                        {t.details.outboundLabel}{' '}
                         {Math.round(
                           (entryExit.exitTotal / entryExit.trafficVolume) * 100,
                         )}
@@ -319,32 +344,46 @@ export default function DistrictDetailCard({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-lg bg-emerald-50 p-3 text-emerald-950">
                   <div className="text-xs font-medium text-emerald-700">
-                    ย้ายเข้า (In)
+                    {t.details.inboundInLabel}
                   </div>
                   <div className="text-base font-bold">
                     +{entryExit.entryTotal.toLocaleString()}
                   </div>
                   <div className="mt-1 space-y-0.5 text-xs text-emerald-800">
-                    <div>ชาย: {entryExit.entryMale.toLocaleString()}</div>
-                    <div>หญิง: {entryExit.entryFemale.toLocaleString()}</div>
+                    <div>
+                      {t.details.maleCountPrefix}{' '}
+                      {entryExit.entryMale.toLocaleString()}
+                    </div>
+                    <div>
+                      {t.details.femaleCountPrefix}{' '}
+                      {entryExit.entryFemale.toLocaleString()}
+                    </div>
                   </div>
                 </div>
 
                 <div className="rounded-lg bg-amber-50 p-3 text-amber-950">
                   <div className="text-xs font-medium text-amber-700">
-                    ย้ายออก (Out)
+                    {t.details.outboundOutLabel}
                   </div>
                   <div className="text-base font-bold">
                     -{entryExit.exitTotal.toLocaleString()}
                   </div>
                   <div className="mt-1 space-y-0.5 text-xs text-amber-800">
-                    <div>ชาย: {entryExit.exitMale.toLocaleString()}</div>
-                    <div>หญิง: {entryExit.exitFemale.toLocaleString()}</div>
+                    <div>
+                      {t.details.maleCountPrefix}{' '}
+                      {entryExit.exitMale.toLocaleString()}
+                    </div>
+                    <div>
+                      {t.details.femaleCountPrefix}{' '}
+                      {entryExit.exitFemale.toLocaleString()}
+                    </div>
                   </div>
                 </div>
               </div>
               <p className="text-[11px] text-zinc-600">
-                ที่มา: เทียบย้ายเข้าและย้ายออก ({formatMobilityMonthTh(district.month)})
+                {t.details.sourceNetFlow(
+                  formatMobilityMonth(district.month, locale),
+                )}
               </p>
             </div>
           )}
@@ -365,7 +404,7 @@ export default function DistrictDetailCard({
                   onClick={() => onStartCompare(district)}
                   className="h-7 w-full border-zinc-300 bg-zinc-50 px-2.5 text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100"
                 >
-                  เทียบกับตำบลอื่น →
+                  {t.details.compareOtherDistrictBtn}
                 </Button>
               )}
               {onStartCompareMonths && (
@@ -376,14 +415,17 @@ export default function DistrictDetailCard({
                   onClick={() => onStartCompareMonths(district)}
                   className="h-7 w-full border-violet-200 bg-violet-50/70 px-2.5 text-[11px] font-semibold text-violet-900 hover:bg-violet-100"
                 >
-                  เทียบข้ามเดือน →
+                  {t.details.compareMonthsBtn}
                 </Button>
               )}
             </div>
           )}
           {!showNetFlowSection && (
             <p className="text-[11px] text-zinc-600">
-              ที่มา: {migrationLabel} ({formatMobilityMonthTh(district.month)})
+              {t.details.sourceMigration(
+                migrationLabel,
+                formatMobilityMonth(district.month, locale),
+              )}
             </p>
           )}
         </div>

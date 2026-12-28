@@ -2,6 +2,11 @@
 
 import { memo, useMemo } from 'react';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
+import {
+  formatDistrictContext,
+  formatSubdistrictName,
+  useLocale,
+} from '../i18n';
 import type { DemographicFilter, GeoServerDistrictProps } from '../types/geo';
 import {
   computeEntryExitByGender,
@@ -25,6 +30,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
   onSelectSecondary,
   onClose,
 }: CompareDistrictsCardProps) {
+  const { locale, t } = useLocale();
   const {
     sheetRef,
     snap,
@@ -45,7 +51,12 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
   const options = useMemo(() => {
     const list = districts
       .filter((d) => d.has_data && d.tam_code !== primary.tam_code)
-      .sort((a, b) => a.tam_th.localeCompare(b.tam_th, 'th'));
+      .sort((a, b) =>
+        (locale === 'en' ? a.tam_en || a.tam_th : a.tam_th).localeCompare(
+          locale === 'en' ? b.tam_en || b.tam_th : b.tam_th,
+          locale,
+        ),
+      );
     if (
       secondary &&
       secondary.tam_code !== primary.tam_code &&
@@ -54,7 +65,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       return [secondary, ...list];
     }
     return list;
-  }, [districts, primary.tam_code, secondary]);
+  }, [districts, primary.tam_code, secondary, locale]);
 
   const buildStats = (d: GeoServerDistrictProps) => {
     const pop = computeFilteredPopulation(d, metricFilter);
@@ -89,7 +100,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
   const rows = b
     ? [
         {
-          label: 'จำนวน (ตามตัวกรอง)',
+          label: t.compare.metricFilteredCount,
           av: a.pop.toLocaleString(),
           bv: b.pop.toLocaleString(),
           na: a.pop,
@@ -98,7 +109,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.pop > a.pop,
         },
         {
-          label: 'ความหนาแน่น (คน/ตร.กม.)',
+          label: t.compare.metricDensityPerSqKm,
           av: a.densityPerSqKm.toLocaleString(),
           bv: b.densityPerSqKm.toLocaleString(),
           na: a.densityPerSqKm,
@@ -107,7 +118,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.densityPerSqKm > a.densityPerSqKm,
         },
         {
-          label: 'สัดส่วนผู้สูงอายุ (60+)',
+          label: t.compare.metricElderlyShare,
           av: a.elderlyPct,
           bv: b.elderlyPct,
           na: a.elderlyNum,
@@ -116,7 +127,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.elderlyNum > a.elderlyNum,
         },
         {
-          label: 'ย้ายเข้า (In)',
+          label: t.compare.metricInbound,
           av: `+${a.entry.toLocaleString()}`,
           bv: `+${b.entry.toLocaleString()}`,
           na: a.entry,
@@ -125,7 +136,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.entry > a.entry,
         },
         {
-          label: 'ย้ายออก (Out)',
+          label: t.compare.metricOutbound,
           av: `-${a.exit.toLocaleString()}`,
           bv: `-${b.exit.toLocaleString()}`,
           na: a.exit,
@@ -134,7 +145,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           winB: b.exit > a.exit,
         },
         {
-          label: 'เข้า–ออกสุทธิ',
+          label: t.compare.metricNetFlow,
           av: `${a.netFlow >= 0 ? '+' : ''}${a.netFlow.toLocaleString()}`,
           bv: `${b.netFlow >= 0 ? '+' : ''}${b.netFlow.toLocaleString()}`,
           na: a.netFlow,
@@ -145,6 +156,11 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         },
       ]
     : [];
+
+  const primaryLabel = formatSubdistrictName(primary, locale);
+  const secondaryLabel = secondary
+    ? formatSubdistrictName(secondary, locale)
+    : '';
 
   return (
     <div
@@ -161,10 +177,10 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           onClick={cycleSnap}
           aria-label={
             snap === 'expanded'
-              ? 'ย่อหน้าต่าง'
+              ? t.sheet.collapse
               : snap === 'peek'
-                ? 'เปิดขนาดกลาง'
-                : 'ขยายหน้าต่าง'
+                ? t.sheet.medium
+                : t.sheet.expand
           }
           className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
         />
@@ -172,18 +188,18 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-2.5">
         <div>
           <h2 className="text-base font-bold text-zinc-900">
-            เปรียบเทียบ 2 ตำบล
+            {t.compare.districtsTitle}
           </h2>
           <p className="text-xs text-zinc-600">
             {secondary
-              ? `ต.${primary.tam_th} เทียบกับ ต.${secondary.tam_th}`
-              : 'คลิกตำบลที่ 2 บนแผนที่ หรือเลือกจากรายการด้านล่าง'}
+              ? t.compare.districtsSubtitlePair(primaryLabel, secondaryLabel)
+              : t.compare.districtsSubtitleEmpty}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="ปิดโหมดเปรียบเทียบ"
+          aria-label={t.compare.closeCompareAriaLabel}
           className="hidden h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 md:flex short:flex"
         >
           ✕
@@ -195,7 +211,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           htmlFor="compare-secondary-district"
           className="mb-1 block text-xs font-medium text-zinc-600"
         >
-          เลือกตำบลที่ 2 เพื่อเปรียบเทียบกับ ต.{primary.tam_th}
+          {t.compare.selectSecondaryLabel(primaryLabel)}
         </label>
         <select
           id="compare-secondary-district"
@@ -207,10 +223,11 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
           }}
           className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none"
         >
-          <option value="">-- คลิกบนแผนที่ หรือเลือกตำบล --</option>
+          <option value="">{t.compare.selectSecondaryPlaceholder}</option>
           {options.map((d) => (
             <option key={d.tam_code} value={d.tam_code}>
-              ต.{d.tam_th} (อ.{d.amp_th} • {d.pro_th})
+              {formatSubdistrictName(d, locale)} (
+              {formatDistrictContext(d, locale)})
             </option>
           ))}
         </select>
@@ -219,14 +236,14 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
       {secondary && b ? (
         <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200">
           <div className="grid grid-cols-3 bg-zinc-100 px-2.5 py-2 text-[11px] font-bold text-zinc-700">
-            <div>ตัวชี้วัด</div>
+            <div>{t.compare.metricHeader}</div>
             <div className="flex items-center justify-end gap-1 text-amber-700">
               <span className="h-2 w-2 rounded-full bg-amber-400 ring-1 ring-zinc-900/30" />
-              <span className="truncate">ต.{primary.tam_th}</span>
+              <span className="truncate">{primaryLabel}</span>
             </div>
             <div className="flex items-center justify-end gap-1 text-cyan-700">
               <span className="h-2 w-2 rounded-full bg-cyan-400 ring-1 ring-zinc-900/30" />
-              <span className="truncate">ต.{secondary.tam_th}</span>
+              <span className="truncate">{secondaryLabel}</span>
             </div>
           </div>
           <div className="divide-y divide-zinc-100 bg-white text-xs">
@@ -284,7 +301,7 @@ const CompareDistrictsCard = memo(function CompareDistrictsCard({
         </div>
       ) : (
         <div className="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-center text-xs text-zinc-600">
-          กำลังรอเลือกตำบลที่ 2 — คลิกบนแผนที่ได้เลยครับ
+          {t.compare.waitingSecondaryNotice}
         </div>
       )}
     </div>
