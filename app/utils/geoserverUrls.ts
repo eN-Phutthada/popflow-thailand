@@ -36,7 +36,7 @@ export const SATELLITE_ATTRIBUTION =
 
 export const LABELS_TILE_URL =
   process.env.NEXT_PUBLIC_LABELS_TILE_URL ??
-  `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${GEOSERVER_LAYERS.labels}&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=64&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
+  `${GEOSERVER_BASE_URL}/${GEOSERVER_WORKSPACE}/wms?service=WMS&version=1.1.1&request=GetMap&layers=${GEOSERVER_LAYERS.labels}&styles=&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true&buffer=128&format_options=antialiasing:on&bbox={bbox-epsg-3857}`;
 
 export function buildLabelsTileUrl(proCode: string): string {
   if (!LABELS_TILE_URL) return '';

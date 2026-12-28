@@ -573,6 +573,201 @@ ${buildTravelRule('zoom_in', null, 70000, [5.5, 6.8, 8.2, 9.5, 11.0], [3.6, 4.8,
     </sld:UserStyle>
   </sld:NamedLayer>
 </sld:StyledLayerDescriptor>`,
+
+  thailand_provinces_labels_style: `<?xml version="1.0" encoding="UTF-8"?>
+<sld:StyledLayerDescriptor xmlns:sld="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0">
+  <sld:NamedLayer>
+    <sld:Name>thailand_provinces_labels_style</sld:Name>
+    <sld:UserStyle>
+      <sld:Name>thailand_provinces_labels_style</sld:Name>
+      <sld:Title>Thailand Provinces Borders and Labels Thai Only (512 tileSize)</sld:Title>
+      <sld:FeatureTypeStyle>
+        <sld:Name>name</sld:Name>
+        <sld:Rule>
+          <sld:Name>province_border_always</sld:Name>
+          <sld:LineSymbolizer>
+            <sld:Stroke>
+              <sld:CssParameter name="stroke">#0f172a</sld:CssParameter>
+              <sld:CssParameter name="stroke-linejoin">round</sld:CssParameter>
+              <sld:CssParameter name="stroke-opacity">0.55</sld:CssParameter>
+              <sld:CssParameter name="stroke-width">2.8</sld:CssParameter>
+            </sld:Stroke>
+          </sld:LineSymbolizer>
+          <sld:LineSymbolizer>
+            <sld:Stroke>
+              <sld:CssParameter name="stroke">#f8fafc</sld:CssParameter>
+              <sld:CssParameter name="stroke-linejoin">round</sld:CssParameter>
+              <sld:CssParameter name="stroke-opacity">0.94</sld:CssParameter>
+              <sld:CssParameter name="stroke-width">1.5</sld:CssParameter>
+            </sld:Stroke>
+          </sld:LineSymbolizer>
+        </sld:Rule>
+        <sld:Rule>
+          <sld:Name>label_rule</sld:Name>
+          <sld:MinScaleDenominator>400000.0</sld:MinScaleDenominator>
+          <sld:MaxScaleDenominator>1.5E7</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:PropertyName>pro_th</ogc:PropertyName>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Noto Sans Thai Bold</sld:CssParameter>
+              <sld:CssParameter name="font-size">12</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>2.0</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#ffffff</sld:CssParameter>
+            </sld:Fill>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">90</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
+      </sld:FeatureTypeStyle>
+    </sld:UserStyle>
+  </sld:NamedLayer>
+</sld:StyledLayerDescriptor>`,
+
+  districts_labels_style: `<?xml version="1.0" encoding="UTF-8"?>
+<sld:StyledLayerDescriptor xmlns:sld="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0">
+  <sld:NamedLayer>
+    <sld:Name>districts_labels_style</sld:Name>
+    <sld:UserStyle>
+      <sld:Name>districts_labels_style</sld:Name>
+      <sld:Title>Districts Labels Thai Only (512 tileSize)</sld:Title>
+      <sld:FeatureTypeStyle>
+        <sld:Name>name</sld:Name>
+        <sld:Rule>
+          <sld:Name>label_rule</sld:Name>
+          <sld:MinScaleDenominator>200000.0</sld:MinScaleDenominator>
+          <sld:MaxScaleDenominator>1200000.0</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:PropertyName>amp_th</ogc:PropertyName>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Noto Sans Thai Bold</sld:CssParameter>
+              <sld:CssParameter name="font-size">11</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>1.8</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
+            </sld:Fill>
+            <sld:Priority>
+              <ogc:PropertyName>population</ogc:PropertyName>
+            </sld:Priority>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">90</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
+      </sld:FeatureTypeStyle>
+    </sld:UserStyle>
+  </sld:NamedLayer>
+</sld:StyledLayerDescriptor>`,
+
+  thailand_subdistricts_labels_style: `<?xml version="1.0" encoding="UTF-8"?>
+<sld:StyledLayerDescriptor xmlns:sld="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0">
+  <sld:NamedLayer>
+    <sld:Name>thailand_subdistricts_labels_style</sld:Name>
+    <sld:UserStyle>
+      <sld:Name>thailand_subdistricts_labels_style</sld:Name>
+      <sld:Title>Thailand Subdistricts Labels (512 tileSize)</sld:Title>
+      <sld:FeatureTypeStyle>
+        <sld:Name>name</sld:Name>
+        <sld:Rule>
+          <sld:Name>label_rule</sld:Name>
+          <sld:MaxScaleDenominator>200000.0</sld:MaxScaleDenominator>
+          <sld:TextSymbolizer>
+            <sld:Geometry>
+              <ogc:Function name="interiorPoint">
+                <ogc:PropertyName>geom</ogc:PropertyName>
+              </ogc:Function>
+            </sld:Geometry>
+            <sld:Label>
+              <ogc:PropertyName>tam_th</ogc:PropertyName>
+            </sld:Label>
+            <sld:Font>
+              <sld:CssParameter name="font-family">Noto Sans Thai Regular</sld:CssParameter>
+              <sld:CssParameter name="font-size">9.5</sld:CssParameter>
+              <sld:CssParameter name="font-style">normal</sld:CssParameter>
+              <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+            </sld:Font>
+            <sld:LabelPlacement>
+              <sld:PointPlacement>
+                <sld:AnchorPoint>
+                  <sld:AnchorPointX>0.5</sld:AnchorPointX>
+                  <sld:AnchorPointY>0.5</sld:AnchorPointY>
+                </sld:AnchorPoint>
+              </sld:PointPlacement>
+            </sld:LabelPlacement>
+            <sld:Halo>
+              <sld:Radius>1.5</sld:Radius>
+              <sld:Fill>
+                <sld:CssParameter name="fill">#0f172a</sld:CssParameter>
+                <sld:CssParameter name="fill-opacity">0.92</sld:CssParameter>
+              </sld:Fill>
+            </sld:Halo>
+            <sld:Fill>
+              <sld:CssParameter name="fill">#e2e8f0</sld:CssParameter>
+            </sld:Fill>
+            <sld:VendorOption name="conflictResolution">true</sld:VendorOption>
+            <sld:VendorOption name="autoWrap">90</sld:VendorOption>
+            <sld:VendorOption name="spaceAround">6</sld:VendorOption>
+            <sld:VendorOption name="partials">true</sld:VendorOption>
+            <sld:VendorOption name="group">yes</sld:VendorOption>
+          </sld:TextSymbolizer>
+        </sld:Rule>
+      </sld:FeatureTypeStyle>
+    </sld:UserStyle>
+  </sld:NamedLayer>
+</sld:StyledLayerDescriptor>`,
 };
 
 if (dryRun) {
@@ -614,13 +809,25 @@ const checks = [
     'geonext:mobility_od_trips',
     '&viewparams=province:CHIANG+MAI;trip_date:2025-09-01;hour:8&bbox=10980000,2080000,11060000,2160000',
   ],
+  [
+    '',
+    'geonext:labels',
+    "&buffer=128&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=11005000,2122000,11028000,2145000",
+  ],
+  [
+    '',
+    'geonext:labels',
+    "&buffer=128&cql_filter=pro_code%3D'50'%3Bpro_code%3D'50'%3Bpro_code%3D'50'&bbox=10960000,2060000,11060000,2160000",
+  ],
 ];
 
 for (const [style, layer, extra] of checks) {
-  const u = `${geoserverBase}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=geonext:${style}&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true${extra}`;
+  const stylesParam = style ? `geonext:${style}` : '';
+  const u = `${geoserverBase}/geonext/wms?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=${stylesParam}&srs=EPSG:3857&width=512&height=512&format=image/png&transparent=true${extra}`;
   const r = await fetch(u);
   const b = await r.arrayBuffer();
-  console.log(`GetMap ${style}: ${r.status} ${r.headers.get('content-type')} ${b.byteLength} bytes`);
+  const label = style || `${layer} (${extra.slice(extra.indexOf('bbox='))})`;
+  console.log(`GetMap ${label}: ${r.status} ${r.headers.get('content-type')} ${b.byteLength} bytes`);
   if (!r.ok || !r.headers.get('content-type')?.includes('image/png')) {
     console.error(new TextDecoder().decode(b));
     process.exit(1);

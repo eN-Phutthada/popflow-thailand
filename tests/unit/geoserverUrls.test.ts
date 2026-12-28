@@ -16,6 +16,7 @@ import { DEFAULT_DEMOGRAPHIC_FILTER } from '../../app/utils/population';
 describe('geoserverUrls', () => {
   it('builds labels tile URL with scoped CQL filter for single province and ALL', () => {
     const single = buildLabelsTileUrl('50');
+    expect(single).toContain('buffer=128');
     expect(single).toContain('cql_filter=');
     expect(decodeURIComponent(single)).toContain(
       "pro_code='50';pro_code='50';pro_code='50'",
