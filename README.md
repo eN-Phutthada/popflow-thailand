@@ -1,6 +1,6 @@
 # PopFlow Thailand
 
-An interactive geospatial analytics platform for exploring population density, subdistrict migration, origin–destination (OD) travel corridors, and entry–exit flow statistics across three target provinces in Thailand (**Chiang Mai `50`, Lamphun `51`, and Roi Et `45`**). Powered by **`mobility_db`** on **Next.js 16**, **React 19**, **Tailwind CSS 4**, **`shadcn/ui`**, **MapLibre GL JS**, **GeoServer**, **Nginx Cache**, **OSRM**, and **PostGIS** *(Release `v1.2.0`)*.
+An interactive geospatial analytics platform for exploring population density, subdistrict migration, origin–destination (OD) travel corridors, and entry–exit flow statistics across three target provinces in Thailand (**Chiang Mai `50`, Lamphun `51`, and Roi Et `45`**). Powered by **`mobility_db`** on **Next.js 16**, **React 19**, **Tailwind CSS 4**, **`shadcn/ui`**, **MapLibre GL JS**, **GeoServer**, **Nginx Cache**, **OSRM**, and **PostGIS**.
 
 ---
 
@@ -10,26 +10,29 @@ An interactive geospatial analytics platform for exploring population density, s
    - **Subdistrict Choropleth (WMS):** Visualizes monthly present population and migration (`Nov-24` – `Oct-25`) across four migration types (`migrate-in`, `migrate-inzone`, `migrate-out`, `notmigrate`) for Chiang Mai and Roi Et, paired with a single-line 12-month trend sparkline (`MonthlySparkline`) and demographic breakdowns (gender, 6 age brackets, 4 purchasing power tiers).
    - **100m Grid Density Circles (WMS):** Displays hourly spatial density (`00:00` – `23:00`) in Lamphun with piecewise meter-scaled circle rendering, 24-hour Time-Lapse (`1x` / `2x`), compact hour dropdown (`00:00`–`23:00`), clickable thumb-aligned slider ticks, 24-hour trend (`HourlySparkline`), overlapping-point switcher, and full isolation from subdistrict polygon interactions.
 2. **Origin–Destination Travel Flows**
-   - Renders daily (`2025-09-01` – `2025-09-30`) and hourly (`00:00` – `23:00`) OD travel corridors across Chiang Mai, Lamphun, and Roi Et with minimum-volume filtering, `Top 30` / `Top 80` / `All` route caps, subdistrict focus (`All` / `Inbound` / `Outbound`), and GPU-accelerated hover filtering.
+   - Renders daily (`2025-09-01` – `2025-09-30`) and hourly (`00:00` – `23:00`) OD travel corridors across Chiang Mai, Lamphun, and Roi Et with minimum-volume filtering, `Top 30` / `Top 80` / `All` route caps, subdistrict focus (`All` / `Inbound` / `Outbound`), localized TH/EN origin–destination map pins, and GPU-accelerated hover filtering.
 3. **Subdistrict Entry–Exit & Migration Net Flow**
    - Analyzes inbound, outbound, and net migration flows per subdistrict with 3-state demographic filtering (`More Filters` with per-group `All` reset).
+   - **`More Filters` Split-Pill UX:** Left-aligned checklist chips with hover/focus-reveal `Only` / `เฉพาะ` actions on desktop pointer devices (`@media (hover: hover)`) and persistent visibility on touch devices, paired with a dynamic bottom scroll fade and verified overlap-free clearance across `1280×720`, `390×844`, and `667×375` viewports.
 4. **Full Bilingual TH/EN Experience**
    - **Zero-Reload Live Switching:** Switches between Thai (`TH`) and English (`EN`) client-side without remounting the MapLibre WebGL `<canvas>`.
-   - **Persistence & Deep Linking:** Persists the active locale in `localStorage` (`popflow-locale`) and supports direct URL overrides via `/?lang=th` and `/?lang=en` (starting with SSR-safe default `th` to avoid hydration mismatches).
-   - **Typography & Localization:** Automatically normalizes ALL-CAPS English PostGIS area names to Title Case (`toTitleCase()`), formats Buddhist Era (TH) and Common Era (EN) months/dates, and updates document `<html lang>` and `<title>` dynamically.
+   - **Persistence & Deep Linking:** Persists the active locale in `localStorage` (`popflow-locale`) and supports direct URL overrides via `/?lang=th` and `/?lang=en` (starting with SSR-safe default `th` to avoid hydration mismatches, while loading English `geonext:labels` immediately on initial `/?lang=en` renders).
+   - **Typography & Localization:** Automatically normalizes ALL-CAPS English PostGIS area names to Title Case (`toTitleCase()`), formats Buddhist Era (TH) and Common Era (EN) months/dates, localizes OD map pins, and updates document `<html lang>` and `<title>` dynamically.
    - **Bidirectional Cross-Language & Coordinate Search:** Searches provinces, districts, subdistricts, area codes, and `lat, lng` coordinates in either language regardless of the active UI locale—stripping common Thai/English administrative prefixes (`ต.`, `อ.`, `จ.`, `ตำบล`, `อำเภอ`, `จังหวัด`, `Province`, `District`, `Amphoe`, `Subdistrict`, `Tambon`) across all map modes.
 5. **Bilingual GeoServer Map Labels (`geonext:labels`)**
    - Switches map label tiles live via `&env=lang:th|en` (isolated in Nginx cache per locale via `$request_uri`) using `Plus Jakarta Sans` for EN (`strCapitalize(strToLowerCase(...))`) and `Noto Sans Thai` for TH.
    - Uses `interiorPoint(geom)` in `<sld:TextSymbolizer>` with `partials=true`, `group=yes`, and `buffer=128` to eliminate duplicate labels across tile boundaries, plus `MinScaleDenominator=200000` on district labels so amphoe names never overlap subdistrict labels when zoomed in.
-6. **Analysis Tools & Responsive UX**
-   - **Top 10 Ranking**, **Compare 2 Subdistricts**, **Compare Months**, **Right-Click Context Menu**, **Data Dictionary**, and automatic GeoServer retry banners.
-   - Responsive across Desktop, Mobile Portrait (3-snap Bottom Sheet), and short mobile landscape viewports (`short:` variant at `max-height: 520px`), with WCAG 2.1 AA contrast and zero `backdrop-blur` over WebGL.
+6. **Focus Navigation, Unified UI Motion & Responsive UX**
+   - **Focus-Selected `Crosshair` & Off-Screen `Back-to` Pill:** All 5 detail and comparison cards (`DistrictDetailCard`, `HotspotDetailCard`, `RouteDetailCard`, `CompareDistrictsCard`, `CompareMonthsCard`) include a `Crosshair` button that fits/re-centers the active target with layout-aware padding (`useMapTargetFocus`). Panning away from the active selection surfaces a floating off-screen **"Back to …"** pill (evaluated on `moveend` to avoid per-frame React re-renders) for one-click refocus.
+   - **Unified `shadcn/ui` Controls & Smooth Motion System:** Standardizes segmented controls on `SegmentedPillSwitch`, centralizes CSS motion tokens in `app/globals.css` (`--ease-ui-smooth`, `--duration-ui-micro`, `--duration-ui-exit`, `--duration-ui-slide`, `--duration-ui-panel`), and pairs enter/exit transitions (`useAnimatedPresence`), smooth height collapse (`CollapsibleRegion`), a sliding black active indicator on `SidebarPanel`, `tabular-nums` readouts, thin `.ui-scrollbar` styling, and full `prefers-reduced-motion: reduce` support—with zero `backdrop-blur` over the WebGL `<canvas>`.
+   - **Analysis Tools & Keyboard/Touch Accessibility:** **Top 10 Ranking**, **Compare 2 Subdistricts**, **Compare Months**, **Right-Click Context Menu**, **Data Dictionary**, automatic GeoServer retry banners, a layered `Escape` dismissal stack, dedicated mobile filter drawer close button, and WCAG 2.1 AA contrast across Desktop (`1440×900`, `1280×720`), Mobile Portrait (`390×844`, 3-snap Bottom Sheet), and short Mobile Landscape (`667×375`, `short:` variant at `max-height: 520px`).
 
 ---
 
 ## Tech Stack & Services
 
-- **Frontend:** Next.js 16.5.1 (App Router, Turbopack), React 19.3.1, TypeScript (`strict: true`), Tailwind CSS 4.3.3, `shadcn/ui` (Radix UI + Lucide Icons), MapLibre GL JS 6.22.0, `pmtiles` 4.5.0
+- **Frontend:** Next.js 16.5.1 (App Router, Turbopack), React 19.3.1, TypeScript (`strict: true`), Tailwind CSS 4.3.3, `shadcn/ui` (`shadcn` 4.24.1, Radix UI 1.9.1, Lucide Icons 1.96.0), MapLibre GL JS 6.22.0, `pmtiles` 4.5.0
+- **Testing & QA:** Vitest 5.1.2 (unit tests), Playwright 1.66.0 (E2E suite & visual UI button audit), ESLint 10
 - **Spatial Backend (`docker-compose.yml` — all ports bound to `127.0.0.1`):**
   - **PostGIS** (`postgis/postgis:17-3.5`, port `5434`, DB: `mobility_db`, schema: `sql/mobility_schema.sql`)
   - **GeoServer** (`kartoza/geoserver:3.0.3`, port `8080`, workspace: `geonext`)
@@ -55,6 +58,8 @@ app/
 │   │                          # DemographicBreakdownSection, HourlySparkline, MonthlySparkline
 │   ├── filters/               # ProvinceSelector, LocationSearchInput, MobilityControls,
 │   │                          # DemographicFilters, ThresholdSlider, FilterSummaryBox
+│   ├── ui/                    # App-specific UI primitives: collapsible-region.tsx,
+│   │                          # segmented-pill-switch.tsx
 │   ├── CompareDistrictsCard.tsx
 │   ├── CompareMonthsCard.tsx
 │   ├── DataDictionaryModal.tsx
@@ -71,6 +76,7 @@ app/
 ├── config/
 │   └── map.config.ts          # Layer/style names, map defaults, cache limits, hotspot meter radii
 ├── hooks/
+│   ├── useAnimatedPresence.ts # Enter/exit presence lifecycle synced with CSS motion tokens
 │   ├── useBottomSheetDrag.ts
 │   ├── useCoordinateSearch.ts
 │   ├── useDistrictHighlight.ts
@@ -78,6 +84,7 @@ app/
 │   ├── useHourlyTrend.ts
 │   ├── useMapInstance.ts
 │   ├── useMapInteractions.ts
+│   ├── useMapTargetFocus.ts   # Crosshair refocus & moveend off-screen Back-to pill state
 │   ├── useMonthlyTrend.ts
 │   ├── useProvinceData.ts
 │   ├── useTimelapse.ts
@@ -91,7 +98,9 @@ app/
 │   └── types.ts
 ├── types/
 │   └── geo.ts
+├── globals.css                # Motion tokens (--ease-ui-smooth, --duration-ui-*), .ui-scrollbar, short: variant
 └── utils/
+    ├── animatedPresence.ts    # Pure state/timer helpers for useAnimatedPresence
     ├── basemapStyles.ts       # Protomaps v4 vector layers (.pmtiles) for Dark Minimal basemap
     ├── clientCache.ts         # Bounded client cache and fetch retry helper
     ├── dataSources.ts         # Province availability metadata and mobility slice definitions
@@ -99,24 +108,28 @@ app/
     ├── geoserver.ts           # Re-export hub for GeoServer modules
     ├── geoserverParsers.ts    # CSV/GeoJSON parsers, BBox helpers, and district normalization
     ├── geoserverUrls.ts       # WMS/WFS URL builders (including bilingual labels) & FIXED_*_STOPS
+    ├── mapFocus.ts            # Geometry bounds, viewport intersection, and focus padding helpers
     ├── mapLayers.ts           # MapLibre expressions, GPU hover filter, Software WebGL detection
     ├── mapSetup.ts            # MapLibre source/layer registration and z-order management
     ├── population.ts          # Gender, 6 age brackets, 4 purchasing power tiers, and entry–exit math
     ├── routeGeometry.ts       # Route endpoints, Top-N route selection, arrow glyph generator
-    └── searchParser.ts        # Cross-language area search, admin prefix normalization, lat/lng parser
+    ├── searchParser.ts        # Cross-language area search, admin prefix normalization, lat/lng parser
+    └── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
 
-components/ui/                 # shadcn/ui primitives (Badge, Button, Card, Command, Dialog, Select, Tabs, Tooltip, ...)
+components/ui/                 # Base shadcn/ui primitives (Badge, Button, Card, Command, Dialog,
+                               # DropdownMenu, Input, InputGroup, Popover, Select, Switch, Tabs, Textarea, Tooltip)
 nginx/
 ├── geoserver-cache.conf       # Internal Nginx tile/WFS cache & gzip proxy (:8081)
 └── public-proxy.conf.example  # Production public TLS/HTTPS reverse proxy + HSTS template
 scripts/
 ├── setup-hourly-views.mjs     # GeoServer SQL Views bootstrapper (auto-loads .env.local -> .env)
-└── sync-sld-styles.mjs        # Syncs all 7 GeoServer SLD styles + purges Nginx cache
+├── sync-sld-styles.mjs        # Syncs all 7 GeoServer SLD styles + purges Nginx cache
+└── ui-button-audit.mjs        # Playwright visual UI audit script + standalone HTML screenshot gallery
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
-├── unit/                      # Vitest unit tests (12 files, 62 tests)
-└── e2e/                       # Playwright smoke, responsive, i18n, and API E2E tests (26 tests)
+├── unit/                      # Vitest unit tests (15 files, 77 tests)
+└── e2e/                       # Playwright smoke, responsive, i18n, UI motion, and API E2E tests (2 files, 33 tests)
 ```
 
 ---
@@ -163,18 +176,41 @@ node scripts/sync-sld-styles.mjs --dry-run  # Validate generated SLD XML without
 yarn sync:sld                               # PUT all 7 styles, verify TH/EN GetMap PNGs, and purge Nginx cache
 ```
 
-### 4. Development Server & Verification Commands
+### 4. Development Server, Testing & UI Audit
 
 ```bash
-yarn dev                 # Start development server at http://localhost:3000
-docker compose config -q # Validate docker-compose.yml and required env vars
-npx next typegen         # Generate .next/types route helpers (LayoutProps / PageProps)
-npx tsc --noEmit         # Strict TypeScript typecheck
-yarn lint                # ESLint check
-yarn test:unit           # Vitest unit test suite (12 files, 62 tests)
-yarn build               # Production build (Next.js 16 Turbopack)
-yarn test:e2e            # Playwright E2E suite (26 tests, workers: 1)
+yarn dev                                     # Start development server at http://localhost:3000
+docker compose config -q                     # Validate docker-compose.yml and required env vars
+npx next typegen                             # Generate .next/types route helpers (LayoutProps / PageProps)
+npx tsc --noEmit                             # Strict TypeScript typecheck
+yarn lint                                    # ESLint check
+yarn test:unit                               # Vitest unit test suite (15 files, 77 tests)
+yarn build                                   # Production build (Next.js 16 Turbopack)
+yarn test:e2e                                # Playwright E2E suite (2 files, 33 tests, workers: 1)
+yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (84 steps)
 ```
+
+#### Playwright UI Button Audit (`scripts/ui-button-audit.mjs`)
+
+`yarn audit:ui` runs an automated Chromium walkthrough against a running server (default `http://localhost:3000`), verifying page errors, console errors, and HTTP `>= 400` responses at every interactive step (2 locales × (36 desktop steps + 2 responsive viewports × 3 steps) = **84 steps** with `--lang=both --all-viewports`, or **72 steps** in default Desktop-only `--lang=both` mode).
+
+Verified CLI flags:
+- `--url=<url>` — Base URL to audit (default: `http://localhost:3000`)
+- `--lang=both|th|en` — Languages to audit (default: `both`)
+- `--all-viewports` — Run Desktop (`1440×900`) + Mobile Portrait (`390×844`) + Mobile Landscape (`667×375`)
+- `--only-responsive` — Skip Desktop and run only `390×844` and `667×375`
+- `--viewport=all|desktop|mobile|landscape` — Target a specific viewport set
+- `--section=<name[,name...]>` — Run specific self-contained sections (`global`, `tab1`, `compare`, `tab2`, `tab3`, `responsive`)
+- `--parallel` — Run TH & EN locales concurrently (opt-in)
+- `--headed` — Show the live browser window while auditing
+
+```bash
+yarn audit:ui --lang=both --all-viewports                  # Full 84-step TH/EN + responsive gallery
+yarn audit:ui --lang=en --section=tab1,compare --headed    # Targeted interactive check in visible browser
+yarn audit:ui --only-responsive --parallel                 # Fast Mobile (390x844) & Landscape (667x375) audit
+```
+
+Each run writes step screenshots, `summary.json`, and a standalone **`report.html`** screenshot gallery to `artifacts/ui-audit/<YYYYMMDD-HHMMSS>/`. The `artifacts/` directory is listed in `.gitignore` and should **never** be committed.
 
 ---
 
