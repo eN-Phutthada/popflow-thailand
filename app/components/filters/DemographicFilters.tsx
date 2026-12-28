@@ -89,29 +89,31 @@ export default function DemographicFilters({
   const isAgeFiltered = activeAgeCount < AGE_KEYS.length;
   const isAffFiltered = activeAffCount < AFF_KEYS.length;
 
-  const getChipClass = (groupFiltered: boolean, checked: boolean) => {
+  const getChipContainerClass = (groupFiltered: boolean, checked: boolean) => {
     if (!groupFiltered) {
-      return 'bg-zinc-100 font-medium text-zinc-800 ring-1 ring-zinc-300/80 hover:bg-zinc-200/75';
+      return 'bg-zinc-100 ring-zinc-300/80';
     }
     if (checked) {
-      return 'bg-violet-50 font-medium text-violet-900 ring-1 ring-violet-300 hover:bg-violet-100/80';
+      return 'bg-violet-50 ring-violet-300';
     }
-    return 'bg-white font-medium text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 hover:text-zinc-900';
+    return 'bg-white ring-zinc-200';
+  };
+
+  const getChipLabelClass = (groupFiltered: boolean, checked: boolean) => {
+    if (!groupFiltered) {
+      return 'font-medium text-zinc-800 hover:bg-zinc-200/75';
+    }
+    if (checked) {
+      return 'font-medium text-violet-900 hover:bg-violet-100/80';
+    }
+    return 'font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900';
   };
 
   const focusChipClass =
-    'focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-zinc-900';
-
-  const chipRowClass =
-    'group relative [@media(hover:none)]:flex [@media(hover:none)]:items-stretch';
-
-  const touchSplitLabelClass = (hasOnlyBtn: boolean) =>
-    hasOnlyBtn
-      ? '[@media(hover:none)]:min-w-0 [@media(hover:none)]:flex-1 [@media(hover:none)]:rounded-r-none'
-      : '';
+    'focus-within:z-10 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-zinc-900';
 
   const onlyBtnClass =
-    'pointer-events-none absolute top-1/2 right-1 z-10 -translate-y-1/2 rounded bg-white/95 px-1.5 py-0.5 text-[9.5px] font-semibold text-zinc-800 opacity-0 shadow-xs ring-1 ring-zinc-300 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-violet-50 hover:text-violet-900 hover:ring-violet-300 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:top-auto [@media(hover:none)]:right-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:shrink-0 [@media(hover:none)]:rounded-l-none [@media(hover:none)]:rounded-r-lg [@media(hover:none)]:bg-zinc-50 [@media(hover:none)]:px-1.5 [@media(hover:none)]:py-1 [@media(hover:none)]:text-[10px] [@media(hover:none)]:text-zinc-700 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:ring-1 [@media(hover:none)]:ring-zinc-300/80';
+    'flex shrink-0 cursor-pointer items-center rounded-r-lg border-l border-zinc-300/75 bg-transparent px-1.5 py-1 text-[10px] font-medium leading-tight whitespace-nowrap text-zinc-600 transition-[opacity,background-color,color] duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none hover:bg-white hover:text-zinc-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900 short:px-1 short:text-[9px] [@media(hover:hover)]:md:opacity-0 [@media(hover:hover)]:md:group-hover/chip:opacity-100 [@media(hover:hover)]:md:group-focus-within/chip:opacity-100';
 
   return (
     <div className="space-y-1.5">
@@ -164,7 +166,7 @@ export default function DemographicFilters({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 short:gap-1">
               {(
                 [
                   ['male', t.filters.male, 'bg-sky-500'],
@@ -175,9 +177,14 @@ export default function DemographicFilters({
                 const isAlreadyOnly =
                   isGenderFiltered && checked && activeGenderCount === 1;
                 return (
-                  <div key={key} className={chipRowClass}>
+                  <div
+                    key={key}
+                    className={`group/chip flex items-stretch rounded-lg ring-1 ${getChipContainerClass(isGenderFiltered, checked)}`}
+                  >
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isGenderFiltered, checked)}`}
+                      className={`flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-start gap-[3px] pl-2 pr-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 short:gap-0.5 short:pl-1.5 short:pr-0.5 short:text-[9.5px] ${
+                        isAlreadyOnly ? 'rounded-lg' : 'rounded-l-lg'
+                      } ${focusChipClass} ${getChipLabelClass(isGenderFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-gender-${key}`}
@@ -189,7 +196,7 @@ export default function DemographicFilters({
                       />
                       {checked && (
                         <Check
-                          className={`h-3 w-3 shrink-0 ${
+                          className={`h-3 w-3 shrink-0 short:h-2.5 short:w-2.5 ${
                             isGenderFiltered
                               ? 'text-violet-700'
                               : 'text-zinc-600'
@@ -198,11 +205,13 @@ export default function DemographicFilters({
                         />
                       )}
                       <span
-                        className={`h-2 w-2 shrink-0 rounded-full transition-opacity ${dotCls} ${
+                        className={`h-2 w-2 shrink-0 rounded-full transition-opacity short:h-1.5 short:w-1.5 ${dotCls} ${
                           checked ? 'opacity-100' : 'opacity-40'
                         }`}
                       />
-                      <span>{label}</span>
+                      <span className="min-w-0 truncate tabular-nums">
+                        {label}
+                      </span>
                     </label>
                     {!isAlreadyOnly && (
                       <button
@@ -239,15 +248,20 @@ export default function DemographicFilters({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1 md:grid-cols-3 short:grid-cols-2">
+            <div className="grid grid-cols-2 gap-1.5 short:gap-1">
               {ageGroups.map(([key, label]) => {
                 const checked = filter[key];
                 const isAlreadyOnly =
                   isAgeFiltered && checked && activeAgeCount === 1;
                 return (
-                  <div key={key} className={chipRowClass}>
+                  <div
+                    key={key}
+                    className={`group/chip flex items-stretch rounded-lg ring-1 ${getChipContainerClass(isAgeFiltered, checked)}`}
+                  >
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isAgeFiltered, checked)}`}
+                      className={`flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-start gap-1 pl-2 pr-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 short:gap-0.5 short:pl-1.5 short:pr-0.5 short:text-[9.5px] ${
+                        isAlreadyOnly ? 'rounded-lg' : 'rounded-l-lg'
+                      } ${focusChipClass} ${getChipLabelClass(isAgeFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-age-${key}`}
@@ -259,13 +273,15 @@ export default function DemographicFilters({
                       />
                       {checked && (
                         <Check
-                          className={`h-3 w-3 shrink-0 ${
+                          className={`h-3 w-3 shrink-0 short:h-2.5 short:w-2.5 ${
                             isAgeFiltered ? 'text-violet-700' : 'text-zinc-600'
                           }`}
                           aria-hidden="true"
                         />
                       )}
-                      <span>{label}</span>
+                      <span className="min-w-0 truncate tabular-nums">
+                        {label}
+                      </span>
                     </label>
                     {!isAlreadyOnly && (
                       <button
@@ -302,15 +318,20 @@ export default function DemographicFilters({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 short:gap-1">
               {affordabilityTiers.map(([key, label]) => {
                 const checked = filter[key];
                 const isAlreadyOnly =
                   isAffFiltered && checked && activeAffCount === 1;
                 return (
-                  <div key={key} className={chipRowClass}>
+                  <div
+                    key={key}
+                    className={`group/chip flex items-stretch rounded-lg ring-1 ${getChipContainerClass(isAffFiltered, checked)}`}
+                  >
                     <label
-                      className={`flex min-h-9 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${focusChipClass} ${touchSplitLabelClass(!isAlreadyOnly)} ${getChipClass(isAffFiltered, checked)}`}
+                      className={`flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-start gap-1 pl-2 pr-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 short:gap-0.5 short:pl-1.5 short:pr-0.5 short:text-[9.5px] ${
+                        isAlreadyOnly ? 'rounded-lg' : 'rounded-l-lg'
+                      } ${focusChipClass} ${getChipLabelClass(isAffFiltered, checked)}`}
                     >
                       <input
                         id={`demographic-aff-${key}`}
@@ -322,13 +343,15 @@ export default function DemographicFilters({
                       />
                       {checked && (
                         <Check
-                          className={`h-3 w-3 shrink-0 ${
+                          className={`h-3 w-3 shrink-0 short:h-2.5 short:w-2.5 ${
                             isAffFiltered ? 'text-violet-700' : 'text-zinc-600'
                           }`}
                           aria-hidden="true"
                         />
                       )}
-                      <span>{label}</span>
+                      <span className="min-w-0 truncate tabular-nums">
+                        {label}
+                      </span>
                     </label>
                     {!isAlreadyOnly && (
                       <button

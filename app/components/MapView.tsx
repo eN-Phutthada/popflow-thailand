@@ -1239,7 +1239,7 @@ export default function MapView() {
             />
           </div>
           {secondaryFilterOpen && (
-            <div className="pointer-events-auto w-full shrink-0 md:w-56 short:w-52 md:short:w-56">
+            <div className="pointer-events-auto w-full shrink-0 md:w-64 short:w-52 md:short:w-64">
               <SecondaryFilterPanel
                 filter={filter}
                 onFilterChange={setFilter}

@@ -885,6 +885,78 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await expect(page.getByRole('heading', { name: 'ต.สุเทพ' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'th');
 
+    const assertSplitChipsIntegrity = async (locale: 'th' | 'en') => {
+      const title = locale === 'th' ? 'ตัวกรองเพิ่มเติม' : 'More Filters';
+      const groupHeaders =
+        locale === 'th'
+          ? ['เพศ', 'ช่วงอายุ', 'ระดับกำลังซื้อ']
+          : ['Gender', 'Age Group', 'Purchasing Power'];
+      const secondaryCard = page
+        .getByText(title, { exact: true })
+        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+      await expect(secondaryCard).toBeVisible();
+
+      const report = await secondaryCard.evaluate((card, headers) => {
+        const rectsIntersect = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right - 0.5 &&
+          a.right > b.left + 0.5 &&
+          a.top < b.bottom - 0.5 &&
+          a.bottom > b.top + 0.5;
+
+        const headerRects = headers.map((h) => {
+          const el = Array.from(card.querySelectorAll('span')).find(
+            (s) => s.textContent?.trim() === h,
+          );
+          return {
+            header: h,
+            rect: el ? el.getBoundingClientRect() : null,
+          };
+        });
+
+        const labels = Array.from(card.querySelectorAll('label'));
+        const chips = labels.map((label) => {
+          const textSpan = label.querySelector('span:last-of-type');
+          const onlyBtn = label.parentElement?.querySelector('button');
+          const labelRect = label.getBoundingClientRect();
+          const btnRect = onlyBtn ? onlyBtn.getBoundingClientRect() : null;
+          return {
+            text: textSpan?.textContent?.trim() ?? '',
+            labelTruncated: textSpan
+              ? textSpan.scrollWidth > textSpan.clientWidth
+              : true,
+            btnTruncated: onlyBtn
+              ? onlyBtn.scrollWidth > onlyBtn.clientWidth
+              : true,
+            overlapsLabel: btnRect ? rectsIntersect(labelRect, btnRect) : true,
+            overlapsHeader: btnRect
+              ? headerRects.some(
+                  (h) => h.rect !== null && rectsIntersect(h.rect, btnRect),
+                )
+              : true,
+          };
+        });
+
+        return {
+          foundHeaders: headerRects.filter((h) => h.rect !== null).length,
+          chips,
+        };
+      }, groupHeaders);
+
+      expect(report.foundHeaders).toBe(3);
+      expect(report.chips).toHaveLength(12);
+      for (const chip of report.chips) {
+        expect(chip.labelTruncated, `${locale} chip "${chip.text}" truncated`).toBe(false);
+        expect(chip.btnTruncated, `${locale} Only button for "${chip.text}" truncated`).toBe(false);
+        expect(chip.overlapsLabel, `${locale} Only button overlaps "${chip.text}" label`).toBe(false);
+        expect(chip.overlapsHeader, `${locale} Only button overlaps group header near "${chip.text}"`).toBe(false);
+      }
+    };
+
+    // TH More Filters: verify all 12 split chips have zero truncation and zero overlap
+    await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม', exact: true }).click();
+    await assertSplitChipsIntegrity('th');
+    await page.getByRole('button', { name: 'ปิดตัวกรองเพิ่มเติม', exact: true }).click();
+
     // Switch TH -> EN live and verify bilingual map label WMS tiles switch to env=lang:en
     const enLabelsRes = page.waitForResponse((res) => {
       const decoded = decodeURIComponent(res.url());
@@ -969,17 +1041,39 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close Top 10 ranking' }).click();
 
-    // More Filters: "Only" quick-isolate button isolates a single age group in 1 click
-    await page.getByRole('button', { name: 'More filters' }).click();
+    // EN More Filters: verify all 12 split chips (no truncation/overlap) and 1-click isolation
+    await page.getByRole('button', { name: 'More filters', exact: true }).click();
     await expect(page.getByText('All included').first()).toBeVisible();
-    const age18Chip = page.locator('label', { hasText: '18–25' }).locator('..');
+    await assertSplitChipsIntegrity('en');
+
+    const age18Label = page.locator('label', { hasText: '18–25' });
+    const age18Chip = age18Label.locator('..');
+    const onlyAge18Btn = page.getByRole('button', { name: 'Show only 18–25' });
+    await expect(onlyAge18Btn).toBeVisible();
+    const labelBoxBeforeHover = await age18Label.boundingBox();
     await age18Chip.hover();
-    await page.getByRole('button', { name: 'Show only 18–25' }).click();
+    await expect(onlyAge18Btn).toHaveCSS('opacity', '1');
+    const labelBoxAfterHover = await age18Label.boundingBox();
+    expect(labelBoxBeforeHover).not.toBeNull();
+    expect(labelBoxAfterHover).not.toBeNull();
+    if (labelBoxBeforeHover && labelBoxAfterHover) {
+      expect(Math.abs(labelBoxAfterHover.x - labelBoxBeforeHover.x)).toBeLessThanOrEqual(0.5);
+    }
+    await onlyAge18Btn.click();
     await expect(
       page.locator('#demographic-age-age18To25'),
     ).toBeChecked();
     await expect(
       page.locator('#demographic-age-ageLessthan18'),
+    ).not.toBeChecked();
+    await expect(
+      page.locator('#demographic-age-age26To35'),
+    ).not.toBeChecked();
+    await expect(
+      page.locator('#demographic-age-age36To45'),
+    ).not.toBeChecked();
+    await expect(
+      page.locator('#demographic-age-age46To60'),
     ).not.toBeChecked();
     await expect(
       page.locator('#demographic-age-ageMorethan60'),
@@ -1346,6 +1440,26 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await expect(travelTab).not.toHaveAttribute('aria-current', 'page');
     await expect(flowTab).not.toHaveAttribute('aria-current', 'page');
 
+    // 2b. On Desktop 1280x720: SecondaryFilterPanel stays strictly above MapLegend
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole('button', { name: 'More filters', exact: true }).click();
+    const sec1280 = page
+      .getByText('More Filters', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    const leg1280 = page
+      .getByText('Present Population (people)')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    await expect(sec1280).toBeVisible();
+    await expect(leg1280).toBeVisible();
+    const sec1280Box = await sec1280.boundingBox();
+    const leg1280Box = await leg1280.boundingBox();
+    expect(sec1280Box).not.toBeNull();
+    expect(leg1280Box).not.toBeNull();
+    if (sec1280Box && leg1280Box) {
+      expect(sec1280Box.y + sec1280Box.height).toBeLessThanOrEqual(leg1280Box.y);
+    }
+    await page.getByRole('button', { name: 'Close more filters', exact: true }).click();
+
     // 3. On short Landscape (667x375): SecondaryFilterPanel does not overlap MapLegend,
     //    and RankingPanel does not overlap Basemap switcher
     await page.setViewportSize({ width: 667, height: 375 });
@@ -1358,19 +1472,33 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     const legendCard = page
       .getByText('Present Population (people)')
       .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+    const basemapCardInitial = page
+      .getByText('Basemap', { exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
     await expect(secondaryCard).toBeVisible();
     await expect(legendCard).toBeVisible();
+    await expect(basemapCardInitial).toBeVisible();
 
     const secBox = await secondaryCard.boundingBox();
     const legBox = await legendCard.boundingBox();
+    const baseBoxInitial = await basemapCardInitial.boundingBox();
     expect(secBox).not.toBeNull();
     expect(legBox).not.toBeNull();
+    expect(baseBoxInitial).not.toBeNull();
     if (secBox && legBox) {
       const horizOverlap =
         secBox.x < legBox.x + legBox.width && secBox.x + secBox.width > legBox.x;
       if (horizOverlap) {
         expect(secBox.y + secBox.height).toBeLessThanOrEqual(legBox.y + 1);
       }
+    }
+    if (secBox && baseBoxInitial) {
+      const overlapsBasemap =
+        secBox.x < baseBoxInitial.x + baseBoxInitial.width - 0.5 &&
+        secBox.x + secBox.width > baseBoxInitial.x + 0.5 &&
+        secBox.y < baseBoxInitial.y + baseBoxInitial.height - 0.5 &&
+        secBox.y + secBox.height > baseBoxInitial.y + 0.5;
+      expect(overlapsBasemap).toBe(false);
     }
 
     // Close More Filters & Filter drawer, then open RankingPanel on 667x375
