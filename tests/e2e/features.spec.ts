@@ -1115,4 +1115,83 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('supports bidirectional cross-language search (TH UI + EN query and EN UI + TH query)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    // 1. TH UI + EN queries (subdistrict & province)
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('suthep');
+    await page.getByRole('option', { name: /ต\.สุเทพ/ }).first().click();
+    await expect(
+      page.getByRole('heading', { name: 'ต.สุเทพ', exact: true }),
+    ).toBeVisible();
+
+    const lamphunRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.url().includes('LAMPHUN') &&
+        res.ok(),
+    );
+    await searchInput.click();
+    await searchInput.fill('Lamphun');
+    await page.getByRole('option', { name: /ลำพูน/ }).first().click();
+    await lamphunRes;
+    await expect(
+      page.getByRole('button', { name: 'ลำพูน', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // 2. EN UI + TH queries (including Thai administrative prefix ต. and จ.)
+    const enInitialRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/?lang=en');
+    await enInitialRes;
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await searchInput.click();
+    await searchInput.fill('ต.สุเทพ');
+    await page.getByRole('option', { name: /Suthep/ }).first().click();
+    await expect(
+      page.getByRole('heading', { name: 'Suthep', exact: true }),
+    ).toBeVisible();
+
+    const roiEtRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.url().includes('ROI+ET') &&
+        res.ok(),
+    );
+    await searchInput.click();
+    await searchInput.fill('จ.ร้อยเอ็ด');
+    await page.getByRole('option', { name: /Roi Et/ }).first().click();
+    await roiEtRes;
+    await expect(
+      page.getByRole('button', { name: 'Roi Et', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

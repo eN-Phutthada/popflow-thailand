@@ -22,11 +22,12 @@ import type { GeoServerDistrictProps, ProvinceOption } from '../../types/geo';
 import {
   type CoordinateSearchScope,
   type DistrictSearchScope,
-  filterSearchableDistricts,
   MAX_SEARCH_LENGTH,
   parseCoordinateInput,
   type ParsedCoordinate,
   sanitizeSearchQuery,
+  searchDistricts,
+  searchProvinces,
 } from '../../utils/searchParser';
 
 type SearchSuggestion =
@@ -144,77 +145,37 @@ export default function LocationSearchInput({
           ]
         : [];
 
-    const matchedProvinces = provinces
-      .filter(
-        (p) =>
-          p.pro_th.toLowerCase().includes(searchLower) ||
-          p.pro_en.toLowerCase().includes(searchLower),
-      )
-      .sort((a, b) => {
-        const aStarts =
-          a.pro_th.toLowerCase().startsWith(searchLower) ||
-          a.pro_en.toLowerCase().startsWith(searchLower);
-        const bStarts =
-          b.pro_th.toLowerCase().startsWith(searchLower) ||
-          b.pro_en.toLowerCase().startsWith(searchLower);
-        if (aStarts !== bStarts) return aStarts ? -1 : 1;
-        return formatProvinceName(a, locale).localeCompare(
-          formatProvinceName(b, locale),
-          locale,
-        );
-      })
-      .slice(0, 4)
-      .map(
-        (p): SearchSuggestion => ({
-          type: 'province',
-          key: `prov-${p.pro_code}`,
-          label: formatProvinceName(p, locale),
-          province: p,
-        }),
-      );
-
-    const searchableDistricts = filterSearchableDistricts(
-      districts,
-      districtSearchScope,
+    const matchedProvinces = searchProvinces(provinces, localValue, locale, 4).map(
+      (p): SearchSuggestion => ({
+        type: 'province',
+        key: `prov-${p.pro_code}`,
+        label: formatProvinceName(p, locale),
+        province: p,
+      }),
     );
 
-    const matchedDistricts = searchableDistricts
-      .filter(
-        (d) =>
-          d.tam_th.toLowerCase().includes(searchLower) ||
-          d.tam_en.toLowerCase().includes(searchLower) ||
-          d.amp_th.toLowerCase().includes(searchLower) ||
-          d.amp_en.toLowerCase().includes(searchLower),
-      )
-      .sort((a, b) => {
-        const aStarts =
-          a.tam_th.toLowerCase().startsWith(searchLower) ||
-          a.tam_en.toLowerCase().startsWith(searchLower);
-        const bStarts =
-          b.tam_th.toLowerCase().startsWith(searchLower) ||
-          b.tam_en.toLowerCase().startsWith(searchLower);
-        if (aStarts !== bStarts) return aStarts ? -1 : 1;
-        return (locale === 'en' ? a.tam_en || a.tam_th : a.tam_th).localeCompare(
-          locale === 'en' ? b.tam_en || b.tam_th : b.tam_th,
-          locale,
-        );
-      })
-      .slice(0, 6)
-      .map(
-        (d): SearchSuggestion => ({
-          type: 'district',
-          key: `dist-${d.tam_code}`,
-          label: formatSubdistrictName(d, locale),
-          subLabel: formatDistrictContext(d, locale),
-          district: d,
-        }),
-      );
+    const matchedDistricts = searchDistricts(
+      districts,
+      localValue,
+      districtSearchScope,
+      locale,
+      6,
+    ).map(
+      (d): SearchSuggestion => ({
+        type: 'district',
+        key: `dist-${d.tam_code}`,
+        label: formatSubdistrictName(d, locale),
+        subLabel: formatDistrictContext(d, locale),
+        district: d,
+      }),
+    );
 
     return [...coordSuggestions, ...matchedProvinces, ...matchedDistricts];
   }, [
     provinces,
     districts,
     districtSearchScope,
+    localValue,
     searchLower,
     coordParse,
     onSelectCoordinate,
