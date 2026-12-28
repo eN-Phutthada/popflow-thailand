@@ -19,7 +19,10 @@ const AUTH = authPass
   : '';
 const STYLES_BASE = `${geoserverBase}/rest/workspaces/geonext/styles`;
 
-const geoserverTsPath = path.resolve(process.cwd(), 'app/utils/geoserver.ts');
+const geoserverTsPath = path.resolve(
+  process.cwd(),
+  'app/utils/geoserverUrls.ts',
+);
 const sourceText = fs.readFileSync(geoserverTsPath, 'utf8');
 
 function extractStops(name, expectedLength) {
@@ -78,7 +81,8 @@ const HOTSPOT_COLORS = [
 ];
 const HOTSPOT_OPACITIES = [0.28, 0.36, 0.44, 0.52, 0.58, 0.64, 0.68];
 const HOTSPOT_STROKE_OPACITIES = [0.0, 0.05, 0.12, 0.20, 0.30, 0.45, 0.60];
-const HOTSPOT_PIXEL_SIZES_MID = [1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4];
+const HOTSPOT_MID_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
+const HOTSPOT_PIXEL_SIZES_MID = [1.5, 2.0, 2.8, 4.2, 7.0, 12.0, 22.0, 36.0, 48.0];
 const HOTSPOT_FAR_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
 const HOTSPOT_PIXEL_SIZES_FAR = [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0, 26.0, 36.7];
 const HOTSPOT_METER_SIZE_STOPS = [...HOTSPOT_STOPS, 150000, 300000];
@@ -176,7 +180,7 @@ function buildHotspotSymbolizer(pixelMode = 'meter') {
     pixelMode === 'far'
       ? HOTSPOT_FAR_SIZE_STOPS
       : isPixel
-        ? HOTSPOT_STOPS
+        ? HOTSPOT_MID_SIZE_STOPS
         : HOTSPOT_METER_SIZE_STOPS;
   const sizeValues =
     pixelMode === 'far'
@@ -341,7 +345,7 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
       <sld:FeatureTypeStyle>
         <sld:Rule>
           <sld:Name>suppressed_under_30</sld:Name>
-          <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
+          <sld:MaxScaleDenominator>20000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsEqualTo>
               <ogc:PropertyName>density</ogc:PropertyName>
@@ -368,7 +372,7 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
         </sld:Rule>
         <sld:Rule>
           <sld:Name>all_density_zoomed_in</sld:Name>
-          <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
+          <sld:MaxScaleDenominator>20000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThan>
               <ogc:PropertyName>density</ogc:PropertyName>
@@ -378,34 +382,16 @@ ${buildCategorizePairs(POP_STOPS, POP_OPACITIES)}
 ${buildHotspotSymbolizer('meter')}
         </sld:Rule>
         <sld:Rule>
-          <sld:Name>mid_density_mid_zoom</sld:Name>
-          <sld:MinScaleDenominator>35000</sld:MinScaleDenominator>
-          <sld:MaxScaleDenominator>60000</sld:MaxScaleDenominator>
-          <ogc:Filter>
-            <ogc:And>
-              <ogc:PropertyIsGreaterThanOrEqualTo>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[2]}</ogc:Literal>
-              </ogc:PropertyIsGreaterThanOrEqualTo>
-              <ogc:PropertyIsLessThan>
-                <ogc:PropertyName>density</ogc:PropertyName>
-                <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
-              </ogc:PropertyIsLessThan>
-            </ogc:And>
-          </ogc:Filter>
-${buildHotspotSymbolizer('mid')}
-        </sld:Rule>
-        <sld:Rule>
-          <sld:Name>high_density_mid_zoom</sld:Name>
-          <sld:MinScaleDenominator>35000</sld:MinScaleDenominator>
+          <sld:Name>all_density_mid_zoom</sld:Name>
+          <sld:MinScaleDenominator>20000</sld:MinScaleDenominator>
           <sld:MaxScaleDenominator>60000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThanOrEqualTo>
               <ogc:PropertyName>density</ogc:PropertyName>
-              <ogc:Literal>${HOTSPOT_STOPS[3]}</ogc:Literal>
+              <ogc:Literal>${HOTSPOT_STOPS[2]}</ogc:Literal>
             </ogc:PropertyIsGreaterThanOrEqualTo>
           </ogc:Filter>
-${buildHotspotSymbolizer('meter')}
+${buildHotspotSymbolizer('mid')}
         </sld:Rule>
         <sld:Rule>
           <sld:Name>all_density_zoomed_out</sld:Name>
@@ -424,7 +410,7 @@ ${buildHotspotSymbolizer('far')}
         <sld:Rule>
           <sld:Name>hotspot_labels_zoomed_in_mid</sld:Name>
           <sld:MinScaleDenominator>15000</sld:MinScaleDenominator>
-          <sld:MaxScaleDenominator>35000</sld:MaxScaleDenominator>
+          <sld:MaxScaleDenominator>20000</sld:MaxScaleDenominator>
           <ogc:Filter>
             <ogc:PropertyIsGreaterThanOrEqualTo>
               ${SCALED_DENSITY_EXPR}

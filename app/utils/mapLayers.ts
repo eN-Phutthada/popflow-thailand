@@ -189,7 +189,7 @@ export function buildHotspotHighlightRadiusExpr(
     interpPx(farStops, [1.5, 2.0, 2.8, 4.2, 6.5, 10.0, 15.0, 26.0, 36.7]) / 2 +
     0.5;
   const rMid =
-    interpPx(FIXED_HOTSPOT_STOPS, [1.5, 1.8, 2.2, 3.0, 5.5, 10.6, 19.4]) / 2 +
+    interpPx(farStops, [1.5, 2.0, 2.8, 4.2, 7.0, 12.0, 22.0, 36.0, 48.0]) / 2 +
     0.5;
 
   const radiusMeters = computeHotspotRadiusMeters(d);
@@ -197,7 +197,7 @@ export function buildHotspotHighlightRadiusExpr(
   // Match GeoServer SLD ScaleDenominator breakpoints (0.00028 m/px, 512px MapLibre tiles)
   const mPerPxZoom0 = 78271.51696 * cosLat;
   const zMid = Math.log2(mPerPxZoom0 / (60000 * 0.00028));
-  const zMeter = Math.log2(mPerPxZoom0 / (35000 * 0.00028));
+  const zMeter = Math.log2(mPerPxZoom0 / (20000 * 0.00028));
   const rAtMeter = radiusMeters / (mPerPxZoom0 / Math.pow(2, zMeter));
   const rAt18 = radiusMeters / (mPerPxZoom0 / Math.pow(2, 18));
 

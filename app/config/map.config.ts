@@ -33,7 +33,7 @@ export const MAP_DEFAULTS = {
     [106.0, 21.0],
   ] as [[number, number], [number, number]],
   provincePanMarginDeg: 0.45,
-  hotspotZoomOutThreshold: 12.5,
+  hotspotZoomOutThreshold: 13.5,
   hoverDebounceMs: 150,
   vectorTransitionMs: 150,
   wfsRateLimitMax: 120,
