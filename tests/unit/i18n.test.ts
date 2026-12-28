@@ -13,6 +13,7 @@ import {
   formatSubdistrictName,
   formatTripDate,
   getEntryExitModeLabel,
+  getMigrationSourceShortLabel,
   getMigrationTypeLabel,
   resolveGeoserverErrorMessage,
   resolveSubdistrictNameByRaw,
@@ -126,6 +127,10 @@ describe('i18n formatters', () => {
     expect(getEntryExitModeLabel('net', 'th')).toBe('สุทธิ (เข้า − ออก)');
     expect(getEntryExitModeLabel('net', 'en')).toBe('Net (In − Out)');
     expect(getMigrationTypeLabel('migrate-in', 'en')).toBe('Inbound');
+    expect(getMigrationSourceShortLabel('present', 'th')).toBe('ประชากรแฝง');
+    expect(getMigrationSourceShortLabel('present', 'en')).toBe(
+      'Present Population',
+    );
     expect(resolveGeoserverErrorMessage('geoserver_unreachable', th)).toBe(
       th.banners.geoserverUnreachable,
     );

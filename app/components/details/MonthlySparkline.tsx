@@ -180,10 +180,10 @@ const MonthlySparkline = memo(function MonthlySparkline({
       )}
 
       <div className="mt-0.5 flex justify-between text-[9px] font-medium text-zinc-600 tabular-nums">
-        <span>{formatMobilityMonth('Nov-24', locale)}</span>
-        <span>{formatMobilityMonth('Mar-25', locale)}</span>
-        <span>{formatMobilityMonth('Jul-25', locale)}</span>
-        <span>{formatMobilityMonth('Oct-25', locale)}</span>
+        <span>{formatMobilityMonthCompact('Nov-24', locale)}</span>
+        <span>{formatMobilityMonthCompact('Mar-25', locale)}</span>
+        <span>{formatMobilityMonthCompact('Jul-25', locale)}</span>
+        <span>{formatMobilityMonthCompact('Oct-25', locale)}</span>
       </div>
     </div>
   );

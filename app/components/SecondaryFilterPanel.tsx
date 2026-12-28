@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useMemo } from 'react';
+import { X } from 'lucide-react';
 import { useLocale } from '../i18n';
 import type { DemographicFilter } from '../types/geo';
 import DemographicFilters from './filters/DemographicFilters';
@@ -45,7 +46,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
 
   return (
     <div
-      className={`animate-panel-in motion-reduce:animate-none flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-48 short:w-44 md:short:w-48 ${
+      className={`animate-panel-in motion-reduce:animate-none flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-56 short:w-52 md:short:w-56 ${
         hasTimeControls
           ? 'max-h-[28dvh] md:max-h-[calc(100dvh-14rem)] short:max-h-[calc(100dvh-17.25rem)] md:short:max-h-[calc(100dvh-18.25rem)]'
           : 'max-h-[28dvh] md:max-h-[calc(100dvh-12rem)] short:max-h-[calc(100dvh-9.75rem)]'
@@ -65,23 +66,10 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-expanded
           aria-label={t.filters.secondaryCollapseAriaLabel}
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="h-4 w-4"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="m18 15-6-6-6 6"
-            />
-          </svg>
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 

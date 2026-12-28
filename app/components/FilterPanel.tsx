@@ -204,7 +204,7 @@ const FilterPanel = memo(function FilterPanel({
               <TooltipTrigger asChild>
                 <Button
                   type="button"
-                  variant={secondaryOpen ? 'default' : 'outline'}
+                  variant="outline"
                   size="xs"
                   onClick={onToggleSecondary}
                   aria-expanded={secondaryOpen}
@@ -215,7 +215,7 @@ const FilterPanel = memo(function FilterPanel({
                   }
                   className={`relative h-6 gap-1 px-1.5 text-[11px] font-medium ${
                     secondaryOpen
-                      ? 'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800'
+                      ? 'border-transparent bg-zinc-100 text-zinc-900 ring-1 ring-zinc-300 hover:bg-zinc-200/80'
                       : activeSecondaryGroups > 0
                         ? 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'
                         : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { CalendarRange, GitCompareArrows } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,6 +12,7 @@ import {
   formatMobilityMonth,
   formatSubdistrictName,
   getEntryExitModeLabel,
+  getMigrationSourceShortLabel,
   getMigrationTypeLabel,
   useLocale,
 } from '../../i18n';
@@ -154,6 +156,9 @@ export default function DistrictDetailCard({
 
   const migrationLabel =
     getMigrationTypeLabel(district.migration as MigrationType, locale) ??
+    district.migration;
+  const migrationShortLabel =
+    getMigrationSourceShortLabel(district.migration as MigrationType, locale) ??
     district.migration;
 
   return (
@@ -380,7 +385,7 @@ export default function DistrictDetailCard({
                   </div>
                 </div>
               </div>
-              <p className="text-[11px] text-zinc-600">
+              <p className="truncate text-[11px] text-zinc-600">
                 {t.details.sourceNetFlow(
                   formatMobilityMonth(district.month, locale),
                 )}
@@ -402,9 +407,15 @@ export default function DistrictDetailCard({
                   variant="outline"
                   size="sm"
                   onClick={() => onStartCompare(district)}
-                  className="h-7 w-full border-zinc-300 bg-zinc-50 px-2.5 text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100"
+                  className="h-7 w-full gap-1 border-zinc-200 bg-zinc-50 px-2 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-100 hover:text-zinc-900"
                 >
-                  {t.details.compareOtherDistrictBtn}
+                  <GitCompareArrows
+                    className="h-3.5 w-3.5 shrink-0 text-zinc-600"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {t.details.compareOtherDistrictBtn}
+                  </span>
                 </Button>
               )}
               {onStartCompareMonths && (
@@ -413,17 +424,24 @@ export default function DistrictDetailCard({
                   variant="outline"
                   size="sm"
                   onClick={() => onStartCompareMonths(district)}
-                  className="h-7 w-full border-violet-200 bg-violet-50/70 px-2.5 text-[11px] font-semibold text-violet-900 hover:bg-violet-100"
+                  className="h-7 w-full gap-1 border-zinc-200 bg-zinc-50 px-2 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-100 hover:text-zinc-900"
                 >
-                  {t.details.compareMonthsBtn}
+                  <CalendarRange
+                    className="h-3.5 w-3.5 shrink-0 text-zinc-600"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{t.details.compareMonthsBtn}</span>
                 </Button>
               )}
             </div>
           )}
           {!showNetFlowSection && (
-            <p className="text-[11px] text-zinc-600">
+            <p
+              title={migrationLabel}
+              className="truncate text-[11px] text-zinc-600"
+            >
               {t.details.sourceMigration(
-                migrationLabel,
+                migrationShortLabel,
                 formatMobilityMonth(district.month, locale),
               )}
             </p>

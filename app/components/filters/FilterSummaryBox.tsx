@@ -67,7 +67,7 @@ export default function FilterSummaryBox({
             </span>
           </div>
         </div>
-        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
+        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
           {travelRouteCount.toLocaleString()} {t.common.routesUnit}
         </span>
       </div>
@@ -90,7 +90,7 @@ export default function FilterSummaryBox({
               {t.filters.summaryGridTime(formatHourLabel(hotspotHour, locale))}
             </div>
           </div>
-          <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80 tabular-nums">
+          <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 tabular-nums">
             {hotspotMinDensity > 0
               ? t.filters.summaryGridMinDensity(
                   hotspotMinDensity.toLocaleString(),
@@ -145,7 +145,7 @@ export default function FilterSummaryBox({
               </span>
             </div>
           </div>
-          <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
+          <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
             {activeDistrictCount} {t.common.subdistrictsUnit}
           </span>
         </div>
@@ -179,7 +179,7 @@ export default function FilterSummaryBox({
             )}
           </div>
         </div>
-        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80">
+        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
           {activeDistrictCount.toLocaleString()} {t.common.subdistrictsUnit}
         </span>
       </div>

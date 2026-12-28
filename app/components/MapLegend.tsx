@@ -297,7 +297,7 @@ const MapLegend = memo(function MapLegend({
             </span>
           </div>
           <div
-            className="h-1.5 w-full rounded-full border border-zinc-200/80 md:h-2"
+            className="h-1.5 w-full rounded-full ring-1 ring-zinc-300/70 md:h-2"
             style={{
               backgroundImage:
                 activeTab === 'travel'

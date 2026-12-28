@@ -215,9 +215,11 @@ export default function DemographicBreakdownSection({
         <div className="border-t border-zinc-100 pt-2">
           <div className="mb-1 flex items-baseline justify-between font-semibold text-zinc-700">
             <span>{t.details.ageGroupsTitle}</span>
-            <span className="text-[10px] font-medium text-zinc-600">
-              ({t.common.peopleUnit})
-            </span>
+            {!hasGender && (
+              <span className="text-[10px] font-medium text-zinc-600">
+                ({t.common.peopleUnit})
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-1">
             {ageItems.map((age) => {
@@ -267,9 +269,11 @@ export default function DemographicBreakdownSection({
         <div className="border-t border-zinc-100 pt-2">
           <div className="mb-1 flex items-baseline justify-between font-semibold text-zinc-700">
             <span>{t.details.affordabilityTitle}</span>
-            <span className="text-[10px] font-medium text-zinc-600">
-              ({t.common.peopleUnit})
-            </span>
+            {!hasGender && maxAgePct <= 0 && (
+              <span className="text-[10px] font-medium text-zinc-600">
+                ({t.common.peopleUnit})
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-1">
             {affItems.map((aff) => {

@@ -911,10 +911,10 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     ).toBeVisible();
     await expect(page.getByText('12-Month Trend', { exact: true })).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Compare Subdistrict →' }),
+      page.getByRole('button', { name: 'Compare Subdistrict' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Compare Months →' }),
+      page.getByRole('button', { name: 'Compare Months' }),
     ).toBeVisible();
 
     // Desktop Legend and Basemap switcher share the same bottom-3 baseline

@@ -337,7 +337,7 @@ export function useMapInstance({
     });
 
     map.scrollZoom.setWheelZoomRate(1 / 600);
-    map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     const fitProvinceControl: IControl = {
       onAdd(m) {
         const container = document.createElement('div');

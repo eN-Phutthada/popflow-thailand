@@ -68,6 +68,17 @@ const MIGRATION_TYPE_LABELS_EN: Record<MigrationType, string> = {
   notmigrate: 'Resident / Non-migrant',
 };
 
+const MIGRATION_SOURCE_SHORT_LABELS: Record<
+  MigrationType,
+  { th: string; en: string }
+> = {
+  present: { th: 'ประชากรแฝง', en: 'Present Population' },
+  'migrate-in': { th: 'ย้ายเข้า', en: 'Inbound' },
+  'migrate-inzone': { th: 'ย้ายในเขต', en: 'In-zone Move' },
+  'migrate-out': { th: 'ย้ายออก', en: 'Outbound' },
+  notmigrate: { th: 'ไม่ย้ายถิ่น', en: 'Resident' },
+};
+
 export function toTitleCase(text: string): string {
   if (!text) return text;
   if (!/[A-Z]/.test(text) || text !== text.toUpperCase()) {
@@ -238,6 +249,15 @@ export function getMigrationTypeLabel(
   return locale === 'en'
     ? MIGRATION_TYPE_LABELS_EN[type]
     : MIGRATION_TYPE_LABELS[type];
+}
+
+export function getMigrationSourceShortLabel(
+  type: MigrationType,
+  locale: Locale,
+): string {
+  const entry = MIGRATION_SOURCE_SHORT_LABELS[type];
+  if (entry) return entry[locale];
+  return type;
 }
 
 export function resolveGeoserverErrorMessage(

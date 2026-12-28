@@ -12,6 +12,7 @@ export {
   formatSubdistrictName,
   formatTripDate,
   getEntryExitModeLabel,
+  getMigrationSourceShortLabel,
   getMigrationTypeLabel,
   resolveGeoserverErrorMessage,
   resolveSubdistrictNameByRaw,

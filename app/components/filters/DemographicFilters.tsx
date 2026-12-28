@@ -45,6 +45,30 @@ export default function DemographicFilters({
     onFilterChange({ ...filter, [key]: !filter[key] });
   };
 
+  const isGenderFiltered = !filter.male || !filter.female;
+  const isAgeFiltered =
+    !filter.ageLessthan18 ||
+    !filter.age18To25 ||
+    !filter.age26To35 ||
+    !filter.age36To45 ||
+    !filter.age46To60 ||
+    !filter.ageMorethan60;
+  const isAffFiltered =
+    !filter.affVeryHigh ||
+    !filter.affHigh ||
+    !filter.affMedium ||
+    !filter.affLow;
+
+  const getChipClass = (groupFiltered: boolean, checked: boolean) => {
+    if (!groupFiltered) {
+      return 'bg-zinc-100 font-medium text-zinc-800 ring-1 ring-zinc-300/80 hover:bg-zinc-200/75';
+    }
+    if (checked) {
+      return 'bg-violet-50 font-medium text-violet-900 ring-1 ring-violet-300 hover:bg-violet-100/80';
+    }
+    return 'bg-white font-medium text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 hover:text-zinc-900';
+  };
+
   return (
     <div className="space-y-2">
       {!hideHeader && (
@@ -59,7 +83,7 @@ export default function DemographicFilters({
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                 isFiltered
-                  ? 'bg-zinc-900 text-white'
+                  ? 'bg-violet-100 text-violet-900'
                   : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
               }`}
             >
@@ -87,23 +111,32 @@ export default function DemographicFilters({
       {showBody && (
         <div className="flex flex-col gap-2">
           <div>
-            <div className="mb-1 text-[11px] font-semibold text-zinc-600">
-              {t.filters.genderLabel}
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-600">
+                {t.filters.genderLabel}
+              </span>
+              {isGenderFiltered && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFilterChange({ ...filter, male: true, female: true })
+                  }
+                  className="rounded px-1 py-0.5 text-[10px] font-semibold text-violet-700 transition-colors hover:bg-violet-50 hover:text-violet-900"
+                >
+                  {t.common.all}
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  ['male', t.filters.male, 'bg-sky-400'],
-                  ['female', t.filters.female, 'bg-rose-400'],
+                  ['male', t.filters.male, 'bg-sky-500'],
+                  ['female', t.filters.female, 'bg-rose-500'],
                 ] as const
               ).map(([key, label, dotCls]) => (
                 <label
                   key={key}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight whitespace-nowrap transition-colors ${
-                    filter[key]
-                      ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
-                  }`}
+                  className={`flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${getChipClass(isGenderFiltered, filter[key])}`}
                 >
                   <input
                     id={`demographic-gender-${key}`}
@@ -115,7 +148,7 @@ export default function DemographicFilters({
                   />
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full transition-opacity ${dotCls} ${
-                      filter[key] ? 'opacity-100' : 'opacity-45'
+                      filter[key] ? 'opacity-100' : 'opacity-40'
                     }`}
                   />
                   <span>{label}</span>
@@ -125,18 +158,35 @@ export default function DemographicFilters({
           </div>
 
           <div className="border-t border-zinc-100 pt-1.5">
-            <div className="mb-1 text-[11px] font-semibold text-zinc-600">
-              {t.filters.ageGroupLabel}
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-600">
+                {t.filters.ageGroupLabel}
+              </span>
+              {isAgeFiltered && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFilterChange({
+                      ...filter,
+                      ageLessthan18: true,
+                      age18To25: true,
+                      age26To35: true,
+                      age36To45: true,
+                      age46To60: true,
+                      ageMorethan60: true,
+                    })
+                  }
+                  className="rounded px-1 py-0.5 text-[10px] font-semibold text-violet-700 transition-colors hover:bg-violet-50 hover:text-violet-900"
+                >
+                  {t.common.all}
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {ageGroups.map(([key, label]) => (
                 <label
                   key={key}
-                  className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 text-[10.5px] leading-tight whitespace-nowrap transition-colors ${
-                    filter[key]
-                      ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
-                  }`}
+                  className={`flex min-h-9 cursor-pointer items-center justify-center rounded-lg px-1 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${getChipClass(isAgeFiltered, filter[key])}`}
                 >
                   <input
                     id={`demographic-age-${key}`}
@@ -153,18 +203,33 @@ export default function DemographicFilters({
           </div>
 
           <div className="border-t border-zinc-100 pt-1.5">
-            <div className="mb-1 text-[11px] font-semibold text-zinc-600">
-              {t.filters.affordabilityLabel}
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-600">
+                {t.filters.affordabilityLabel}
+              </span>
+              {isAffFiltered && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFilterChange({
+                      ...filter,
+                      affVeryHigh: true,
+                      affHigh: true,
+                      affMedium: true,
+                      affLow: true,
+                    })
+                  }
+                  className="rounded px-1 py-0.5 text-[10px] font-semibold text-violet-700 transition-colors hover:bg-violet-50 hover:text-violet-900"
+                >
+                  {t.common.all}
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-1.5">
               {affordabilityTiers.map(([key, label]) => (
                 <label
                   key={key}
-                  className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 text-[10.5px] leading-tight whitespace-nowrap transition-colors ${
-                    filter[key]
-                      ? 'border-zinc-900 bg-zinc-900 font-semibold text-white shadow-sm'
-                      : 'border-zinc-200 bg-zinc-50/80 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800'
-                  }`}
+                  className={`flex min-h-9 cursor-pointer items-center justify-center rounded-lg px-2 py-1 text-[10.5px] leading-tight whitespace-nowrap transition-colors md:min-h-8 ${getChipClass(isAffFiltered, filter[key])}`}
                 >
                   <input
                     id={`demographic-aff-${key}`}
