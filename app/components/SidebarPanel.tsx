@@ -18,6 +18,7 @@ import {
 import { type Locale, useLocale } from '../i18n';
 import type { MenuTab } from '../types/geo';
 import PopFlowLogo from './PopFlowLogo';
+import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 
 const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
   ssr: false,
@@ -184,30 +185,20 @@ const SidebarPanel = memo(function SidebarPanel({
             <span className="truncate">{t.sidebar.top10Ranking}</span>
           </button>
         )}
-        <div
-          role="group"
-          aria-label={t.sidebar.languageSwitchAriaLabel}
-          className="inline-flex shrink-0 items-center rounded-xl bg-zinc-100 p-0.5 text-[11px] font-semibold ring-1 ring-zinc-200/80"
-        >
-          {(['th', 'en'] as const satisfies readonly Locale[]).map((code) => {
-            const active = locale === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setLocale(code)}
-                aria-pressed={active}
-                className={`rounded-[10px] px-2 py-1 uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 short:py-0.5 ${
-                  active
-                    ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                {code}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedPillSwitch
+          value={locale}
+          onChange={setLocale}
+          size="sm"
+          ariaLabel={t.sidebar.languageSwitchAriaLabel}
+          className="shrink-0"
+          itemClassName="min-w-[2rem] px-2 uppercase short:py-0.5"
+          options={
+            [
+              { value: 'th', label: 'th' },
+              { value: 'en', label: 'en' },
+            ] as const satisfies ReadonlyArray<{ value: Locale; label: string }>
+          }
+        />
       </div>
 
       {showAbout && <DataDictionaryModal onClose={() => setShowAbout(false)} />}

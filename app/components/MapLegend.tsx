@@ -20,6 +20,7 @@ import {
 } from '../i18n';
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
 import type { BasemapMode } from '../utils/geoserver';
+import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 
 const SLIDER_THUMB_PX = 16;
 
@@ -72,6 +73,16 @@ const MapLegend = memo(function MapLegend({
         label: formatHourLabel(idx, locale),
       })),
     [locale],
+  );
+
+  const basemapOptions = useMemo(
+    () => [
+      { value: 'dark' as BasemapMode, label: t.legend.basemapDark },
+      ...(hasSatelliteBasemap
+        ? [{ value: 'satellite' as BasemapMode, label: t.legend.basemapSatellite }]
+        : []),
+    ],
+    [hasSatelliteBasemap, t.legend.basemapDark, t.legend.basemapSatellite],
   );
 
   const isNetFlow = activeTab === 'entry-exit' && entryExitMode === 'net';
@@ -266,30 +277,14 @@ const MapLegend = memo(function MapLegend({
               <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
                 {t.legend.basemapLabel}
               </span>
-              <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                {(
-                  [
-                    ['dark', t.legend.basemapDark],
-                    ...(hasSatelliteBasemap
-                      ? [['satellite', t.legend.basemapSatellite] as const]
-                      : []),
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={basemapMode === mode}
-                    onClick={() => onBasemapModeChange(mode)}
-                    className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                      basemapMode === mode
-                        ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedPillSwitch
+                value={basemapMode}
+                onChange={onBasemapModeChange}
+                size="sm"
+                ariaLabel={t.legend.basemapLabel}
+                itemClassName="px-2 py-0.5"
+                options={basemapOptions}
+              />
             </div>
           )}
           <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -334,7 +329,7 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:p-1 ${
+          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:gap-1 short:p-1 ${
             showTimeControls
               ? 'hidden md:bottom-[7.75rem] short:hidden'
               : 'flex md:bottom-[5.25rem]'
@@ -344,33 +339,17 @@ const MapLegend = memo(function MapLegend({
               : 'bottom-[4.75rem] short:bottom-[4.25rem]'
           }`}
         >
-          <span className="shrink-0 pl-0.5 text-[11px] font-semibold text-zinc-700">
+          <span className="shrink-0 pl-1 text-[11px] font-semibold text-zinc-700 short:pl-0.5 short:text-[10px]">
             {t.legend.basemapLabel}
           </span>
-          <div className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-            {(
-              [
-                ['dark', t.legend.basemapDark],
-                ...(hasSatelliteBasemap
-                  ? [['satellite', t.legend.basemapSatellite] as const]
-                  : []),
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={basemapMode === mode}
-                onClick={() => onBasemapModeChange(mode)}
-                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:px-2.5 ${
-                  basemapMode === mode
-                    ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedPillSwitch
+            value={basemapMode}
+            onChange={onBasemapModeChange}
+            size="sm"
+            ariaLabel={t.legend.basemapLabel}
+            itemClassName="px-2.5 md:px-3 short:px-1.5 short:py-0.5 short:text-[10px]"
+            options={basemapOptions}
+          />
         </div>
       )}
     </>

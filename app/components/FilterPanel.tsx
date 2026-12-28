@@ -33,6 +33,7 @@ import LocationSearchInput from './filters/LocationSearchInput';
 import MobilityControls from './filters/MobilityControls';
 import ProvinceSelector from './filters/ProvinceSelector';
 import ThresholdSlider from './filters/ThresholdSlider';
+import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 
 interface FilterPanelProps {
   filter: DemographicFilter;
@@ -351,30 +352,17 @@ const FilterPanel = memo(function FilterPanel({
                   <span className="text-[11px] font-medium text-zinc-600">
                     {t.filters.routeCountLabel}
                   </span>
-                  <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                    {[
+                  <SegmentedPillSwitch
+                    value={routeTopLimit}
+                    onChange={onRouteTopLimitChange}
+                    size="xs"
+                    ariaLabel={t.filters.routeCountLabel}
+                    options={[
                       { value: 30, label: t.filters.top30 },
                       { value: 80, label: t.filters.top80 },
                       { value: 0, label: t.common.all },
-                    ].map((opt) => {
-                      const active = routeTopLimit === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => onRouteTopLimitChange(opt.value)}
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                            active
-                              ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                              : 'text-zinc-600 hover:text-zinc-900'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    ]}
+                  />
                 </div>
               )}
               {focusedTravelSubdistrict && onClearFocusedTravelSubdistrict && (
@@ -403,34 +391,18 @@ const FilterPanel = memo(function FilterPanel({
                     </button>
                   </div>
                   {onFocusedTravelDirectionChange && (
-                    <div className="grid grid-cols-3 gap-1 rounded-md bg-amber-100/90 p-0.5">
-                      {(
-                        [
-                          { value: 'all', label: t.filters.directionAll },
-                          { value: 'in', label: t.filters.directionIn },
-                          { value: 'out', label: t.filters.directionOut },
-                        ] as const
-                      ).map((opt) => {
-                        const active = focusedTravelDirection === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              onFocusedTravelDirectionChange(opt.value)
-                            }
-                            className={`rounded py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                              active
-                                ? 'bg-amber-800 text-white shadow-xs'
-                                : 'text-amber-950 hover:bg-amber-200/70'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <SegmentedPillSwitch
+                      value={focusedTravelDirection}
+                      onChange={onFocusedTravelDirectionChange}
+                      size="xs"
+                      tone="amber"
+                      ariaLabel={t.filters.focusLabel}
+                      options={[
+                        { value: 'all', label: t.filters.directionAll },
+                        { value: 'in', label: t.filters.directionIn },
+                        { value: 'out', label: t.filters.directionOut },
+                      ]}
+                    />
                   )}
                 </div>
               )}
@@ -442,31 +414,20 @@ const FilterPanel = memo(function FilterPanel({
               <span className="text-[11px] font-medium text-zinc-700">
                 {t.filters.viewModeLabel}
               </span>
-              <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-200/70">
-                <button
-                  type="button"
-                  aria-pressed={densityViewMode === 'polygon'}
-                  onClick={() => onDensityViewModeChange('polygon')}
-                  className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                    densityViewMode === 'polygon'
-                      ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  {t.filters.viewModePolygon}
-                </button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      aria-pressed={densityViewMode === 'circles'}
-                      onClick={() => onDensityViewModeChange('circles')}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                        densityViewMode === 'circles'
-                          ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                          : 'text-zinc-600 hover:text-zinc-900'
-                      }`}
-                    >
+              <SegmentedPillSwitch
+                value={densityViewMode}
+                onChange={onDensityViewModeChange}
+                size="xs"
+                ariaLabel={t.filters.viewModeLabel}
+                options={[
+                  {
+                    value: 'polygon',
+                    label: t.filters.viewModePolygon,
+                  },
+                  {
+                    value: 'circles',
+                    label: t.filters.viewModeGrid,
+                    leading: (
                       <span
                         aria-hidden="true"
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -476,17 +437,15 @@ const FilterPanel = memo(function FilterPanel({
                             : 'bg-zinc-400'
                         }`}
                       />
-                      <span>{t.filters.viewModeGrid}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" sideOffset={6}>
-                    {MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]
+                    ),
+                    tooltip: MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]
                       ?.densityGrid
                       ? t.filters.viewModeGridTooltip
-                      : t.filters.viewModeGridUnavailableTooltip}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
+                      : t.filters.viewModeGridUnavailableTooltip,
+                    tooltipSide: 'top',
+                  },
+                ]}
+              />
             </div>
           )}
 

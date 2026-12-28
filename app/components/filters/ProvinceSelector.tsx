@@ -3,17 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
   formatProvinceByCode,
   formatProvinceName,
   useLocale,
 } from '../../i18n';
 import type { MenuTab, ProvinceOption } from '../../types/geo';
 import { MOBILITY_LAYER_AVAILABILITY } from '../../utils/dataSources';
+import { SegmentedPillSwitch } from '../ui/segmented-pill-switch';
 
 interface ProvinceSelectorProps {
   provinces: ProvinceOption[];
@@ -85,6 +81,31 @@ export default function ProvinceSelector({
 
   const showDropdown = provinces.length > 3;
 
+  const quickProvinceOptions = useMemo(
+    () =>
+      QUICK_PROVINCE_CODES.map((code) => {
+        const label = formatProvinceByCode(code, locale);
+        const hasData = hasDataForProvince(code, activeTab, densityViewMode);
+        return {
+          value: code,
+          label,
+          leading: (
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                hasData ? 'bg-emerald-500' : 'bg-zinc-400'
+              }`}
+            />
+          ),
+          tooltip: hasData
+            ? t.filters.provinceHasDataTooltip(label)
+            : t.filters.provinceNoDataTooltip(label),
+          tooltipSide: 'bottom' as const,
+        };
+      }),
+    [locale, activeTab, densityViewMode, t.filters],
+  );
+
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2 pt-0.5 text-xs leading-normal font-medium text-zinc-600">
@@ -97,45 +118,17 @@ export default function ProvinceSelector({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-0.5 rounded-xl bg-zinc-100 p-0.5 ring-1 ring-zinc-200/80">
-        {QUICK_PROVINCE_CODES.map((code) => {
-          const label = formatProvinceByCode(code, locale);
-          const isSelected = selectedProvinceCode === code;
-          const hasData = hasDataForProvince(code, activeTab, densityViewMode);
-          return (
-            <Tooltip key={code}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    setShowProvinceMenu(false);
-                    onSelectProvince(code);
-                  }}
-                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-1 py-1.5 text-center text-[10.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                    isSelected
-                      ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      hasData ? 'bg-emerald-500' : 'bg-zinc-400'
-                    }`}
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {hasData
-                  ? t.filters.provinceHasDataTooltip(label)
-                  : t.filters.provinceNoDataTooltip(label)}
-              </TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </div>
+      <SegmentedPillSwitch
+        value={selectedProvinceCode}
+        onChange={(code) => {
+          setShowProvinceMenu(false);
+          onSelectProvince(code);
+        }}
+        size="sm"
+        ariaLabel={t.filters.selectProvince}
+        itemClassName="px-1 py-1.5 text-[10.5px]"
+        options={quickProvinceOptions}
+      />
 
       {showDropdown && (
         <div ref={wrapperRef} className="relative mt-1.5">
