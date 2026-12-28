@@ -955,15 +955,42 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close data dictionary' }).click();
 
-    // RankingPanel translates in EN
+    // RankingPanel translates in EN and highlights the currently selected subdistrict
     await page.getByRole('button', { name: 'Top 10 Ranking' }).click();
     await expect(
       page.getByRole('heading', { name: 'Top 10 Subdistricts' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Top 10 Subdistricts' }).locator('..').getByText('Chiang Mai'),
+      page.getByRole('heading', { name: 'Top 10 Subdistricts' }).locator('..').getByText(/Chiang Mai.*people/),
+    ).toBeVisible();
+    await expect(
+      page.locator('button[aria-current="true"]', { hasText: 'Suthep' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close Top 10 ranking' }).click();
+
+    // More Filters: "Only" quick-isolate button isolates a single age group in 1 click
+    await page.getByRole('button', { name: 'More filters' }).click();
+    await expect(page.getByText('All included').first()).toBeVisible();
+    const age18Chip = page.locator('label', { hasText: '18–25' }).locator('..');
+    await age18Chip.hover();
+    await page.getByRole('button', { name: 'Show only 18–25' }).click();
+    await expect(
+      page.locator('#demographic-age-age18To25'),
+    ).toBeChecked();
+    await expect(
+      page.locator('#demographic-age-ageLessthan18'),
+    ).not.toBeChecked();
+    await expect(
+      page.locator('#demographic-age-ageMorethan60'),
+    ).not.toBeChecked();
+    await page
+      .getByRole('button', { name: 'All', exact: true })
+      .first()
+      .click();
+    await expect(
+      page.locator('#demographic-age-ageLessthan18'),
+    ).toBeChecked();
+    await page.getByRole('button', { name: 'Close more filters' }).click();
 
     // Travel tab & Legend time controls translate in EN
     const odRes = page.waitForResponse(

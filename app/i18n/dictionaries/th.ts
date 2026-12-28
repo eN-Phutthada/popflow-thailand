@@ -90,9 +90,14 @@ export const th: Dictionary = {
     viewModePolygon: 'รายตำบล',
     viewModeGrid: 'Grid 100 ม.',
     viewModeGridTooltip: 'วงกลม Lat/Lng ความละเอียด 100 เมตร',
+    viewModeGridUnavailableTooltip:
+      'ข้อมูล Grid 100 ม. ปัจจุบันมีเฉพาะจังหวัดลำพูน',
     minDensityLabel: 'ความหนาแน่นขั้นต่ำ',
     demographicsHeader: 'เพศ · ช่วงอายุ · กำลังซื้อ',
     demographicsFiltering: 'กำลังกรอง',
+    allIncludedBadge: 'รวมทุกกลุ่ม',
+    onlyButton: 'เฉพาะ',
+    onlyOptionAriaLabel: (label) => `เลือกเฉพาะ ${label}`,
     genderLabel: 'เพศ',
     male: 'ชาย',
     female: 'หญิง',
@@ -299,6 +304,8 @@ export const th: Dictionary = {
     metricHeader: 'ตัวชี้วัด',
     waitingSecondaryNotice:
       'กำลังรอเลือกตำบลที่ 2 — คลิกบนแผนที่ได้เลยครับ',
+    pickSecondMapHint: 'คลิกเลือกตำบลที่ 2 บนแผนที่เพื่อเปรียบเทียบ',
+    cancelCompareAriaLabel: 'ยกเลิกโหมดเปรียบเทียบ',
     metricFilteredCount: 'จำนวน (ตามตัวกรอง)',
     metricDensityPerSqKm: 'ความหนาแน่น (คน/ตร.กม.)',
     metricElderlyShare: 'สัดส่วนผู้สูงอายุ (60+)',
@@ -346,5 +353,7 @@ export const th: Dictionary = {
       'ค่าเริ่มต้นแสดงส่วนต่างระหว่างกลุ่มย้ายเข้ากับกลุ่มย้ายออก ในเดือนที่เลือก และสามารถสลับดูแยกเฉพาะ ',
     section4BodyStrong: 'ย้ายเข้า, ย้ายในเขต, ย้ายออก, ไม่ย้ายถิ่น',
     section4BodyAfter: ' ได้ในเมนูนี้',
+    tipText:
+      'เคล็ดลับ: คลิกขวาบนแผนที่เพื่อเปรียบเทียบตำบลหรือคัดลอกพิกัด และคลิกจุดบนกราฟแนวโน้มเพื่อสลับเดือนหรือชั่วโมงได้ทันที',
   },
 };

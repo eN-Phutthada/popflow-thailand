@@ -9,6 +9,7 @@ interface FilterSummaryBoxProps {
   selectedProvinceCode: string;
   entryExitMode: EntryExitViewMode;
   loadingProvince: boolean;
+  loadingRoutes?: boolean;
   isDemographicFiltered: boolean;
   hotspotHour?: number;
   hotspotMinDensity?: number;
@@ -31,6 +32,7 @@ export default function FilterSummaryBox({
   selectedProvinceCode,
   entryExitMode,
   loadingProvince,
+  loadingRoutes = false,
   isDemographicFiltered,
   hotspotHour = 8,
   hotspotMinDensity = 0,
@@ -52,7 +54,7 @@ export default function FilterSummaryBox({
     return (
       <div
         className={`flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 transition-opacity ${
-          loadingProvince ? 'animate-pulse opacity-60' : ''
+          loadingProvince || loadingRoutes ? 'animate-pulse opacity-60' : ''
         }`}
       >
         <div className="min-w-0">

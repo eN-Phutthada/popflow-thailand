@@ -65,6 +65,7 @@ interface FilterPanelProps {
   onMobilitySliceChange: (next: MobilitySliceState) => void;
   secondaryOpen?: boolean;
   onToggleSecondary?: () => void;
+  loadingRoutes?: boolean;
   travelRouteCount?: number;
   travelTotalTrips?: number;
   onSwitchToCircles?: () => void;
@@ -102,6 +103,7 @@ const FilterPanel = memo(function FilterPanel({
   onMobilitySliceChange,
   secondaryOpen = false,
   onToggleSecondary,
+  loadingRoutes = false,
   travelRouteCount = 0,
   travelTotalTrips = 0,
   onSwitchToCircles,
@@ -362,7 +364,7 @@ const FilterPanel = memo(function FilterPanel({
                           type="button"
                           aria-pressed={active}
                           onClick={() => onRouteTopLimitChange(opt.value)}
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                             active
                               ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                               : 'text-zinc-600 hover:text-zinc-900'
@@ -395,7 +397,7 @@ const FilterPanel = memo(function FilterPanel({
                       type="button"
                       onClick={onClearFocusedTravelSubdistrict}
                       aria-label={t.filters.clearFocusAriaLabel}
-                      className="shrink-0 rounded px-1.5 py-0.5 font-semibold text-amber-900 transition-colors hover:bg-amber-200/70"
+                      className="shrink-0 rounded px-1.5 py-0.5 font-semibold text-amber-900 transition-colors hover:bg-amber-200/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                     >
                       {t.filters.clearFocusButton}
                     </button>
@@ -417,7 +419,7 @@ const FilterPanel = memo(function FilterPanel({
                             onClick={() =>
                               onFocusedTravelDirectionChange(opt.value)
                             }
-                            className={`rounded py-0.5 text-[10px] font-semibold transition-colors ${
+                            className={`rounded py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                               active
                                 ? 'bg-amber-800 text-white shadow-xs'
                                 : 'text-amber-950 hover:bg-amber-200/70'
@@ -444,7 +446,7 @@ const FilterPanel = memo(function FilterPanel({
                   type="button"
                   aria-pressed={densityViewMode === 'polygon'}
                   onClick={() => onDensityViewModeChange('polygon')}
-                  className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                  className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                     densityViewMode === 'polygon'
                       ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -458,17 +460,29 @@ const FilterPanel = memo(function FilterPanel({
                       type="button"
                       aria-pressed={densityViewMode === 'circles'}
                       onClick={() => onDensityViewModeChange('circles')}
-                      className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                         densityViewMode === 'circles'
                           ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                           : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
-                      {t.filters.viewModeGrid}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]
+                            ?.densityGrid
+                            ? 'bg-emerald-500'
+                            : 'bg-zinc-400'
+                        }`}
+                      />
+                      <span>{t.filters.viewModeGrid}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>
-                    {t.filters.viewModeGridTooltip}
+                    {MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]
+                      ?.densityGrid
+                      ? t.filters.viewModeGridTooltip
+                      : t.filters.viewModeGridUnavailableTooltip}
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -495,6 +509,7 @@ const FilterPanel = memo(function FilterPanel({
             selectedProvinceCode={selectedProvinceCode}
             entryExitMode={mobilitySlice.entryExitMode}
             loadingProvince={loadingProvince}
+            loadingRoutes={loadingRoutes}
             isDemographicFiltered={isDemographicFiltered}
             hotspotHour={mobilitySlice.hour}
             hotspotMinDensity={hotspotMinDensity}

@@ -81,7 +81,7 @@ const HourlySparkline = memo(function HourlySparkline({
         </div>
       ) : (
         <div
-          className="flex h-6 items-end gap-[2px]"
+          className="flex h-6 cursor-pointer items-end gap-[2px]"
           onMouseLeave={() => setHoveredHour(null)}
         >
           {bars.map((bar) => {
@@ -94,7 +94,7 @@ const HourlySparkline = memo(function HourlySparkline({
             const isCurrent = bar.hour === currentHour;
             const isPeak = bar.hour === peakHour && peakValue > 0;
             const barClass = isCurrent
-              ? 'bg-zinc-900'
+              ? 'bg-zinc-900 ring-1 ring-violet-500/50 ring-offset-1 ring-offset-zinc-50'
               : isPeak
                 ? 'bg-violet-600'
                 : bar.count > 0
@@ -114,7 +114,7 @@ const HourlySparkline = memo(function HourlySparkline({
                 onFocus={() => setHoveredHour(bar.hour)}
                 aria-label={`${hourText} ${labelVal}`}
                 title={`${hourText} : ${labelVal}`}
-                className="group flex h-full flex-1 cursor-pointer items-end focus:outline-none"
+                className="group flex h-full flex-1 cursor-pointer items-end focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zinc-900"
               >
                 <span
                   className={`w-full rounded-t-[2px] transition-all duration-150 ${barClass}`}

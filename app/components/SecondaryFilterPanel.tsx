@@ -52,7 +52,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
           : 'max-h-[28dvh] md:max-h-[calc(100dvh-12rem)] short:max-h-[calc(100dvh-9.75rem)]'
       }`}
     >
-      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-semibold text-zinc-900">
             {t.filters.secondaryTitle}
@@ -67,13 +67,13 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
           type="button"
           onClick={onClose}
           aria-label={t.filters.secondaryCollapseAriaLabel}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 pt-2 pb-2.5">
+      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2">
         <DemographicFilters
           filter={filter}
           onFilterChange={onFilterChange}

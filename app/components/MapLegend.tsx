@@ -120,7 +120,7 @@ const MapLegend = memo(function MapLegend({
                         ? t.legend.pauseTimelapseAriaLabel
                         : t.legend.playTimelapseAriaLabel
                     }
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                       isTimelapsePlaying
                         ? 'bg-zinc-900 text-white hover:bg-zinc-700'
                         : 'bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200'
@@ -142,7 +142,7 @@ const MapLegend = memo(function MapLegend({
                           onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
                         }
                         aria-label={t.legend.toggleSpeedAriaLabel}
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
+                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                           isTimelapsePlaying
                             ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
                             : 'bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-200'
@@ -276,7 +276,7 @@ const MapLegend = memo(function MapLegend({
                     type="button"
                     aria-pressed={basemapMode === mode}
                     onClick={() => onBasemapModeChange(mode)}
-                    className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                       basemapMode === mode
                         ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                         : 'text-zinc-600 hover:text-zinc-900'
@@ -357,7 +357,7 @@ const MapLegend = memo(function MapLegend({
                 type="button"
                 aria-pressed={basemapMode === mode}
                 onClick={() => onBasemapModeChange(mode)}
-                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors md:px-2.5 ${
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:px-2.5 ${
                   basemapMode === mode
                     ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                     : 'text-zinc-600 hover:text-zinc-900'

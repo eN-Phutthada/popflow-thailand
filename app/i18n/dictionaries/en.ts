@@ -90,9 +90,14 @@ export const en: Dictionary = {
     viewModePolygon: 'Subdistrict',
     viewModeGrid: '100m Grid',
     viewModeGridTooltip: '100-meter resolution Lat/Lng circles',
+    viewModeGridUnavailableTooltip:
+      '100m Grid data is currently available only in Lamphun',
     minDensityLabel: 'Min. Density',
     demographicsHeader: 'Gender · Age · Purchasing Power',
     demographicsFiltering: 'Filtered',
+    allIncludedBadge: 'All included',
+    onlyButton: 'Only',
+    onlyOptionAriaLabel: (label) => `Show only ${label}`,
     genderLabel: 'Gender',
     male: 'Male',
     female: 'Female',
@@ -300,6 +305,8 @@ export const en: Dictionary = {
     metricHeader: 'Metric',
     waitingSecondaryNotice:
       'Waiting for 2nd subdistrict — click directly on the map',
+    pickSecondMapHint: 'Click a 2nd subdistrict on the map to compare',
+    cancelCompareAriaLabel: 'Cancel comparison',
     metricFilteredCount: 'Count (Filtered)',
     metricDensityPerSqKm: 'Density (people/km²)',
     metricElderlyShare: 'Seniors Share (60+)',
@@ -347,5 +354,7 @@ export const en: Dictionary = {
       'Displays net difference between inbound and outbound migration by default, with options to isolate ',
     section4BodyStrong: 'Inbound, In-zone Move, Outbound, or Resident',
     section4BodyAfter: ' directly in this tab.',
+    tipText:
+      'Tip: Right-click anywhere on the map to compare subdistricts or copy coordinates, and click points on trend charts to jump to a month or hour.',
   },
 };

@@ -99,9 +99,13 @@ export interface Dictionary {
     viewModePolygon: string;
     viewModeGrid: string;
     viewModeGridTooltip: string;
+    viewModeGridUnavailableTooltip: string;
     minDensityLabel: string;
     demographicsHeader: string;
     demographicsFiltering: string;
+    allIncludedBadge: string;
+    onlyButton: string;
+    onlyOptionAriaLabel: (label: string) => string;
     genderLabel: string;
     male: string;
     female: string;
@@ -293,6 +297,8 @@ export interface Dictionary {
     selectSecondaryPlaceholder: string;
     metricHeader: string;
     waitingSecondaryNotice: string;
+    pickSecondMapHint: string;
+    cancelCompareAriaLabel: string;
     metricFilteredCount: string;
     metricDensityPerSqKm: string;
     metricElderlyShare: string;
@@ -334,5 +340,6 @@ export interface Dictionary {
     section4BodyBefore: string;
     section4BodyStrong: string;
     section4BodyAfter: string;
+    tipText: string;
   };
 }

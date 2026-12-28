@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBottomSheetDrag } from '../hooks/useBottomSheetDrag';
 import {
+  formatAmphoeName,
   formatDistrictContext,
   formatHourRangeLabel,
   formatSubdistrictName,
@@ -37,7 +38,10 @@ interface RankingPanelProps {
   travelRoutes: TravelRouteStats[];
   topHotspots?: HotspotProps[];
   loadingHotspotsRanking?: boolean;
+  selectedProvinceCode?: string;
   selectedProvinceLabel: string;
+  selectedDistrictCode?: string | null;
+  activeSliceLabel?: string;
   onSelectDistrict: (district: GeoServerDistrictProps) => void;
   onSelectRoute: (route: TravelRouteStats) => void;
   onSelectHotspot?: (hotspot: HotspotProps) => void;
@@ -53,7 +57,10 @@ const RankingPanel = memo(function RankingPanel({
   travelRoutes,
   topHotspots = [],
   loadingHotspotsRanking = false,
+  selectedProvinceCode = '50',
   selectedProvinceLabel,
+  selectedDistrictCode = null,
+  activeSliceLabel,
   onSelectDistrict,
   onSelectRoute,
   onSelectHotspot,
@@ -133,6 +140,14 @@ const RankingPanel = memo(function RankingPanel({
     return maxVal;
   }, [topHotspots]);
 
+  const unitLabel =
+    activeTab === 'travel'
+      ? t.common.tripsPerHourUnit
+      : t.common.peopleUnit;
+  const headerSubtitle = [selectedProvinceLabel, activeSliceLabel, unitLabel]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <Card
       ref={sheetRef}
@@ -175,7 +190,7 @@ const RankingPanel = memo(function RankingPanel({
                   ? t.ranking.hotspotsTitle
                   : t.ranking.districtsTitle}
           </h2>
-          <p className="text-xs text-zinc-600">{selectedProvinceLabel}</p>
+          <p className="text-xs text-zinc-600">{headerSubtitle}</p>
         </div>
         <Button
           type="button"
@@ -243,14 +258,20 @@ const RankingPanel = memo(function RankingPanel({
                   key={`${idx}-${h.lat}-${h.lng}`}
                   type="button"
                   onClick={() => onSelectHotspot?.(h)}
-                  className="group w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100"
+                  className="group w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-zinc-900">
-                      <span className="mr-1.5 inline-block w-5 font-mono text-[11px] text-zinc-600">
+                    <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold text-zinc-900">
+                      <span
+                        className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md font-mono text-[10.5px] tabular-nums ${
+                          idx < 3
+                            ? 'bg-violet-100 px-1 font-bold text-violet-900'
+                            : 'font-semibold text-zinc-600'
+                        }`}
+                      >
                         #{idx + 1}
                       </span>
-                      {hotspotName}
+                      <span className="truncate">{hotspotName}</span>
                     </span>
                     <span className="shrink-0 font-bold text-violet-700 tabular-nums">
                       {val.toLocaleString()}
@@ -284,7 +305,7 @@ const RankingPanel = memo(function RankingPanel({
                 key={route.id}
                 type="button"
                 onClick={() => onSelectRoute(route)}
-                className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
+                className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
               >
                 <div
                   className="pointer-events-none absolute inset-y-0 left-0 w-full origin-left bg-rose-500/10 transition-transform duration-200 ease-out motion-reduce:transition-none"
@@ -293,8 +314,14 @@ const RankingPanel = memo(function RankingPanel({
                   }}
                 />
                 <div className="relative flex min-w-0 items-center gap-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
-                    {idx + 1}
+                  <span
+                    className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md font-mono text-[10.5px] tabular-nums ${
+                      idx < 3
+                        ? 'bg-rose-100 px-1 font-bold text-rose-900'
+                        : 'font-semibold text-zinc-600'
+                    }`}
+                  >
+                    #{idx + 1}
                   </span>
                   <div className="min-w-0">
                     <div className="truncate font-semibold text-zinc-900">
@@ -328,52 +355,76 @@ const RankingPanel = memo(function RankingPanel({
             </p>
           )
         ) : topDistricts.length > 0 ? (
-          topDistricts.map(({ district, value }, idx) => (
-            <button
-              key={district.tam_code}
-              type="button"
-              onClick={() => onSelectDistrict(district)}
-              className="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-zinc-100"
-            >
-              <div
-                className={`pointer-events-none absolute inset-y-0 left-0 w-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${
-                  isNetFlow
-                    ? value >= 0
-                      ? 'bg-emerald-500/12'
-                      : 'bg-amber-500/12'
-                    : 'bg-blue-500/10'
-                }`}
-                style={{
-                  transform: `scaleX(${Math.min(100, Math.max(0, (Math.abs(value) / maxDistrictAbsValue) * 100)) / 100})`,
-                }}
-              />
-              <div className="relative flex min-w-0 items-center gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
-                  {idx + 1}
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-zinc-900">
-                    {formatSubdistrictName(district, locale)}
-                  </div>
-                  <div className="truncate text-[10px] text-zinc-600">
-                    {formatDistrictContext(district, locale)}
-                  </div>
-                </div>
-              </div>
-              <span
-                className={`relative shrink-0 font-bold tabular-nums ${
-                  isNetFlow
-                    ? value >= 0
-                      ? 'text-emerald-700'
-                      : 'text-amber-700'
-                    : 'text-blue-700'
+          topDistricts.map(({ district, value }, idx) => {
+            const isSelectedRow =
+              Boolean(selectedDistrictCode) &&
+              district.tam_code === selectedDistrictCode;
+            const rankBadgeCls =
+              idx < 3
+                ? isNetFlow
+                  ? value >= 0
+                    ? 'bg-emerald-100 px-1 font-bold text-emerald-900'
+                    : 'bg-amber-100 px-1 font-bold text-amber-900'
+                  : 'bg-violet-100 px-1 font-bold text-violet-900'
+                : 'font-semibold text-zinc-600';
+            const secondaryLine =
+              selectedProvinceCode === 'ALL'
+                ? formatDistrictContext(district, locale)
+                : formatAmphoeName(district, locale);
+            return (
+              <button
+                key={district.tam_code}
+                type="button"
+                aria-current={isSelectedRow ? 'true' : undefined}
+                onClick={() => onSelectDistrict(district)}
+                className={`relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
+                  isSelectedRow
+                    ? 'bg-violet-50/70 ring-1 ring-violet-400 hover:bg-violet-50'
+                    : 'hover:bg-zinc-100'
                 }`}
               >
-                {isNetFlow && value > 0 ? '+' : ''}
-                {value.toLocaleString()}
-              </span>
-            </button>
-          ))
+                <div
+                  className={`pointer-events-none absolute inset-y-0 left-0 w-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                    isNetFlow
+                      ? value >= 0
+                        ? 'bg-emerald-500/12'
+                        : 'bg-amber-500/12'
+                      : 'bg-violet-500/10'
+                  }`}
+                  style={{
+                    transform: `scaleX(${Math.min(100, Math.max(0, (Math.abs(value) / maxDistrictAbsValue) * 100)) / 100})`,
+                  }}
+                />
+                <div className="relative flex min-w-0 items-center gap-2">
+                  <span
+                    className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md font-mono text-[10.5px] tabular-nums ${rankBadgeCls}`}
+                  >
+                    #{idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900">
+                      {formatSubdistrictName(district, locale)}
+                    </div>
+                    <div className="truncate text-[10px] text-zinc-600">
+                      {secondaryLine}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`relative shrink-0 font-bold tabular-nums ${
+                    isNetFlow
+                      ? value >= 0
+                        ? 'text-emerald-700'
+                        : 'text-amber-700'
+                      : 'text-violet-700'
+                  }`}
+                >
+                  {isNetFlow && value > 0 ? '+' : ''}
+                  {value.toLocaleString()}
+                </span>
+              </button>
+            );
+          })
         ) : (
           <p className="py-4 text-center text-xs text-zinc-600">
             {t.ranking.noDistricts}

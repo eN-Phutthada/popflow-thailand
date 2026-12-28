@@ -95,7 +95,7 @@ const SidebarPanel = memo(function SidebarPanel({
             type="button"
             onClick={onToggleMobileFilter}
             aria-expanded={mobileFilterOpen}
-            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
+            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
               ? 'bg-zinc-900 text-white'
               : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
               }`}
@@ -127,7 +127,7 @@ const SidebarPanel = memo(function SidebarPanel({
             key={item.id}
             type="button"
             onClick={() => onTabChange(item.id)}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-all md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${activeTab === item.id
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${activeTab === item.id
               ? 'bg-zinc-900 text-white shadow-sm'
               : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
               }`}
@@ -181,8 +181,9 @@ const SidebarPanel = memo(function SidebarPanel({
           <button
             type="button"
             onClick={onToggleRanking}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors short:py-1 ${showRanking
-              ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+            aria-pressed={showRanking}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 short:py-1 ${showRanking
+              ? 'border-violet-300 bg-violet-50 text-violet-900 shadow-xs ring-1 ring-violet-300/60'
               : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}
           >
@@ -215,7 +216,7 @@ const SidebarPanel = memo(function SidebarPanel({
                 type="button"
                 onClick={() => setLocale(code)}
                 aria-pressed={active}
-                className={`rounded-[10px] px-2 py-1 uppercase transition-colors short:py-0.5 ${
+                className={`rounded-[10px] px-2 py-1 uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 short:py-0.5 ${
                   active
                     ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                     : 'text-zinc-600 hover:text-zinc-900'

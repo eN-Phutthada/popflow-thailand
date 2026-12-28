@@ -114,7 +114,7 @@ const MonthlySparkline = memo(function MonthlySparkline({
         <div className="h-9 w-full animate-pulse rounded bg-zinc-200/80" />
       ) : (
         <div
-          className="relative h-9 w-full"
+          className="relative h-9 w-full cursor-pointer"
           onMouseLeave={() => setHoveredMonth(null)}
         >
           <svg
@@ -161,12 +161,12 @@ const MonthlySparkline = memo(function MonthlySparkline({
                   aria-label={`${monthLabel} ${pt.count.toLocaleString()} ${t.common.peopleUnit}`}
                   title={`${monthLabel} : ${pt.count.toLocaleString()} ${t.common.peopleUnit}`}
                   style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer p-1.5 focus:outline-none"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1.5 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zinc-900"
                 >
                   <span
                     className={`block rounded-full transition-transform duration-150 ${
                       isCurrent
-                        ? 'h-2.5 w-2.5 bg-zinc-900 ring-2 ring-white'
+                        ? 'h-2.5 w-2.5 bg-zinc-900 ring-2 ring-violet-500/45 ring-offset-1 ring-offset-white'
                         : isPeak
                           ? 'h-2 w-2 bg-violet-600 ring-1 ring-white'
                           : 'h-1.5 w-1.5 bg-violet-400'

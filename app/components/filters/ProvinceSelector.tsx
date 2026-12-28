@@ -111,7 +111,7 @@ export default function ProvinceSelector({
                     setShowProvinceMenu(false);
                     onSelectProvince(code);
                   }}
-                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-1 py-1.5 text-center text-[10.5px] font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-[10px] px-1 py-1.5 text-center text-[10.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                     isSelected
                       ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -149,7 +149,7 @@ export default function ProvinceSelector({
                 return next;
               });
             }}
-            className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none"
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-left text-sm text-zinc-900 transition-colors hover:border-zinc-400 focus:border-blue-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
           >
             <span className="truncate">{selectedProvinceLabel}</span>
             <svg
@@ -185,7 +185,7 @@ export default function ProvinceSelector({
                       setShowProvinceMenu(false);
                       onSelectProvince(opt.code);
                     }}
-                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${isSelected
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900 ${isSelected
                         ? 'bg-zinc-900 font-semibold text-white'
                         : 'text-zinc-800 hover:bg-zinc-100'
                       }`}

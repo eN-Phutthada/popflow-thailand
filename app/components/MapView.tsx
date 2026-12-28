@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { X } from 'lucide-react';
 import {
   type GeoJSONSource,
   type Map as MapLibreMap,
@@ -48,7 +49,12 @@ import { useTimelapse } from '../hooks/useTimelapse';
 import { useTravelRoutes } from '../hooks/useTravelRoutes';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
-import { useLocale } from '../i18n';
+import {
+  formatHourLabel,
+  formatMobilityMonth,
+  formatTripDate,
+  useLocale,
+} from '../i18n';
 import {
   buildHotspotHighlightRadiusExpr,
   getMotionDuration,
@@ -83,7 +89,7 @@ const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
 });
 
 export default function MapView() {
-  const { locale, localeRef } = useLocale();
+  const { locale, localeRef, t } = useLocale();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const softwareWebGLRef = useRef(false);
@@ -1100,6 +1106,7 @@ export default function MapView() {
               onMobilitySliceChange={setMobilitySlice}
               secondaryOpen={secondaryFilterOpen}
               onToggleSecondary={handleToggleSecondary}
+              loadingRoutes={loadingTravelRoutes}
               travelRouteCount={filteredTravelRoutes.length}
               travelTotalTrips={travelTotalTrips}
               onSwitchToCircles={handleSwitchToCircles}
@@ -1131,6 +1138,31 @@ export default function MapView() {
         selectedProvinceCode={selectedProvinceCode}
       />
 
+      {!isGridCirclesMode &&
+        !showRanking &&
+        !compareMonthsDistrict &&
+        comparePrimary &&
+        !compareSecondary && (
+          <div
+            role="status"
+            className="animate-panel-in motion-reduce:animate-none absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-[0_8px_24px_rgba(0,0,0,0.1)] md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0"
+          >
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
+            />
+            <span className="truncate">{t.compare.pickSecondMapHint}</span>
+            <button
+              type="button"
+              onClick={handleCloseCompareDistricts}
+              aria-label={t.compare.cancelCompareAriaLabel}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
       <MapLegend
         activeTab={activeTab}
         densityViewMode={densityViewMode}
@@ -1159,7 +1191,16 @@ export default function MapView() {
             travelRoutes={filteredTravelRoutes}
             topHotspots={topHotspots}
             loadingHotspotsRanking={loadingHotspotsRanking}
+            selectedProvinceCode={selectedProvinceCode}
             selectedProvinceLabel={selectedProvinceLabel}
+            selectedDistrictCode={activeSelectedDistrict?.tam_code ?? null}
+            activeSliceLabel={
+              activeTab === 'travel'
+                ? `${formatTripDate(mobilitySlice.tripDate, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
+                : isGridCirclesMode
+                  ? `${formatMobilityMonth(mobilitySlice.densityMonth, locale)} · ${formatHourLabel(mobilitySlice.hour, locale)}`
+                  : formatMobilityMonth(mobilitySlice.migrationMonth, locale)
+            }
             onSelectDistrict={handleSelectDistrictFromRanking}
             onSelectRoute={handleSelectRouteFromRanking}
             onSelectHotspot={handleSelectHotspotFromRanking}
