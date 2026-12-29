@@ -63,7 +63,7 @@ const MapBanners = memo(function MapBanners({
           data-state={errorPresence.dataState}
           aria-hidden={errorPresence.isExiting || undefined}
           inert={errorPresence.isExiting || undefined}
-          className={`ui-presence-pill absolute top-[6.75rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3 ${
+          className={`ui-presence-pill absolute top-[4.25rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3 short:top-[3.25rem] ${
             errorPresence.isExiting ? 'pointer-events-none' : ''
           }`}
         >
@@ -94,7 +94,9 @@ const MapBanners = memo(function MapBanners({
           aria-hidden={softwarePresence.isExiting || undefined}
           inert={softwarePresence.isExiting || undefined}
           className={`ui-presence-pill absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${
-            resolvedError ? 'top-[9.25rem] md:top-12' : 'top-[6.75rem] md:top-3'
+            resolvedError
+              ? 'top-[6.75rem] md:top-12 short:top-[5.5rem]'
+              : 'top-[4.25rem] md:top-3 short:top-[3.25rem]'
           } ${softwarePresence.isExiting ? 'pointer-events-none' : ''}`}
         >
           <span className="truncate">{t.banners.softwareRendererNotice}</span>
@@ -115,8 +117,8 @@ const MapBanners = memo(function MapBanners({
           aria-hidden={loaderPresence.isExiting || undefined}
           className={`ui-presence-pill pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${
             softwareRendererNotice
-              ? 'top-[9.25rem] md:top-12'
-              : 'top-[6.75rem] md:top-3'
+              ? 'top-[6.75rem] md:top-12 short:top-[5.5rem]'
+              : 'top-[4.25rem] md:top-3 short:top-[3.25rem]'
           }`}
         >
           <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />

@@ -100,9 +100,22 @@ export function getResponsiveMapPadding(
   vertical = 16,
   horizontal = 24,
 ): { top: number; bottom: number; left: number; right: number } {
-  const isWideDesktop =
-    typeof window !== 'undefined' && window.innerWidth >= 1024;
+  if (typeof window === 'undefined') {
+    return { top: 28, bottom: 76, left: 28, right: 28 };
+  }
 
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  if (height <= 520) {
+    return { top: 68, bottom: 40, left: 24, right: 48 };
+  }
+
+  if (width < 768) {
+    return { top: 72, bottom: 136, left: 24, right: 48 };
+  }
+
+  const isWideDesktop = width >= 1024;
   return {
     top: isWideDesktop ? vertical : 28,
     bottom: isWideDesktop ? 48 : 76,

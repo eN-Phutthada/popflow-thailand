@@ -166,7 +166,7 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:gap-1 short:p-1 ${
+          className={`pointer-events-auto absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:gap-1 short:p-1 ${
             showTimeControls
               ? 'hidden md:bottom-[7.75rem] short:hidden'
               : 'flex md:bottom-[5.25rem]'

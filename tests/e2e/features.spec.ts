@@ -699,35 +699,36 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       });
 
       const legendBox = await page
-        .getByText('ความหนาแน่นการเดินทาง (เที่ยว/ชม.)')
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .locator('[data-slot="mobile-legend-bar"]')
         .boundingBox();
       expect(legendBox).not.toBeNull();
       if (legendBox) {
         expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(vp.height);
       }
 
-      // 2. RouteDetailCard must not overlap Time-Lapse/Legend and close button must work
+      // 2. RouteDetailCard inside left-side MobileBottomSheet must not overlap Time-Lapse/Legend and close button must work
       await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
       const firstRouteBtn = page
-        .getByRole('heading', { name: 'Top 10 เส้นทางหนาแน่นสุด' })
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .locator('[data-slot="mobile-bottom-sheet"]')
         .locator('button')
         .filter({ hasText: '→' })
         .first();
       await expect(firstRouteBtn).toBeVisible();
       await firstRouteBtn.click();
 
-      const routeCard = page
-        .getByText('ปริมาณการเดินทาง', { exact: true })
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-      await expect(routeCard).toBeVisible();
-      const routeCardBox = await routeCard.boundingBox();
+      const routeSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      await expect(
+        routeSheet.getByText('ปริมาณการเดินทาง', { exact: true }),
+      ).toBeVisible();
+      const routeCardBox = await routeSheet.boundingBox();
       expect(routeCardBox).not.toBeNull();
       if (routeCardBox && legendBox) {
         expect(routeCardBox.y).toBeGreaterThanOrEqual(0);
         expect(routeCardBox.y + routeCardBox.height).toBeLessThanOrEqual(
-          legendBox.y + 1,
+          vp.height,
+        );
+        expect(routeCardBox.x + routeCardBox.width).toBeLessThanOrEqual(
+          legendBox.x + 1,
         );
       }
 
@@ -736,75 +737,62 @@ test.describe('PopFlow Thailand core interactive flows', () => {
       });
       await expect(closeRouteBtn).toBeVisible();
       await closeRouteBtn.click();
-      await expect(routeCard).toBeHidden();
+      await expect(routeSheet).toBeHidden();
 
-      // 3. FilterPanel + SecondaryFilterPanel must stay within viewport and not overlap Play button / Legend
+      // 3. Unified Mobile Filter Sheet + More Filters must stay within viewport and not overlap Play button / Legend
       await page.getByRole('button', { name: /ตัวกรอง/ }).click();
       await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
 
-      const filterCard = page
-        .getByText('ค้นหาและตัวกรอง')
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-      const secondaryCard = page
-        .getByText('ตัวกรองเพิ่มเติม', { exact: true })
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
+      const filterSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
       const playBtn = page.getByRole('button', {
         name: 'เล่น Time-Lapse 24 ชั่วโมง',
       });
 
-      const filterBox = await filterCard.boundingBox();
-      const secondaryBox = await secondaryCard.boundingBox();
+      const filterBox = await filterSheet.boundingBox();
       const playBox = await playBtn.boundingBox();
 
       expect(filterBox).not.toBeNull();
-      expect(secondaryBox).not.toBeNull();
       expect(playBox).not.toBeNull();
 
-      // Both cards must clip inner scroll body cleanly so all 4 corners remain rounded
-      for (const card of [filterCard, secondaryCard]) {
-        const style = await card.evaluate((el) => {
-          const cs = window.getComputedStyle(el);
-          return {
-            overflowX: cs.overflowX,
-            overflowY: cs.overflowY,
-            tl: cs.borderTopLeftRadius,
-            tr: cs.borderTopRightRadius,
-            bl: cs.borderBottomLeftRadius,
-            br: cs.borderBottomRightRadius,
-          };
-        });
-        expect(style.overflowX).toBe('hidden');
-        expect(style.overflowY).toBe('hidden');
-        expect(style.tl).toBe(style.tr);
-        expect(style.tl).toBe(style.bl);
-        expect(style.tl).toBe(style.br);
-        expect(parseFloat(style.tl)).toBeGreaterThanOrEqual(16);
+      // Sheet must clip inner scroll body cleanly so all 4 corners remain rounded
+      const style = await filterSheet.evaluate((el) => {
+        const cs = window.getComputedStyle(el);
+        return {
+          overflowX: cs.overflowX,
+          overflowY: cs.overflowY,
+          tl: cs.borderTopLeftRadius,
+          tr: cs.borderTopRightRadius,
+          bl: cs.borderBottomLeftRadius,
+          br: cs.borderBottomRightRadius,
+        };
+      });
+      expect(style.overflowX).toBe('hidden');
+      expect(style.overflowY).toBe('hidden');
+      expect(style.tl).toBe(style.tr);
+      expect(style.tl).toBe(style.bl);
+      expect(style.tl).toBe(style.br);
+      expect(parseFloat(style.tl)).toBeGreaterThanOrEqual(16);
 
-        const body = card.locator('.overflow-y-auto').first();
-        await expect(body).toBeVisible();
-        await body.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-      }
-      await expect(page.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+      const body = filterSheet.locator('.overflow-y-auto').first();
+      await expect(body).toBeVisible();
+      await body.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect(filterSheet.getByText('ค้นหาและตัวกรอง')).toBeVisible();
       await expect(
-        page.getByText('ตัวกรองเพิ่มเติม', { exact: true }),
+        filterSheet.getByText('ตัวกรองเพิ่มเติม', { exact: true }),
       ).toBeVisible();
 
-      if (filterBox && secondaryBox && playBox && legendBox) {
+      if (filterBox && playBox && legendBox) {
         expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(vp.height);
-        expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
-          vp.height,
-        );
-        // SecondaryFilterPanel must not overlap Time-Lapse Legend or Play button
         const overlapsLegend =
-          secondaryBox.x < legendBox.x + legendBox.width &&
-          secondaryBox.x + secondaryBox.width > legendBox.x &&
-          secondaryBox.y < legendBox.y + legendBox.height &&
-          secondaryBox.y + secondaryBox.height > legendBox.y;
+          filterBox.x < legendBox.x + legendBox.width &&
+          filterBox.x + filterBox.width > legendBox.x &&
+          filterBox.y < legendBox.y + legendBox.height &&
+          filterBox.y + filterBox.height > legendBox.y;
         expect(overlapsLegend).toBe(false);
-        expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
-          playBox.y + 1,
+        expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(
+          playBox.x + 1,
         );
       }
     });
@@ -816,37 +804,40 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
 
-    const legendBox = await page
-      .getByText('ประชากรในพื้นที่ (คน)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
-    const basemapBox = await page
-      .getByText('พื้นหลัง', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
+    const legendEl = page.locator('[data-slot="mobile-legend-bar"]');
+    const basemapEl = page.locator('[data-slot="mobile-basemap-control"]');
+    const tabBarEl = page.locator('[data-slot="mobile-bottom-tab-bar"]');
+
+    const legendBox = await legendEl.boundingBox();
+    const basemapBox = await basemapEl.boundingBox();
+    const tabBarBox = await tabBarEl.boundingBox();
 
     expect(legendBox).not.toBeNull();
     expect(basemapBox).not.toBeNull();
-    if (legendBox && basemapBox) {
+    expect(tabBarBox).not.toBeNull();
+    if (legendBox && basemapBox && tabBarBox) {
       expect(basemapBox.y + basemapBox.height).toBeLessThanOrEqual(
         legendBox.y - 2,
+      );
+      expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(
+        tabBarBox.y + 1,
       );
     }
 
     await page.getByRole('button', { name: /ตัวกรอง/ }).click();
     await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
 
-    const secondaryBox = await page
-      .getByText('ตัวกรองเพิ่มเติม', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
-
-    expect(secondaryBox).not.toBeNull();
-    if (secondaryBox && legendBox) {
-      expect(secondaryBox.y + secondaryBox.height).toBeLessThanOrEqual(
-        legendBox.y + 1,
-      );
+    const sheetEl = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(
+      sheetEl.getByText('ตัวกรองเพิ่มเติม', { exact: true }),
+    ).toBeVisible();
+    const sheetBox = await sheetEl.boundingBox();
+    expect(sheetBox).not.toBeNull();
+    if (sheetBox && tabBarBox) {
+      expect(sheetBox.y + sheetBox.height).toBeLessThanOrEqual(tabBarBox.y + 2);
     }
+    // Legend bar hides cleanly behind half-snap sheet so there is zero visual collision
+    await expect(legendEl).toHaveCSS('opacity', '0');
   });
 
   test('switches TH <-> EN live without reloading the map and translates shell, search, cards, ranking, and modal', async ({
@@ -1133,42 +1124,43 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
     const portraitLegend = await page
-      .getByText('Present Population (people)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .locator('[data-slot="mobile-legend-bar"]')
       .boundingBox();
     const portraitBasemap = await page
-      .getByText('Basemap', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .locator('[data-slot="mobile-basemap-control"]')
+      .boundingBox();
+    const portraitTabBar = await page
+      .locator('[data-slot="mobile-bottom-tab-bar"]')
       .boundingBox();
     expect(portraitLegend).not.toBeNull();
     expect(portraitBasemap).not.toBeNull();
-    if (portraitLegend && portraitBasemap) {
+    expect(portraitTabBar).not.toBeNull();
+    if (portraitLegend && portraitBasemap && portraitTabBar) {
       expect(portraitBasemap.y + portraitBasemap.height).toBeLessThanOrEqual(
         portraitLegend.y - 2,
+      );
+      expect(portraitLegend.y + portraitLegend.height).toBeLessThanOrEqual(
+        portraitTabBar.y + 1,
       );
     }
 
     await page.getByRole('button', { name: /Filters/ }).click();
     await page.getByRole('button', { name: 'More filters' }).click();
 
-    const portraitFilter = await page
-      .getByText('Search & Filters')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
-    const portraitSecondary = await page
-      .getByText('More Filters', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
-    expect(portraitFilter).not.toBeNull();
-    expect(portraitSecondary).not.toBeNull();
-    if (portraitFilter && portraitSecondary && portraitLegend) {
-      expect(portraitFilter.x + portraitFilter.width).toBeLessThanOrEqual(390);
-      expect(portraitSecondary.x + portraitSecondary.width).toBeLessThanOrEqual(
-        390,
-      );
+    const portraitSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(portraitSheet.getByText('Search & Filters')).toBeVisible();
+    await expect(
+      portraitSheet.getByText('More Filters', { exact: true }),
+    ).toBeVisible();
+    const portraitSheetBox = await portraitSheet.boundingBox();
+    expect(portraitSheetBox).not.toBeNull();
+    if (portraitSheetBox && portraitTabBar) {
       expect(
-        portraitSecondary.y + portraitSecondary.height,
-      ).toBeLessThanOrEqual(portraitLegend.y + 1);
+        portraitSheetBox.x + portraitSheetBox.width,
+      ).toBeLessThanOrEqual(390);
+      expect(
+        portraitSheetBox.y + portraitSheetBox.height,
+      ).toBeLessThanOrEqual(portraitTabBar.y + 2);
     }
 
     // 2. Short Landscape (667x375) in English — Travel Time-Lapse + Filters
@@ -1192,8 +1184,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await odRes;
 
     const shortLegend = await page
-      .getByText('Travel Density (trips/hr)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .locator('[data-slot="mobile-legend-bar"]')
       .boundingBox();
     expect(shortLegend).not.toBeNull();
     if (shortLegend) {
@@ -1219,26 +1210,25 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await page.getByRole('button', { name: /Filters/ }).click();
     await page.getByRole('button', { name: 'More filters' }).click();
 
-    const shortFilter = await page
-      .getByText('Search & Filters')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
-    const shortSecondary = await page
-      .getByText('More Filters', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
+    const shortSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(shortSheet.getByText('Search & Filters')).toBeVisible();
+    await expect(
+      shortSheet.getByText('More Filters', { exact: true }),
+    ).toBeVisible();
+    const shortSheetBox = await shortSheet.boundingBox();
     const shortPlay = await page
       .getByRole('button', { name: 'Play 24-hour Time-Lapse' })
       .boundingBox();
 
-    expect(shortFilter).not.toBeNull();
-    expect(shortSecondary).not.toBeNull();
+    expect(shortSheetBox).not.toBeNull();
     expect(shortPlay).not.toBeNull();
-    if (shortFilter && shortSecondary && shortPlay && shortLegend) {
-      expect(shortFilter.y + shortFilter.height).toBeLessThanOrEqual(375);
-      expect(shortSecondary.y + shortSecondary.height).toBeLessThanOrEqual(375);
-      expect(shortSecondary.y + shortSecondary.height).toBeLessThanOrEqual(
-        shortPlay.y + 1,
+    if (shortSheetBox && shortPlay && shortLegend) {
+      expect(shortSheetBox.y + shortSheetBox.height).toBeLessThanOrEqual(375);
+      expect(shortSheetBox.x + shortSheetBox.width).toBeLessThanOrEqual(
+        shortLegend.x + 1,
+      );
+      expect(shortSheetBox.x + shortSheetBox.width).toBeLessThanOrEqual(
+        shortPlay.x + 1,
       );
     }
 
@@ -1467,72 +1457,60 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     }
     await page.getByRole('button', { name: 'Close more filters', exact: true }).click();
 
-    // 3. On short Landscape (667x375): SecondaryFilterPanel does not overlap MapLegend,
-    //    and RankingPanel does not overlap Basemap switcher
+    // 3. On short Landscape (667x375): left-side MobileBottomSheet does not overlap
+    //    MobileLegendBar or Basemap switcher, and Escape dismisses More Filters then Filters
     await page.setViewportSize({ width: 667, height: 375 });
     await page.getByRole('button', { name: /Filters/ }).click();
     await page.getByRole('button', { name: 'More filters' }).click();
 
-    const secondaryCard = page
-      .getByText('More Filters', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-    const legendCard = page
-      .getByText('Present Population (people)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-    const basemapCardInitial = page
-      .getByText('Basemap', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-    await expect(secondaryCard).toBeVisible();
+    const mobileSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    const moreHeading = mobileSheet.getByText('More Filters', { exact: true });
+    const legendCard = page.locator('[data-slot="mobile-legend-bar"]');
+    const basemapCardInitial = page.locator(
+      '[data-slot="mobile-basemap-control"]',
+    );
+    await expect(mobileSheet).toBeVisible();
+    await expect(moreHeading).toBeVisible();
     await expect(legendCard).toBeVisible();
     await expect(basemapCardInitial).toBeVisible();
 
-    const secBox = await secondaryCard.boundingBox();
+    const sheetBox = await mobileSheet.boundingBox();
     const legBox = await legendCard.boundingBox();
     const baseBoxInitial = await basemapCardInitial.boundingBox();
-    expect(secBox).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
     expect(legBox).not.toBeNull();
     expect(baseBoxInitial).not.toBeNull();
-    if (secBox && legBox) {
-      const horizOverlap =
-        secBox.x < legBox.x + legBox.width && secBox.x + secBox.width > legBox.x;
-      if (horizOverlap) {
-        expect(secBox.y + secBox.height).toBeLessThanOrEqual(legBox.y + 1);
-      }
+    if (sheetBox && legBox) {
+      expect(sheetBox.x + sheetBox.width).toBeLessThanOrEqual(legBox.x + 1);
     }
-    if (secBox && baseBoxInitial) {
-      const overlapsBasemap =
-        secBox.x < baseBoxInitial.x + baseBoxInitial.width - 0.5 &&
-        secBox.x + secBox.width > baseBoxInitial.x + 0.5 &&
-        secBox.y < baseBoxInitial.y + baseBoxInitial.height - 0.5 &&
-        secBox.y + secBox.height > baseBoxInitial.y + 0.5;
-      expect(overlapsBasemap).toBe(false);
+    if (sheetBox && baseBoxInitial) {
+      expect(sheetBox.x + sheetBox.width).toBeLessThanOrEqual(
+        baseBoxInitial.x + 1,
+      );
     }
 
-    // Close More Filters & Filter drawer, then open RankingPanel on 667x375
+    // Close More Filters & Filter sheet, then open RankingPanel on 667x375
     await page.keyboard.press('Escape');
-    await expect(secondaryCard).toBeHidden();
+    await expect(moreHeading).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(page.getByText('Search & Filters', { exact: true })).toBeHidden();
 
     await page.getByRole('button', { name: 'Top 10 Ranking', exact: true }).click();
-    const rankingCard = page
-      .getByRole('heading', { name: 'Top 10 Subdistricts' })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-    const basemapCard = page
-      .getByText('Basemap', { exact: true })
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
-    await expect(rankingCard).toBeVisible();
+    await expect(
+      mobileSheet.getByRole('heading', { name: 'Top 10 Subdistricts' }),
+    ).toBeVisible();
+    const basemapCard = page.locator('[data-slot="mobile-basemap-control"]');
     await expect(basemapCard).toBeVisible();
 
-    const rankBox = await rankingCard.boundingBox();
+    const rankBox = await mobileSheet.boundingBox();
     const baseBox = await basemapCard.boundingBox();
     expect(rankBox).not.toBeNull();
     expect(baseBox).not.toBeNull();
     if (rankBox && baseBox) {
-      expect(rankBox.y + rankBox.height).toBeLessThanOrEqual(baseBox.y + 1);
+      expect(rankBox.x + rankBox.width).toBeLessThanOrEqual(baseBox.x + 1);
     }
     await page.keyboard.press('Escape');
-    await expect(rankingCard).toBeHidden();
+    await expect(mobileSheet).toBeHidden();
 
     // 4. On Mobile Portrait (390x844): Escape closes mobileFilterOpen
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1996,6 +1974,76 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     });
     await expect(scrollFade).toHaveAttribute('data-visible', 'false');
     await expect(scrollFade).toHaveCSS('opacity', '0');
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Mobile HUD switches cleanly between Detail Card, Top 10, and Filters with synced button active states', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    const initialLoadRes = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/geo/geonext/ows') &&
+        res.url().includes('mobility_migration') &&
+        res.ok(),
+    );
+    await page.goto('/');
+    await initialLoadRes;
+
+    const top10Btn = page.getByRole('button', {
+      name: 'Top 10 อันดับ',
+      exact: true,
+    });
+    const filterBtn = page
+      .locator('[data-slot="mobile-top-bar"]')
+      .getByRole('button', { name: /ตัวกรอง/ });
+    const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+
+    // 1. Open Top 10
+    await top10Btn.click();
+    await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 ตำบลยอดสูงสุด' }),
+    ).toBeVisible();
+    await expect(top10Btn).toHaveAttribute('aria-pressed', 'true');
+    await expect(filterBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 2. Select a subdistrict from Top 10 -> opens Detail Card and clears Top 10 active state
+    const firstRankItem = sheet.getByRole('button', { name: /^#1/ }).first();
+    await expect(firstRankItem).toBeVisible();
+    await firstRankItem.click();
+
+    await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail');
+    await expect(
+      page.getByRole('button', { name: 'ปิดรายละเอียดตำบล' }),
+    ).toBeVisible();
+    await expect(top10Btn).toHaveAttribute('aria-pressed', 'false');
+    await expect(filterBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 3. Click Top 10 while Detail Card is open -> closes Detail Card and switches sheet to Top 10
+    await top10Btn.click();
+    await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+    await expect(
+      page.getByRole('heading', { name: 'Top 10 ตำบลยอดสูงสุด' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'ปิดรายละเอียดตำบล' }),
+    ).toBeHidden();
+    await expect(top10Btn).toHaveAttribute('aria-pressed', 'true');
+    await expect(filterBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 4. Click Filters -> switches sheet to Filters and sets Top 10 back to inactive
+    await filterBtn.click();
+    await expect(sheet).toHaveAttribute('data-sheet-kind', 'filters');
+    await expect(page.locator('#filter-search')).toBeVisible();
+    await expect(filterBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(top10Btn).toHaveAttribute('aria-pressed', 'false');
 
     expect(pageErrors).toEqual([]);
   });

@@ -49,13 +49,28 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) and (min-height: 521px) {
   .maplibregl-ctrl-top-right {
-    top: 9.25rem !important;
+    top: 4.25rem !important;
+  }
+
+  [data-hud-mode="mobile-portrait"] .maplibregl-ctrl-bottom-left {
+    bottom: calc(8.375rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  [data-hud-mode="mobile-portrait"][data-has-time-controls="true"]
+    .maplibregl-ctrl-bottom-left {
+    bottom: calc(12.5rem + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (max-height: 520px) {
+  .maplibregl-ctrl-top-right {
+    top: 3.125rem !important;
   }
 
   .maplibregl-ctrl-bottom-left {
-    bottom: 4.5rem !important;
+    bottom: 0.75rem !important;
   }
 }
 

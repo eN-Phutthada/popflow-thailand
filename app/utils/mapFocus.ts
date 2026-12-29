@@ -177,7 +177,7 @@ export function isTargetOutsideViewport(
 
 /**
  * Computes safe map padding when focusing a selected target so it clears
- * desktop side panels, short-landscape floating cards, and mobile bottom sheets.
+ * desktop side panels, short-landscape left-side sheets, and mobile top/bottom bars.
  */
 export function getFocusMapPadding(
   viewportWidth: number,
@@ -185,19 +185,19 @@ export function getFocusMapPadding(
 ): PaddingOptions {
   if (viewportHeight <= 520) {
     return {
-      top: 44,
-      bottom: 88,
-      left: Math.min(240, Math.round(viewportWidth * 0.36)),
-      right: Math.min(308, Math.round(viewportWidth * 0.46)),
+      top: 52,
+      bottom: 92,
+      left: Math.min(304, Math.round(viewportWidth * 0.45)),
+      right: 52,
     };
   }
 
   if (viewportWidth < 768) {
     return {
-      top: 152,
-      bottom: Math.min(380, Math.round(viewportHeight * 0.44)),
-      left: 28,
-      right: 56,
+      top: 72,
+      bottom: Math.min(440, Math.round(viewportHeight * 0.52)),
+      left: 24,
+      right: 52,
     };
   }
 

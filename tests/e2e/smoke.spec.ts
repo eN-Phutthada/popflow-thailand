@@ -90,15 +90,20 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: /ตัวกรอง/ }).click();
-    const filterBox = await page
-      .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+    const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+    const sheetBox = await sheet.boundingBox();
+    const tabBarBox = await page
+      .locator('[data-slot="mobile-bottom-tab-bar"]')
       .boundingBox();
 
-    expect(filterBox).not.toBeNull();
-    if (filterBox) {
-      expect(filterBox.width).toBeLessThanOrEqual(400);
-      expect(filterBox.height).toBeLessThanOrEqual(480);
+    expect(sheetBox).not.toBeNull();
+    expect(tabBarBox).not.toBeNull();
+    if (sheetBox && tabBarBox) {
+      expect(sheetBox.width).toBeLessThanOrEqual(744);
+      expect(sheetBox.height).toBeLessThanOrEqual(480);
+      expect(sheetBox.y + sheetBox.height).toBeLessThanOrEqual(tabBarBox.y + 2);
     }
   });
 
@@ -109,39 +114,48 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.goto('/');
 
     const legendBox = await page
-      .getByText('ประชากรในพื้นที่ (คน)')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+      .locator('[data-slot="mobile-legend-bar"]')
+      .boundingBox();
+    const tabBarBox = await page
+      .locator('[data-slot="mobile-bottom-tab-bar"]')
       .boundingBox();
     const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
 
     expect(legendBox).not.toBeNull();
+    expect(tabBarBox).not.toBeNull();
     expect(scaleBox).not.toBeNull();
-    if (legendBox && scaleBox) {
+    if (legendBox && tabBarBox && scaleBox) {
       expect(scaleBox.y + scaleBox.height).toBeLessThanOrEqual(legendBox.y + 1);
+      expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(
+        tabBarBox.y + 1,
+      );
     }
 
     await page.getByRole('button', { name: /ตัวกรอง/ }).click();
-    const filterBox = await page
-      .getByText('ค้นหาและตัวกรอง')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-      .boundingBox();
+    const filterSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(filterSheet.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+    const filterBox = await filterSheet.boundingBox();
     expect(filterBox).not.toBeNull();
-    if (filterBox) {
+    if (filterBox && tabBarBox) {
       expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(390);
       expect(filterBox.height).toBeLessThanOrEqual(480);
+      expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(
+        tabBarBox.y + 2,
+      );
     }
 
     await page.getByRole('button', { name: 'ปิดตัวกรอง' }).click();
     await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
-    const rankingBox = await page
-      .getByText('Top 10 ตำบลยอดสูงสุด')
-      .locator('xpath=ancestor::div[contains(@class,"rounded-t-2xl")][1]')
-      .boundingBox();
+    const rankingSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+    await expect(rankingSheet.getByText('Top 10 ตำบลยอดสูงสุด')).toBeVisible();
+    const rankingBox = await rankingSheet.boundingBox();
     expect(rankingBox).not.toBeNull();
-    if (rankingBox) {
+    if (rankingBox && tabBarBox) {
       expect(rankingBox.x).toBeGreaterThanOrEqual(0);
       expect(rankingBox.x + rankingBox.width).toBeLessThanOrEqual(390);
-      expect(rankingBox.y + rankingBox.height).toBeLessThanOrEqual(844);
+      expect(rankingBox.y + rankingBox.height).toBeLessThanOrEqual(
+        tabBarBox.y + 2,
+      );
     }
   });
 
@@ -229,8 +243,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       await expect(page.getByText('ค้นหาและตัวกรอง')).toBeHidden();
 
       const legendBox = await page
-        .getByText('ประชากรในพื้นที่ (คน)')
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .locator('[data-slot="mobile-legend-bar"]')
         .boundingBox();
       expect(legendBox).not.toBeNull();
       if (legendBox) {
@@ -238,28 +251,31 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       }
 
       await filterToggle.click();
-      const filterHeading = page.getByText('ค้นหาและตัวกรอง');
-      await expect(filterHeading).toBeVisible();
-      const filterCard = filterHeading.locator(
-        'xpath=ancestor::div[contains(@class,"rounded-2xl")][1]',
-      );
-      const filterScrollBox = await filterCard.boundingBox();
+      const filterSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      await expect(filterSheet.getByText('ค้นหาและตัวกรอง')).toBeVisible();
+      const filterScrollBox = await filterSheet.boundingBox();
       expect(filterScrollBox).not.toBeNull();
-      if (filterScrollBox) {
+      if (filterScrollBox && legendBox) {
         expect(filterScrollBox.y + filterScrollBox.height).toBeLessThanOrEqual(
           vp.height,
+        );
+        expect(filterScrollBox.x + filterScrollBox.width).toBeLessThanOrEqual(
+          legendBox.x + 1,
         );
       }
 
       await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
-      const rankingHeading = page.getByRole('heading', { name: /Top 10/ });
-      await expect(rankingHeading).toBeVisible();
-      const rankingBox = await rankingHeading
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-        .boundingBox();
+      const rankingSheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      await expect(
+        rankingSheet.getByRole('heading', { name: /Top 10/ }),
+      ).toBeVisible();
+      const rankingBox = await rankingSheet.boundingBox();
       expect(rankingBox).not.toBeNull();
-      if (rankingBox) {
+      if (rankingBox && legendBox) {
         expect(rankingBox.y + rankingBox.height).toBeLessThanOrEqual(vp.height);
+        expect(rankingBox.x + rankingBox.width).toBeLessThanOrEqual(
+          legendBox.x + 1,
+        );
       }
     });
   }

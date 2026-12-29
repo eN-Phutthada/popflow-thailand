@@ -355,7 +355,9 @@ export default function DesktopHud({
           aria-hidden={pickSecondPresence.isExiting || undefined}
           inert={pickSecondPresence.isExiting || undefined}
           className={`ui-presence-pill absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0 ${
-            pickSecondPresence.isExiting ? 'pointer-events-none' : ''
+            pickSecondPresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
           }`}
         >
           <span
@@ -382,7 +384,9 @@ export default function DesktopHud({
           inert={backToPresence.isExiting || undefined}
           onClick={onFocusSelectedTarget}
           className={`ui-presence-pill absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0 ${
-            backToPresence.isExiting ? 'pointer-events-none' : ''
+            backToPresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
           }`}
         >
           <Crosshair

@@ -1,25 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 
-type SheetSnap = 'peek' | 'half' | 'expanded';
+export type SheetSnap = 'peek' | 'half' | 'expanded';
 
 interface UseBottomSheetDragOptions {
   onClose: () => void;
   initialSnap?: SheetSnap;
   enabled?: boolean;
+  resetKey?: string | null;
 }
 
 const SNAP_HEIGHT_CLASS: Record<SheetSnap, string> = {
-  peek: 'max-h-[36dvh]',
-  half: 'max-h-[60dvh]',
-  expanded: 'max-h-[82dvh]',
+  peek: 'max-h-[30dvh]',
+  half: 'max-h-[50dvh]',
+  expanded: 'max-h-[76dvh]',
 };
 
 export function useBottomSheetDrag({
   onClose,
   initialSnap = 'half',
   enabled = true,
+  resetKey,
 }: UseBottomSheetDragOptions) {
   const [snap, setSnap] = useState<SheetSnap>(initialSnap);
+  const [prevResetKey, setPrevResetKey] = useState<string | null | undefined>(
+    resetKey,
+  );
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (snap !== initialSnap) {
+      setSnap(initialSnap);
+    }
+  }
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const startYRef = useRef<number | null>(null);
   const currentDeltaRef = useRef(0);

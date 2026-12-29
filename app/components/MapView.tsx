@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type Dispatch,
+  type SetStateAction,
   useCallback,
   useEffect,
   useMemo,
@@ -53,6 +55,10 @@ import { useMapTargetFocus } from '../hooks/useMapTargetFocus';
 import { useProvinceData } from '../hooks/useProvinceData';
 import { useTimelapse } from '../hooks/useTimelapse';
 import { useTravelRoutes } from '../hooks/useTravelRoutes';
+import {
+  isMobileHudMode,
+  useViewportHudMode,
+} from '../hooks/useViewportHudMode';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
 import { resolveSubdistrictNameByRaw, useLocale } from '../i18n';
@@ -70,6 +76,7 @@ import {
 import DesktopHud, { type RightPanelSnapshot } from './DesktopHud';
 import MapBanners from './MapBanners';
 import type { MapContextMenuState } from './MapContextMenu';
+import MobileHud from './mobile/MobileHud';
 
 const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
   ssr: false,
@@ -80,6 +87,9 @@ const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
 
 export default function MapView() {
   const { locale, localeRef, t } = useLocale();
+  const hudMode = useViewportHudMode();
+  const isMobileHud = isMobileHudMode(hudMode);
+  const isMobileHudRef = useRef(isMobileHud);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const softwareWebGLRef = useRef(false);
@@ -329,6 +339,57 @@ export default function MapView() {
     return FIXED_POPULATION_STOPS;
   }, [activeTab, densityViewMode, mobilitySlice.entryExitMode]);
 
+  const dismissMobileChromeOnSelection = useCallback(() => {
+    if (!isMobileHudRef.current) return;
+    setShowRanking(false);
+    setMobileFilterOpen(false);
+    setSecondaryFilterOpen(false);
+  }, []);
+
+  const handleSetSelectedDistrictFromMap: Dispatch<
+    SetStateAction<GeoServerDistrictProps | null>
+  > = useCallback(
+    (next) => {
+      setSelectedDistrict(next);
+      if (typeof next !== 'function' && next !== null) {
+        dismissMobileChromeOnSelection();
+      }
+    },
+    [dismissMobileChromeOnSelection],
+  );
+
+  const handleSetCompareSecondaryFromMap: Dispatch<
+    SetStateAction<GeoServerDistrictProps | null>
+  > = useCallback(
+    (next) => {
+      setCompareSecondary(next);
+      if (typeof next !== 'function' && next !== null) {
+        dismissMobileChromeOnSelection();
+      }
+    },
+    [dismissMobileChromeOnSelection],
+  );
+
+  const handleSetSelectedRouteIdFromMap = useCallback(
+    (id: string | null) => {
+      setSelectedRouteId(id);
+      if (id !== null) {
+        dismissMobileChromeOnSelection();
+      }
+    },
+    [dismissMobileChromeOnSelection, setSelectedRouteId],
+  );
+
+  const handleSetSelectedHotspotFromMap = useCallback(
+    (hotspot: HotspotProps | null) => {
+      setSelectedHotspot(hotspot);
+      if (hotspot !== null) {
+        dismissMobileChromeOnSelection();
+      }
+    },
+    [dismissMobileChromeOnSelection, setSelectedHotspot],
+  );
+
   const {
     basemapMode,
     setBasemapMode,
@@ -367,13 +428,13 @@ export default function MapView() {
     setLoadingHotspots,
     setGeoserverError,
     setIsHotspotZoomedOut,
-    setSelectedDistrict,
-    setCompareSecondary,
-    setSelectedRouteId,
+    setSelectedDistrict: handleSetSelectedDistrictFromMap,
+    setCompareSecondary: handleSetCompareSecondaryFromMap,
+    setSelectedRouteId: handleSetSelectedRouteIdFromMap,
     setSelectedRouteBase,
     setOverlappingRouteIds,
     setOverlappingHotspots,
-    setSelectedHotspot,
+    setSelectedHotspot: handleSetSelectedHotspotFromMap,
     setMobileFilterOpen,
     setContextMenu,
   });
@@ -412,6 +473,10 @@ export default function MapView() {
       districts.map((d) => [d.tam_code, d]),
     );
   }, [rawGeoJson, districts]);
+
+  useEffect(() => {
+    isMobileHudRef.current = isMobileHud;
+  }, [isMobileHud]);
 
   useEffect(() => {
     selectedTamCodeRef.current = selectedDistrict?.tam_code ?? null;
@@ -749,6 +814,7 @@ export default function MapView() {
           setCompareSecondary(district);
         }
         setMobileFilterOpen(false);
+        dismissMobileChromeOnSelection();
         if (district.center_lng && district.center_lat && mapRef.current) {
           moveCameraSmooth(
             mapRef.current,
@@ -767,6 +833,7 @@ export default function MapView() {
       setSelectedDistrict(district);
       setSelectedHotspot(null);
       setMobileFilterOpen(false);
+      dismissMobileChromeOnSelection();
       void highlightDistrictByCode(district.tam_code);
       if (district.center_lng && district.center_lat && mapRef.current) {
         moveCameraSmooth(
@@ -784,6 +851,7 @@ export default function MapView() {
     },
     [
       comparePrimaryRef,
+      dismissMobileChromeOnSelection,
       handleFocusTravelSubdistrict,
       highlightDistrictByCode,
       setSelectedHotspot,
@@ -831,9 +899,15 @@ export default function MapView() {
       popupRef.current?.remove();
       setDensityViewMode('polygon');
       setSelectedDistrict(district);
+      dismissMobileChromeOnSelection();
       void highlightDistrictByCode(district.tam_code);
     },
-    [clearHotspotSelection, highlightDistrictByCode, setIsTimelapsePlaying],
+    [
+      clearHotspotSelection,
+      dismissMobileChromeOnSelection,
+      highlightDistrictByCode,
+      setIsTimelapsePlaying,
+    ],
   );
 
   const {
@@ -851,11 +925,11 @@ export default function MapView() {
     filterRef,
     setSelectedProvinceCode,
     setDensityViewMode,
-    setSelectedDistrict,
+    setSelectedDistrict: handleSetSelectedDistrictFromMap,
     setShowRanking,
     markHotspotSliceSynced,
     setOverlappingHotspots,
-    setSelectedHotspot,
+    setSelectedHotspot: handleSetSelectedHotspotFromMap,
     clearHotspotSelection,
     highlightDistrictByCode,
   });
@@ -959,12 +1033,16 @@ export default function MapView() {
     setMobileFilterOpen(false);
   }, [markHotspotSliceSynced, setOverlappingHotspots, setSelectedHotspot]);
 
-  const handleStartCompare = useCallback((district: GeoServerDistrictProps) => {
-    setComparePrimary(district);
-    setCompareSecondary(null);
-    setCompareMonthsDistrict(null);
-    setShowRanking(false);
-  }, []);
+  const handleStartCompare = useCallback(
+    (district: GeoServerDistrictProps) => {
+      setComparePrimary(district);
+      setCompareSecondary(null);
+      setCompareMonthsDistrict(null);
+      setShowRanking(false);
+      dismissMobileChromeOnSelection();
+    },
+    [dismissMobileChromeOnSelection],
+  );
 
   const handleStartCompareMonths = useCallback(
     (district: GeoServerDistrictProps) => {
@@ -972,8 +1050,9 @@ export default function MapView() {
       setComparePrimary(null);
       setCompareSecondary(null);
       setShowRanking(false);
+      dismissMobileChromeOnSelection();
     },
-    [],
+    [dismissMobileChromeOnSelection],
   );
 
   const handleResetAll = useCallback(() => {
@@ -1004,30 +1083,83 @@ export default function MapView() {
     [filteredTravelRoutes],
   );
 
+  const isGridCirclesMode =
+    activeTab === 'density' && densityViewMode === 'circles';
+
+  const hasBlockingMobileSelection = Boolean(
+    (!isGridCirclesMode &&
+      (compareMonthsDistrict || (comparePrimary && compareSecondary))) ||
+      (activeTab !== 'travel' && !isGridCirclesMode && activeSelectedDistrict) ||
+      (activeTab === 'travel' && selectedRoute) ||
+      (isGridCirclesMode && activeSelectedHotspot && !activeSelectedDistrict),
+  );
+
+  const clearMobileDetailAndCompareSelections = useCallback(() => {
+    setSelectedDistrict(null);
+    clearHotspotSelection();
+    clearRouteSelection();
+    hoveredRouteIdRef.current = null;
+    setHoveredRouteFilter(mapRef.current, null);
+    setComparePrimary(null);
+    setCompareSecondary(null);
+    setCompareMonthsDistrict(null);
+    popupRef.current?.remove();
+  }, [clearHotspotSelection, clearRouteSelection]);
+
+  const handleOpenMobileFilter = useCallback(() => {
+    setMobileFilterOpen(true);
+    setShowRanking(false);
+    clearMobileDetailAndCompareSelections();
+  }, [clearMobileDetailAndCompareSelections]);
+
   const handleToggleMobileFilter = useCallback(() => {
-    setMobileFilterOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        setSelectedDistrict(null);
-        setSelectedHotspot(null);
-        setSelectedRouteId(null);
-        setSelectedRouteBase(null);
-        popupRef.current?.remove();
-      }
-      return next;
-    });
-  }, [setSelectedHotspot, setSelectedRouteBase, setSelectedRouteId]);
+    const isFiltersCurrentlyShown = isMobileHud
+      ? mobileFilterOpen && !showRanking && !hasBlockingMobileSelection
+      : mobileFilterOpen;
+    if (isFiltersCurrentlyShown) {
+      setMobileFilterOpen(false);
+      return;
+    }
+    setMobileFilterOpen(true);
+    setShowRanking(false);
+    clearMobileDetailAndCompareSelections();
+  }, [
+    clearMobileDetailAndCompareSelections,
+    hasBlockingMobileSelection,
+    isMobileHud,
+    mobileFilterOpen,
+    showRanking,
+  ]);
 
   const handleToggleRanking = useCallback(() => {
-    setShowRanking((prev) => {
-      const next = !prev;
+    if (!isMobileHud) {
+      const next = !showRanking;
+      setShowRanking(next);
       if (next) {
+        setMobileFilterOpen(false);
+        setSecondaryFilterOpen(false);
         setComparePrimary(null);
         setCompareSecondary(null);
+        setCompareMonthsDistrict(null);
       }
-      return next;
-    });
-  }, []);
+      return;
+    }
+    const isRankingCurrentlyShown =
+      showRanking && !hasBlockingMobileSelection;
+    if (isRankingCurrentlyShown) {
+      setShowRanking(false);
+      return;
+    }
+    setShowRanking(true);
+    setMobileFilterOpen(false);
+    setSecondaryFilterOpen(false);
+    clearMobileDetailAndCompareSelections();
+  }, [
+    clearMobileDetailAndCompareSelections,
+    hasBlockingMobileSelection,
+    isMobileHud,
+    showRanking,
+  ]);
 
   const handleClearFocusedTravelSubdistrict = useCallback(() => {
     setFocusedTravelSubdistrict(null);
@@ -1212,8 +1344,6 @@ export default function MapView() {
     hotspotMinDensity > 0 ||
     routeMinCommuters > 0 ||
     Boolean(focusedTravelSubdistrict);
-  const isGridCirclesMode =
-    activeTab === 'density' && densityViewMode === 'circles';
 
   const selectedFilteredPop = activeSelectedDistrict
     ? computeFilteredPopulation(activeSelectedDistrict, filter)
@@ -1336,101 +1466,209 @@ export default function MapView() {
     setPrevRightKind(currentRightKind);
   }
 
+  const hasMobileTimeControls = activeTab === 'travel' || isGridCirclesMode;
+
   return (
-    <div className="relative h-dvh w-full overflow-hidden">
+    <div
+      data-hud-mode={hudMode}
+      data-has-time-controls={hasMobileTimeControls ? 'true' : 'false'}
+      className="relative h-dvh w-full overflow-hidden"
+    >
       <div
         ref={mapContainerRef}
         className="h-full w-full"
       />
 
-      <DesktopHud
-        activeTab={activeTab}
-        displayTab={displayTab}
-        densityViewMode={densityViewMode}
-        isGridCirclesMode={isGridCirclesMode}
-        filter={filter}
-        isDemographicFiltered={isDemographicFiltered}
-        hasAnyFilterActive={hasAnyFilterActive}
-        provinces={provinces}
-        selectedProvinceCode={selectedProvinceCode}
-        selectedProvinceLabel={selectedProvinceLabel}
-        loadingProvince={loadingProvince}
-        districts={districts}
-        activeSelectedDistrict={activeSelectedDistrict}
-        searchingCoord={searchingCoord}
-        coordSearchError={coordSearchError}
-        mobilitySlice={mobilitySlice}
-        hotspotMinDensity={hotspotMinDensity}
-        hotspotMissingInSlice={hotspotMissingInSlice}
-        routeMinCommuters={routeMinCommuters}
-        routeTopLimit={routeTopLimit}
-        focusedTravelSubdistrict={focusedTravelSubdistrict}
-        focusedTravelDirection={focusedTravelDirection}
-        loadingTravelRoutes={loadingTravelRoutes}
-        filteredTravelRoutes={filteredTravelRoutes}
-        travelTotalTrips={travelTotalTrips}
-        topHotspots={topHotspots}
-        loadingHotspotsRanking={loadingHotspotsRanking}
-        mobileFilterOpen={mobileFilterOpen}
-        secondaryFilterOpen={secondaryFilterOpen}
-        showRanking={showRanking}
-        basemapMode={basemapMode}
-        legendStops={legendStops}
-        isTimelapsePlaying={isTimelapsePlaying}
-        timelapseSpeed={timelapseSpeed}
-        mobileFilterPresence={mobileFilterPresence}
-        secondaryPresence={secondaryPresence}
-        pickSecondPresence={pickSecondPresence}
-        backToPresence={backToPresence}
-        rightPanelPresence={rightPanelPresence}
-        didSwapRightKind={didSwapRightKind}
-        onTabChange={handleTabChange}
-        onToggleMobileFilter={handleToggleMobileFilter}
-        onCloseMobileFilter={handleCloseMobileFilter}
-        onToggleRanking={handleToggleRanking}
-        onCloseRanking={handleCloseRanking}
-        onOpenAbout={handleOpenAbout}
-        onFilterChange={setFilter}
-        onSelectProvince={handleSelectProvince}
-        onSelectDistrict={handleSelectDistrict}
-        onSelectCoordinate={handleSelectCoordinate}
-        onDensityViewModeChange={handleDensityViewModeChange}
-        onHotspotMinDensityChange={setHotspotMinDensity}
-        onRouteMinCommutersChange={setRouteMinCommuters}
-        onRouteTopLimitChange={setRouteTopLimit}
-        onFocusedTravelDirectionChange={setFocusedTravelDirection}
-        onClearFocusedTravelSubdistrict={handleClearFocusedTravelSubdistrict}
-        onResetAll={handleResetAll}
-        onMobilitySliceChange={setMobilitySlice}
-        onToggleSecondary={handleToggleSecondary}
-        onCloseSecondary={handleCloseSecondary}
-        onSwitchToCircles={handleSwitchToCircles}
-        onSwitchToTravel={handleSwitchToTravel}
-        onHourChange={handleHourChange}
-        onToggleTimelapse={handleToggleTimelapse}
-        onTimelapseSpeedChange={setTimelapseSpeed}
-        onStopTimelapse={handleStopTimelapse}
-        onBasemapModeChange={setBasemapMode}
-        onSelectDistrictFromRanking={handleSelectDistrictFromRanking}
-        onSelectRouteFromRanking={handleSelectRouteFromRanking}
-        onSelectHotspotFromRanking={handleSelectHotspotFromRanking}
-        onSelectMonth={handleSelectMonth}
-        onSelectSecondaryCompare={setCompareSecondary}
-        onCloseCompareMonths={handleCloseCompareMonths}
-        onCloseCompareDistricts={handleCloseCompareDistricts}
-        onCloseDistrict={handleCloseDistrict}
-        onCloseRoute={handleCloseRoute}
-        onCloseHotspot={handleCloseHotspot}
-        onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
-        onStartCompare={handleStartCompare}
-        onStartCompareMonths={handleStartCompareMonths}
-        onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
-        onSelectOverlappingRoute={handleSelectOverlappingRoute}
-        onHoverOverlappingRoute={handleHoverOverlappingRoute}
-        onSelectOverlappingHotspot={setSelectedHotspot}
-        onFocusSelectedTarget={focusSelectedTarget}
-        onFocusDistrict={focusDistrict}
-      />
+      {isMobileHud && hudMode !== 'desktop' ? (
+        <MobileHud
+          hudMode={hudMode}
+          activeTab={activeTab}
+          displayTab={displayTab}
+          densityViewMode={densityViewMode}
+          isGridCirclesMode={isGridCirclesMode}
+          filter={filter}
+          isDemographicFiltered={isDemographicFiltered}
+          hasAnyFilterActive={hasAnyFilterActive}
+          provinces={provinces}
+          selectedProvinceCode={selectedProvinceCode}
+          selectedProvinceLabel={selectedProvinceLabel}
+          loadingProvince={loadingProvince}
+          districts={districts}
+          activeSelectedDistrict={activeSelectedDistrict}
+          selectedRoute={selectedRoute}
+          overlappingRoutes={overlappingRoutes}
+          activeSelectedHotspot={activeSelectedHotspot}
+          overlappingHotspots={overlappingHotspots}
+          selectedFilteredPop={selectedFilteredPop}
+          selectedEntryExit={selectedEntryExit}
+          comparePrimary={comparePrimary}
+          compareSecondary={compareSecondary}
+          compareMonthsDistrict={compareMonthsDistrict}
+          searchingCoord={searchingCoord}
+          coordSearchError={coordSearchError}
+          mobilitySlice={mobilitySlice}
+          hotspotMinDensity={hotspotMinDensity}
+          hotspotMissingInSlice={hotspotMissingInSlice}
+          routeMinCommuters={routeMinCommuters}
+          routeTopLimit={routeTopLimit}
+          focusedTravelSubdistrict={focusedTravelSubdistrict}
+          focusedTravelDirection={focusedTravelDirection}
+          loadingTravelRoutes={loadingTravelRoutes}
+          filteredTravelRoutes={filteredTravelRoutes}
+          travelTotalTrips={travelTotalTrips}
+          topHotspots={topHotspots}
+          loadingHotspotsRanking={loadingHotspotsRanking}
+          mobileFilterOpen={mobileFilterOpen}
+          secondaryFilterOpen={secondaryFilterOpen}
+          showRanking={showRanking}
+          basemapMode={basemapMode}
+          legendStops={legendStops}
+          isTimelapsePlaying={isTimelapsePlaying}
+          timelapseSpeed={timelapseSpeed}
+          pickSecondPresence={pickSecondPresence}
+          backToPresence={backToPresence}
+          onTabChange={handleTabChange}
+          onOpenMobileFilter={handleOpenMobileFilter}
+          onToggleMobileFilter={handleToggleMobileFilter}
+          onCloseMobileFilter={handleCloseMobileFilter}
+          onToggleRanking={handleToggleRanking}
+          onCloseRanking={handleCloseRanking}
+          onOpenAbout={handleOpenAbout}
+          onFilterChange={setFilter}
+          onSelectProvince={handleSelectProvince}
+          onSelectDistrict={handleSelectDistrict}
+          onSelectCoordinate={handleSelectCoordinate}
+          onDensityViewModeChange={handleDensityViewModeChange}
+          onHotspotMinDensityChange={setHotspotMinDensity}
+          onRouteMinCommutersChange={setRouteMinCommuters}
+          onRouteTopLimitChange={setRouteTopLimit}
+          onFocusedTravelDirectionChange={setFocusedTravelDirection}
+          onClearFocusedTravelSubdistrict={handleClearFocusedTravelSubdistrict}
+          onResetAll={handleResetAll}
+          onMobilitySliceChange={setMobilitySlice}
+          onToggleSecondary={handleToggleSecondary}
+          onCloseSecondary={handleCloseSecondary}
+          onSwitchToCircles={handleSwitchToCircles}
+          onSwitchToTravel={handleSwitchToTravel}
+          onHourChange={handleHourChange}
+          onToggleTimelapse={handleToggleTimelapse}
+          onTimelapseSpeedChange={setTimelapseSpeed}
+          onStopTimelapse={handleStopTimelapse}
+          onBasemapModeChange={setBasemapMode}
+          onSelectDistrictFromRanking={handleSelectDistrictFromRanking}
+          onSelectRouteFromRanking={handleSelectRouteFromRanking}
+          onSelectHotspotFromRanking={handleSelectHotspotFromRanking}
+          onSelectMonth={handleSelectMonth}
+          onSelectSecondaryCompare={setCompareSecondary}
+          onCloseCompareMonths={handleCloseCompareMonths}
+          onCloseCompareDistricts={handleCloseCompareDistricts}
+          onCloseDistrict={handleCloseDistrict}
+          onCloseRoute={handleCloseRoute}
+          onCloseHotspot={handleCloseHotspot}
+          onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
+          onStartCompare={handleStartCompare}
+          onStartCompareMonths={handleStartCompareMonths}
+          onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
+          onSelectOverlappingRoute={handleSelectOverlappingRoute}
+          onHoverOverlappingRoute={handleHoverOverlappingRoute}
+          onSelectOverlappingHotspot={setSelectedHotspot}
+          onFocusSelectedTarget={focusSelectedTarget}
+          onFocusDistrict={focusDistrict}
+        />
+      ) : (
+        <div className="pointer-events-none absolute inset-0 hidden md:block short:hidden">
+          <DesktopHud
+            activeTab={activeTab}
+            displayTab={displayTab}
+            densityViewMode={densityViewMode}
+            isGridCirclesMode={isGridCirclesMode}
+            filter={filter}
+            isDemographicFiltered={isDemographicFiltered}
+            hasAnyFilterActive={hasAnyFilterActive}
+            provinces={provinces}
+            selectedProvinceCode={selectedProvinceCode}
+            selectedProvinceLabel={selectedProvinceLabel}
+            loadingProvince={loadingProvince}
+            districts={districts}
+            activeSelectedDistrict={activeSelectedDistrict}
+            searchingCoord={searchingCoord}
+            coordSearchError={coordSearchError}
+            mobilitySlice={mobilitySlice}
+            hotspotMinDensity={hotspotMinDensity}
+            hotspotMissingInSlice={hotspotMissingInSlice}
+            routeMinCommuters={routeMinCommuters}
+            routeTopLimit={routeTopLimit}
+            focusedTravelSubdistrict={focusedTravelSubdistrict}
+            focusedTravelDirection={focusedTravelDirection}
+            loadingTravelRoutes={loadingTravelRoutes}
+            filteredTravelRoutes={filteredTravelRoutes}
+            travelTotalTrips={travelTotalTrips}
+            topHotspots={topHotspots}
+            loadingHotspotsRanking={loadingHotspotsRanking}
+            mobileFilterOpen={mobileFilterOpen}
+            secondaryFilterOpen={secondaryFilterOpen}
+            showRanking={showRanking}
+            basemapMode={basemapMode}
+            legendStops={legendStops}
+            isTimelapsePlaying={isTimelapsePlaying}
+            timelapseSpeed={timelapseSpeed}
+            mobileFilterPresence={mobileFilterPresence}
+            secondaryPresence={secondaryPresence}
+            pickSecondPresence={pickSecondPresence}
+            backToPresence={backToPresence}
+            rightPanelPresence={rightPanelPresence}
+            didSwapRightKind={didSwapRightKind}
+            onTabChange={handleTabChange}
+            onToggleMobileFilter={handleToggleMobileFilter}
+            onCloseMobileFilter={handleCloseMobileFilter}
+            onToggleRanking={handleToggleRanking}
+            onCloseRanking={handleCloseRanking}
+            onOpenAbout={handleOpenAbout}
+            onFilterChange={setFilter}
+            onSelectProvince={handleSelectProvince}
+            onSelectDistrict={handleSelectDistrict}
+            onSelectCoordinate={handleSelectCoordinate}
+            onDensityViewModeChange={handleDensityViewModeChange}
+            onHotspotMinDensityChange={setHotspotMinDensity}
+            onRouteMinCommutersChange={setRouteMinCommuters}
+            onRouteTopLimitChange={setRouteTopLimit}
+            onFocusedTravelDirectionChange={setFocusedTravelDirection}
+            onClearFocusedTravelSubdistrict={
+              handleClearFocusedTravelSubdistrict
+            }
+            onResetAll={handleResetAll}
+            onMobilitySliceChange={setMobilitySlice}
+            onToggleSecondary={handleToggleSecondary}
+            onCloseSecondary={handleCloseSecondary}
+            onSwitchToCircles={handleSwitchToCircles}
+            onSwitchToTravel={handleSwitchToTravel}
+            onHourChange={handleHourChange}
+            onToggleTimelapse={handleToggleTimelapse}
+            onTimelapseSpeedChange={setTimelapseSpeed}
+            onStopTimelapse={handleStopTimelapse}
+            onBasemapModeChange={setBasemapMode}
+            onSelectDistrictFromRanking={handleSelectDistrictFromRanking}
+            onSelectRouteFromRanking={handleSelectRouteFromRanking}
+            onSelectHotspotFromRanking={handleSelectHotspotFromRanking}
+            onSelectMonth={handleSelectMonth}
+            onSelectSecondaryCompare={setCompareSecondary}
+            onCloseCompareMonths={handleCloseCompareMonths}
+            onCloseCompareDistricts={handleCloseCompareDistricts}
+            onCloseDistrict={handleCloseDistrict}
+            onCloseRoute={handleCloseRoute}
+            onCloseHotspot={handleCloseHotspot}
+            onSelectDistrictFromHotspot={handleSelectDistrictFromHotspot}
+            onStartCompare={handleStartCompare}
+            onStartCompareMonths={handleStartCompareMonths}
+            onFocusTravelSubdistrict={handleFocusTravelSubdistrict}
+            onSelectOverlappingRoute={handleSelectOverlappingRoute}
+            onHoverOverlappingRoute={handleHoverOverlappingRoute}
+            onSelectOverlappingHotspot={setSelectedHotspot}
+            onFocusSelectedTarget={focusSelectedTarget}
+            onFocusDistrict={focusDistrict}
+          />
+        </div>
+      )}
 
       <MapBanners
         geoserverError={geoserverError}
@@ -1461,6 +1699,7 @@ export default function MapView() {
             if (comparePrimary) {
               if (comparePrimary.tam_code !== district.tam_code) {
                 setCompareSecondary(district);
+                dismissMobileChromeOnSelection();
               }
               return;
             }
@@ -1471,12 +1710,14 @@ export default function MapView() {
               setComparePrimary(selectedDistrict);
               setCompareSecondary(district);
               setShowRanking(false);
+              dismissMobileChromeOnSelection();
               return;
             }
             setSelectedDistrict(district);
             setComparePrimary(district);
             setCompareSecondary(null);
             setShowRanking(false);
+            dismissMobileChromeOnSelection();
           }}
           onZoomHere={(lng, lat) => {
             if (!mapRef.current) return;

@@ -175,12 +175,13 @@ describe('mapFocus utilities', () => {
     expect(desktop.right).toBeGreaterThanOrEqual(400);
 
     const mobile = getFocusMapPadding(390, 844);
-    expect(mobile.top).toBeGreaterThanOrEqual(140);
-    expect(mobile.bottom).toBeGreaterThanOrEqual(300);
+    expect(mobile.top).toBeGreaterThanOrEqual(60);
+    expect(mobile.top).toBeLessThan(100);
+    expect(mobile.bottom).toBeGreaterThanOrEqual(380);
 
     const shortLandscape = getFocusMapPadding(667, 375);
     expect(shortLandscape.top).toBeLessThan(80);
-    expect(shortLandscape.left).toBeGreaterThanOrEqual(200);
-    expect(shortLandscape.right).toBeGreaterThanOrEqual(280);
+    expect(shortLandscape.left).toBeGreaterThanOrEqual(280);
+    expect(shortLandscape.right).toBeGreaterThanOrEqual(40);
   });
 });

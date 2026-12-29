@@ -25,7 +25,8 @@ An interactive geospatial analytics platform for exploring population density, s
 6. **Focus Navigation, Unified UI Motion & Responsive UX**
    - **Focus-Selected `Crosshair` & Off-Screen `Back-to` Pill:** All 5 detail and comparison cards (`DistrictDetailCard`, `HotspotDetailCard`, `RouteDetailCard`, `CompareDistrictsCard`, `CompareMonthsCard`) include a `Crosshair` button that fits/re-centers the active target with layout-aware padding (`useMapTargetFocus`). Panning away from the active selection surfaces a floating off-screen **"Back to …"** pill (evaluated on `moveend` to avoid per-frame React re-renders) for one-click refocus.
    - **Unified `shadcn/ui` Controls & Smooth Motion System:** Standardizes segmented controls on `SegmentedPillSwitch`, centralizes CSS motion tokens in `app/globals.css` (`--ease-ui-smooth`, `--duration-ui-micro`, `--duration-ui-exit`, `--duration-ui-slide`, `--duration-ui-panel`), and pairs enter/exit transitions (`useAnimatedPresence`), smooth height collapse (`CollapsibleRegion`), a sliding black active indicator on `SidebarPanel`, `tabular-nums` readouts, thin `.ui-scrollbar` styling, and full `prefers-reduced-motion: reduce` support—with zero `backdrop-blur` over the WebGL `<canvas>`.
-   - **Analysis Tools & Keyboard/Touch Accessibility:** **Top 10 Ranking**, **Compare 2 Subdistricts**, **Compare Months**, **Right-Click Context Menu**, **Data Dictionary**, automatic GeoServer retry banners, a layered `Escape` dismissal stack, dedicated mobile filter drawer close button, and WCAG 2.1 AA contrast across Desktop (`1440×900`, `1280×720`), Mobile Portrait (`390×844`, 3-snap Bottom Sheet), and short Mobile Landscape (`667×375`, `short:` variant at `max-height: 520px`).
+   - **Dedicated Desktop & Mobile HUD Architecture:** Switches cleanly between `DesktopHud` and a dedicated `MobileHud` via SSR-safe `useViewportHudMode` (`useSyncExternalStore` + `matchMedia`) without remounting the MapLibre WebGL `<canvas>`—featuring a slim `MobileTopBar`, GPU-sliding `MobileBottomTabBar`, and unified 3-snap draggable `MobileBottomSheet` on Mobile Portrait (`390×844`), and a single-row compact top strip + left-side sheet separated from the bottom-right `MobileLegendBar` on short Mobile Landscape (`667×375`, `max-height: 520px`).
+   - **Analysis Tools & Keyboard/Touch Accessibility:** **Top 10 Ranking**, **Compare 2 Subdistricts**, **Compare Months**, **Right-Click Context Menu**, **Data Dictionary**, automatic GeoServer retry banners, a layered `Escape` dismissal stack, and WCAG 2.1 AA contrast across Desktop (`1440×900`, `1280×720`), Mobile Portrait (`390×844`), and short Mobile Landscape (`667×375`).
 
 ---
 
@@ -58,11 +59,15 @@ app/
 │   │                          # DemographicBreakdownSection, HourlySparkline, MonthlySparkline
 │   ├── filters/               # ProvinceSelector, LocationSearchInput, MobilityControls,
 │   │                          # DemographicFilters, ThresholdSlider, FilterSummaryBox
+│   ├── legend/                # Shared TimeLapseControls (slider, ticks, Play/Pause, 1x/2x, Hour Select)
+│   ├── mobile/                # Dedicated Mobile HUD: MobileHud, MobileTopBar, MobileBottomTabBar,
+│   │                          # MobileLegendBar, MobileBottomSheet, MobileFilterSheetContent
 │   ├── ui/                    # App-specific UI primitives: collapsible-region.tsx,
 │   │                          # segmented-pill-switch.tsx
 │   ├── CompareDistrictsCard.tsx
 │   ├── CompareMonthsCard.tsx
 │   ├── DataDictionaryModal.tsx
+│   ├── DesktopHud.tsx         # Desktop HUD layout shell (SidebarPanel, FilterPanel, MapLegend, right cards)
 │   ├── DetailCards.tsx
 │   ├── FilterPanel.tsx
 │   ├── MapBanners.tsx
@@ -89,6 +94,7 @@ app/
 │   ├── useProvinceData.ts
 │   ├── useTimelapse.ts
 │   ├── useTravelRoutes.ts
+│   ├── useViewportHudMode.ts  # SSR-safe matchMedia hook (desktop / mobile-portrait / mobile-landscape)
 │   └── useWmsLayerSync.ts
 ├── i18n/
 │   ├── dictionaries/          # th.ts, en.ts typed translation dictionaries
@@ -114,7 +120,8 @@ app/
     ├── population.ts          # Gender, 6 age brackets, 4 purchasing power tiers, and entry–exit math
     ├── routeGeometry.ts       # Route endpoints, Top-N route selection, arrow glyph generator
     ├── searchParser.ts        # Cross-language area search, admin prefix normalization, lat/lng parser
-    └── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
+    ├── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
+    └── viewportHud.ts         # Viewport HUD breakpoint & unified Mobile Bottom Sheet priority helpers
 
 components/ui/                 # Base shadcn/ui primitives (Badge, Button, Card, Command, Dialog,
                                # DropdownMenu, Input, InputGroup, Popover, Select, Switch, Tabs, Textarea, Tooltip)
@@ -128,8 +135,8 @@ scripts/
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
-├── unit/                      # Vitest unit tests (15 files, 78 tests)
-└── e2e/                       # Playwright smoke, responsive, i18n, UI motion, and API E2E tests (2 files, 33 tests)
+├── unit/                      # Vitest unit tests (16 files, 81 tests)
+└── e2e/                       # Playwright smoke, responsive, i18n, UI motion, and API E2E tests (2 files, 34 tests)
 ```
 
 ---
@@ -184,9 +191,9 @@ docker compose config -q                     # Validate docker-compose.yml and r
 npx next typegen                             # Generate .next/types route helpers (LayoutProps / PageProps)
 npx tsc --noEmit                             # Strict TypeScript typecheck
 yarn lint                                    # ESLint check
-yarn test:unit                               # Vitest unit test suite (15 files, 78 tests)
+yarn test:unit                               # Vitest unit test suite (16 files, 81 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack)
-yarn test:e2e                                # Playwright E2E suite (2 files, 33 tests, workers: 1)
+yarn test:e2e                                # Playwright E2E suite (2 files, 34 tests, workers: 1)
 yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (84 steps)
 ```
 
