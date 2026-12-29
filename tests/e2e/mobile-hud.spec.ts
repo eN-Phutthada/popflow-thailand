@@ -541,4 +541,156 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('resets scrollTop and eliminates excess scrollHeight when switching Detail -> Filters or toggling More Filters (390x844, 667x375, 667x468)', async ({
+    page,
+  }) => {
+    // Run with default motion (no-preference) so .animate-swap-in CSS animation runs just like in real browsers
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    for (const vp of [
+      { width: 390, height: 844, expectNoOverflow: true },
+      { width: 667, height: 468, expectNoOverflow: true },
+      { width: 667, height: 375, expectNoOverflow: false },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForInitialMigrationLoad(page);
+
+      const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      const scrollEl = sheet.locator('[data-slot="secondary-scroll-container"]');
+      const scrollFade = sheet.locator('[data-slot="secondary-scroll-fade"]');
+      const top10Btn = page.getByRole('button', {
+        name: 'Top 10 อันดับ',
+        exact: true,
+      });
+      const filterBtn = page
+        .locator('[data-slot="mobile-top-bar"]')
+        .getByRole('button', { name: /ตัวกรอง/ });
+
+      const assertNoTrailingBlankSpace = async (stage: string) => {
+        await expect
+          .poll(() => scrollEl.evaluate((el) => el.scrollTop))
+          .toBe(0);
+
+        // Wait for swap/collapse animations to settle, then try scrolling to the very bottom
+        const metrics = await expect
+          .poll(async () => {
+            return scrollEl.evaluate((el) => {
+              el.scrollTop = el.scrollHeight;
+              const scRect = el.getBoundingClientRect();
+              const summaryLabel = Array.from(el.querySelectorAll('*')).find(
+                (node) =>
+                  (node.textContent || '').includes('ยอดรวมทั้งจังหวัด') &&
+                  node.children.length === 0,
+              );
+              const summaryBox = summaryLabel
+                ?.closest('div.rounded-lg, div.rounded-xl')
+                ?.getBoundingClientRect();
+              const summaryRelBottom = summaryBox
+                ? summaryBox.bottom - scRect.top + el.scrollTop
+                : null;
+              const gapAfterSummary =
+                summaryRelBottom !== null
+                  ? el.scrollHeight - summaryRelBottom
+                  : 999;
+              el.scrollTop = 0;
+              return {
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight,
+                gapAfterSummary,
+              };
+            });
+          })
+          .toMatchObject({
+            gapAfterSummary: expect.any(Number),
+          })
+          .then(() =>
+            scrollEl.evaluate((el) => {
+              el.scrollTop = el.scrollHeight;
+              const scRect = el.getBoundingClientRect();
+              const summaryLabel = Array.from(el.querySelectorAll('*')).find(
+                (node) =>
+                  (node.textContent || '').includes('ยอดรวมทั้งจังหวัด') &&
+                  node.children.length === 0,
+              );
+              const summaryBox = summaryLabel
+                ?.closest('div.rounded-lg, div.rounded-xl')
+                ?.getBoundingClientRect();
+              const summaryRelBottom = summaryBox
+                ? summaryBox.bottom - scRect.top + el.scrollTop
+                : null;
+              const gapAfterSummary =
+                summaryRelBottom !== null
+                  ? el.scrollHeight - summaryRelBottom
+                  : 999;
+              const maxScrollTop = el.scrollTop;
+              el.scrollTop = 0;
+              return {
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight,
+                gapAfterSummary,
+                maxScrollTop,
+              };
+            }),
+          );
+
+        // Trailing gap after the last visible box ("ยอดรวมทั้งจังหวัด") must only be normal padding (<= 32px)
+        expect(
+          metrics.gapAfterSummary,
+          `${vp.width}x${vp.height} ${stage}: excess blank space after summary box`,
+        ).toBeLessThanOrEqual(32);
+
+        if (vp.expectNoOverflow) {
+          expect(
+            metrics.scrollHeight,
+            `${vp.width}x${vp.height} ${stage}: unexpected scrollbar when More Filters is closed`,
+          ).toBeLessThanOrEqual(metrics.clientHeight + 2);
+          expect(metrics.maxScrollTop).toBe(0);
+          await expect(scrollFade).toHaveAttribute('data-visible', 'false');
+        }
+      };
+
+      // Scenario A: Open Detail Card from Top 10 -> scroll down -> switch directly to Filters
+      await top10Btn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+      await sheet.getByRole('button', { name: /^#1/ }).first().click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail');
+      await expect(
+        page.getByRole('button', { name: 'ปิดรายละเอียดตำบล', exact: true }),
+      ).toBeVisible();
+
+      const scrolledDetailTop = await scrollEl.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      expect(scrolledDetailTop).toBeGreaterThan(0);
+
+      await filterBtn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'filters');
+      await expect(page.locator('#filter-search')).toBeVisible();
+      await page.waitForTimeout(250);
+      await assertNoTrailingBlankSpace('Detail->Filters');
+
+      // Scenario B: Filters -> open More Filters -> scroll down -> close More Filters
+      await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
+      await expect(
+        sheet.getByText('ตัวกรองเพิ่มเติม', { exact: true }),
+      ).toBeVisible();
+      await page.waitForTimeout(250);
+      const scrolledMoreTop = await scrollEl.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      expect(scrolledMoreTop).toBeGreaterThan(0);
+
+      await page.getByRole('button', { name: 'ปิดตัวกรองเพิ่มเติม' }).click();
+      await page.waitForTimeout(300);
+      await assertNoTrailingBlankSpace('MoreFilters open->close');
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
 });

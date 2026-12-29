@@ -74,8 +74,8 @@ export function CollapsibleRegion({
       ? 'visible translate-y-0 grid-rows-[1fr] opacity-100'
       : 'visible grid-rows-[1fr] opacity-100'
     : slideOffset
-      ? 'invisible pointer-events-none -translate-y-1 grid-rows-[0fr] opacity-0'
-      : 'invisible pointer-events-none grid-rows-[0fr] opacity-0';
+      ? 'invisible pointer-events-none -translate-y-1 grid-rows-[0fr] opacity-0 [contain:layout_paint]'
+      : 'invisible pointer-events-none grid-rows-[0fr] opacity-0 [contain:layout_paint]';
 
   return (
     <div

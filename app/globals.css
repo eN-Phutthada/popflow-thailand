@@ -266,7 +266,7 @@ body {
 }
 
 .animate-swap-in {
-  animation: fadeSwapIn var(--duration-ui-micro) var(--ease-ui-smooth) both;
+  animation: fadeSwapIn var(--duration-ui-micro) var(--ease-ui-smooth) backwards;
 }
 
 .ui-presence-panel[data-state="open"] {

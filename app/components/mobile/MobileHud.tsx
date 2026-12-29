@@ -490,6 +490,19 @@ export default function MobileHud({
 
   const isRankingSheetActive = sheetKind === 'ranking';
 
+  const sheetContentKey =
+    sheetKind === 'compare-months'
+      ? `compare-months:${compareMonthsDistrict?.tam_code ?? ''}`
+      : sheetKind === 'compare-districts'
+        ? `compare-districts:${comparePrimary?.tam_code ?? ''}:${compareSecondary?.tam_code ?? ''}`
+        : sheetKind === 'detail'
+          ? `detail:${activeTab}:${densityViewMode}:${activeSelectedDistrict?.tam_code ?? selectedRoute?.id ?? activeSelectedHotspot?.hotspot_id ?? ''}`
+          : sheetKind === 'ranking'
+            ? `ranking:${activeTab}:${densityViewMode}:${selectedProvinceCode}`
+            : sheetKind === 'filters'
+              ? `filters:${activeTab}`
+              : 'none';
+
   return (
     <div data-slot="mobile-hud" data-hud-mode={hudMode}>
       <MobileTopBar
@@ -626,6 +639,7 @@ export default function MobileHud({
       <MobileBottomSheet
         hudMode={hudMode}
         sheetKind={sheetKind}
+        contentKey={sheetContentKey}
         resetKey={selectedProvinceCode}
         onClose={handleCloseActiveSheet}
         onSnapChange={setSheetSnap}

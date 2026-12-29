@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export type SheetSnap = 'peek' | 'half' | 'expanded';
 
@@ -37,6 +40,25 @@ export function useBottomSheetDrag({
   const startTimeRef = useRef(0);
   const draggingFromTopRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    startYRef.current = null;
+    currentDeltaRef.current = 0;
+    draggingFromTopRef.current = false;
+    const el = sheetRef.current;
+    if (el) {
+      el.style.transform = '';
+      el.style.transition = '';
+      el.style.opacity = '';
+      el.style.animation = '';
+      el.style.height = '';
+      el.style.maxHeight = '';
+    }
+  }, [resetKey, enabled]);
 
   useEffect(() => {
     return () => {

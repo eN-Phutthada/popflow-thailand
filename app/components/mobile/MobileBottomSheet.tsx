@@ -1,6 +1,13 @@
 'use client';
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import {
   type SheetSnap,
@@ -9,9 +16,13 @@ import {
 import { useLocale } from '../../i18n';
 import type { MobileSheetKind, ViewportHudMode } from '../../utils/viewportHud';
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export interface MobileBottomSheetProps {
   hudMode: Extract<ViewportHudMode, 'mobile-portrait' | 'mobile-landscape'>;
   sheetKind: MobileSheetKind;
+  contentKey?: string;
   resetKey: string;
   onClose: () => void;
   onSnapChange?: (snap: SheetSnap) => void;
@@ -21,6 +32,7 @@ export interface MobileBottomSheetProps {
 export default function MobileBottomSheet({
   hudMode,
   sheetKind,
+  contentKey,
   resetKey,
   onClose,
   onSnapChange,
@@ -29,6 +41,7 @@ export default function MobileBottomSheet({
   const { t } = useLocale();
   const isLandscape = hudMode === 'mobile-landscape';
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const scrollRafRef = useRef<number | null>(null);
   const [showBottomFade, setShowBottomFade] = useState(false);
 
@@ -38,6 +51,7 @@ export default function MobileBottomSheet({
   });
 
   const activeKind = presence.displayValue ?? null;
+  const resolvedContentKey = contentKey ?? activeKind ?? 'none';
 
   const {
     sheetRef,
@@ -50,7 +64,7 @@ export default function MobileBottomSheet({
     onClose,
     initialSnap: 'half',
     enabled: !isLandscape && sheetKind !== null,
-    resetKey: sheetKind,
+    resetKey: sheetKind ? resolvedContentKey : null,
   });
 
   useEffect(() => {
@@ -82,9 +96,25 @@ export default function MobileBottomSheet({
     });
   }, [updateScrollFade]);
 
+  useIsomorphicLayoutEffect(() => {
+    if (!presence.shouldRender) return;
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTop = 0;
+    }
+    updateScrollFade();
+  }, [
+    presence.shouldRender,
+    hudMode,
+    activeKind,
+    resolvedContentKey,
+    updateScrollFade,
+  ]);
+
   useEffect(() => {
     if (!presence.shouldRender) return;
     const el = scrollRef.current;
+    const contentEl = contentRef.current;
     scheduleScrollFadeUpdate();
     window.addEventListener('resize', scheduleScrollFadeUpdate);
     const observer =
@@ -93,7 +123,9 @@ export default function MobileBottomSheet({
         : null;
     if (observer && el) {
       observer.observe(el);
-      if (el.firstElementChild) {
+      if (contentEl) {
+        observer.observe(contentEl);
+      } else if (el.firstElementChild) {
         observer.observe(el.firstElementChild);
       }
     }
@@ -105,7 +137,14 @@ export default function MobileBottomSheet({
       window.removeEventListener('resize', scheduleScrollFadeUpdate);
       observer?.disconnect();
     };
-  }, [presence.shouldRender, activeKind, snap, scheduleScrollFadeUpdate]);
+  }, [
+    presence.shouldRender,
+    hudMode,
+    activeKind,
+    resolvedContentKey,
+    snap,
+    scheduleScrollFadeUpdate,
+  ]);
 
   if (!presence.shouldRender || !activeKind) {
     return null;
@@ -119,7 +158,7 @@ export default function MobileBottomSheet({
         data-state={presence.dataState}
         aria-hidden={presence.isExiting || undefined}
         inert={presence.isExiting || undefined}
-        className={`ui-presence-panel fixed top-[3.125rem] bottom-2 left-2 z-30 flex w-72 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white shadow-[0_8px_28px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.03] ${
+        className={`ui-presence-panel fixed top-[3.125rem] left-2 z-30 flex max-h-[calc(100dvh-3.625rem)] w-72 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white shadow-[0_8px_28px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.03] ${
           presence.isExiting
             ? 'pointer-events-none [&_*]:pointer-events-none'
             : 'pointer-events-auto'
@@ -133,7 +172,8 @@ export default function MobileBottomSheet({
             className="ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain p-2.5"
           >
             <div
-              key={activeKind}
+              ref={contentRef}
+              key={resolvedContentKey}
               className={
                 didSwapKind && !presence.isExiting ? 'animate-swap-in' : ''
               }
@@ -195,7 +235,8 @@ export default function MobileBottomSheet({
             className="ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3.5 pb-3.5"
           >
             <div
-              key={activeKind}
+              ref={contentRef}
+              key={resolvedContentKey}
               className={
                 didSwapKind && !presence.isExiting ? 'animate-swap-in' : ''
               }
