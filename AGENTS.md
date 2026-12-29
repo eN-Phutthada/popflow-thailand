@@ -45,7 +45,17 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ## Project Context & Verification
 
-- **Stack:** Next.js 16.5 (`app/`), React 19, TypeScript (`strict`), Tailwind CSS 4, MapLibre GL JS v6, `@mapbox/mapbox-gl-draw`, `pmtiles`, PostGIS 17-3.5 (`sql/mobility_schema.sql`), GeoServer (WMS/WFS/MVT behind Nginx cache), and OSRM (`docker-compose.yml`).
-- **Key boundaries:** Keep UI/map hooks under `app/hooks/`, pure utilities under `app/utils/`, and GeoServer proxy security controls inside `app/api/geo/[...path]/route.ts`.
-- **Verification commands:** `yarn lint`, `yarn test:unit`, `yarn test:e2e`, `yarn build`, and `yarn sync:sld` (after changing `FIXED_*_STOPS`).
-- **Workspace Skills (`.agents/skills/`):** Load the relevant skill on demand for `nextjs-react-ts-popflow`, `maplibre-gis-performance`, `postgis-geoserver-osrm`, `security-api-hygiene`, or `code-review-debugging`.
+- **Stack:** Next.js 16.5 (`app/`), React 19, TypeScript (`strict`), Tailwind CSS 4, `shadcn/ui`, MapLibre GL JS v6, `pmtiles`, PostGIS 17-3.5 (`sql/mobility_schema.sql`), GeoServer (WMS `image/png` + WFS behind Nginx cache), and OSRM (`docker-compose.yml`).
+- **Key boundaries:** Keep shared UI primitives in `components/ui/`, Desktop HUD (`app/components/DesktopHud.tsx`) separated from Mobile HUD (`app/components/mobile/*`), UI/map hooks in `app/hooks/`, pure utilities in `app/utils/`, and GeoServer proxy security/caching in `app/api/geo/[...path]/route.ts` + `app/utils/geoProxySecurity.ts`.
+- **Verification (Tiered Gate):**
+  - Core: `npx next typegen`, `npx tsc --noEmit`, `yarn lint`, `yarn test:unit`, `NODE_ENV=production yarn build`, and `yarn sync:sld` (after changing `FIXED_*_STOPS`).
+  - E2E (`tests/e2e/` — 5 domain suites: `smoke.spec.ts`, `desktop-hud.spec.ts`, `mobile-hud.spec.ts`, `map-and-api.spec.ts`, `i18n-a11y.spec.ts`): run targeted spec(s) for fast iteration or full `yarn test:e2e`; verify port `3000` has no stale server after `yarn build`.
+  - UI Audit: `yarn audit:ui` (e.g., `--only-responsive` or `--lang=both --all-viewports`) when editing UI, layout, or CSS.
+- **Git & Hygiene Gate:** **Never** commit, push, merge, or create a git tag until the user reviews the diff and test results and explicitly approves. Never commit ignored/local files under `.agents/*`, `/temp/`, or `artifacts/`.
+- **Workspace Skills (`.agents/skills/`, local-only):** Load on demand based on task scope:
+  - `nextjs-react-ts-popflow` — Next.js 16, React 19, TypeScript strictness, `next/dynamic`, hooks/utils separation.
+  - `maplibre-gis-performance` — MapLibre layers/sources, PMTiles, WMS/WFS, Time-Lapse sync, slider debounce, SLD sync.
+  - `ui-responsive-i18n` — Desktop/Mobile HUD, Tailwind CSS, transitions/LayoutNG, WCAG 2.1 AA, TH/EN i18n, responsive audits.
+  - `postgis-geoserver-osrm` — PostGIS SQL/indexes, materialized views, GeoServer SQL Views, Nginx cache, OSRM routing.
+  - `security-api-hygiene` — `/api/geo` proxy allowlist, CQL/`viewparams` defense, `Cache-Control` SWR vs `no-store`, DTOs.
+  - `code-review-debugging` — Memory-leak/cleanup audit, Chrome DevTools Console/Network inspection, pre-merge checks.
