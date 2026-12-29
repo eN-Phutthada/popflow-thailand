@@ -1395,7 +1395,7 @@ export default function MapView() {
     !compareMonthsDistrict &&
     Boolean(comparePrimary) &&
     !compareSecondary;
-  const pickSecondPresence = useAnimatedPresence(pickSecondHintOpen, 150, {
+  const pickSecondPresence = useAnimatedPresence(pickSecondHintOpen, 200, {
     resetKey: selectedProvinceCode,
   });
 
@@ -1407,7 +1407,7 @@ export default function MapView() {
       !mobileFilterOpen &&
       !pickSecondHintOpen,
   );
-  const backToPresence = useAnimatedPresence(backToPillOpen, 150, {
+  const backToPresence = useAnimatedPresence(backToPillOpen, 200, {
     resetKey: selectedProvinceCode,
     value: activeTargetLabel ?? undefined,
   });

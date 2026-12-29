@@ -659,14 +659,14 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
       expect(backToBox).not.toBeNull();
 
       if (loadingBox && backToBox) {
-        // Zero overlap between loadingHotspots and backToTarget
+        // Zero overlap between backToTarget and loadingHotspots
         expect(
           intersectionArea(loadingBox, backToBox),
           `${vp.width}x${vp.height} loading vs backTo overlap`,
         ).toBe(0);
-        // Strictly stacked vertically (backTo below loading)
-        expect(backToBox.y).toBeGreaterThanOrEqual(
-          loadingBox.y + loadingBox.height - 0.5,
+        // Anti-moving-target ordering: interactive backTo sits strictly ABOVE transient loader
+        expect(loadingBox.y).toBeGreaterThanOrEqual(
+          backToBox.y + backToBox.height - 0.5,
         );
         // Both inside viewport
         for (const [label, box] of [
@@ -704,7 +704,24 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
         }
       }
 
+      const backToYBefore = backToBox?.y ?? 0;
+
+      // Release WMS gate -> loadingHotspots disappears cleanly while backToTarget stays stationary (<= 1px drift)
       openGate();
+      await expect(
+        loadingPill,
+        `${vp.width}x${vp.height} loadingHotspots pill disappears after WMS gate releases`,
+      ).toBeHidden({ timeout: 6000 });
+
+      const backToBoxAfter = await backToPill.boundingBox();
+      expect(backToBoxAfter).not.toBeNull();
+      if (backToBoxAfter) {
+        expect(
+          Math.abs(backToBoxAfter.y - backToYBefore),
+          `${vp.width}x${vp.height} backToTarget Y drift after loadingHotspots disappears`,
+        ).toBeLessThanOrEqual(1);
+      }
+
       await page.unroute('**/api/geo/geonext/wms**');
     }
 
