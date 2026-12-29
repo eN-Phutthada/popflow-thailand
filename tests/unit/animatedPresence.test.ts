@@ -3,6 +3,8 @@ import {
   computeNextPresenceOnOpenChange,
   createPresenceController,
   derivePresenceSnapshot,
+  resolveCollapsibleInnerOverflowClass,
+  shouldStartCollapsibleAnimation,
 } from '../../app/utils/animatedPresence';
 
 describe('animatedPresence helpers', () => {
@@ -148,5 +150,50 @@ describe('animatedPresence helpers', () => {
     expect(vi.getTimerCount()).toBe(1);
     ctrl.dispose();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resolves CollapsibleRegion animation trigger and overflow class cleanly', () => {
+    expect(shouldStartCollapsibleAnimation(false, true, false)).toBe(true);
+    expect(shouldStartCollapsibleAnimation(true, false, false)).toBe(true);
+    expect(shouldStartCollapsibleAnimation(true, true, false)).toBe(false);
+    expect(shouldStartCollapsibleAnimation(false, true, true)).toBe(false);
+
+    expect(
+      resolveCollapsibleInnerOverflowClass({
+        open: false,
+        isAnimating: false,
+        allowOverflowWhenOpen: true,
+      }),
+    ).toBe('overflow-hidden');
+    expect(
+      resolveCollapsibleInnerOverflowClass({
+        open: true,
+        isAnimating: true,
+        allowOverflowWhenOpen: true,
+      }),
+    ).toBe('overflow-hidden');
+    expect(
+      resolveCollapsibleInnerOverflowClass({
+        open: true,
+        isAnimating: false,
+        allowOverflowWhenOpen: false,
+      }),
+    ).toBe('overflow-hidden');
+    expect(
+      resolveCollapsibleInnerOverflowClass({
+        open: true,
+        isAnimating: false,
+        allowOverflowWhenOpen: true,
+      }),
+    ).toBe('overflow-visible');
+    expect(
+      resolveCollapsibleInnerOverflowClass({
+        open: true,
+        isAnimating: false,
+        allowOverflowWhenOpen: true,
+        openOverflowClassName:
+          'overflow-y-auto md:overflow-visible short:overflow-y-auto',
+      }),
+    ).toBe('overflow-y-auto md:overflow-visible short:overflow-y-auto');
   });
 });

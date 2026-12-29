@@ -125,3 +125,30 @@ export function createPresenceController({
     dispose,
   };
 }
+
+export interface CollapsibleOverflowOptions {
+  open: boolean;
+  isAnimating: boolean;
+  allowOverflowWhenOpen: boolean;
+  openOverflowClassName?: string;
+}
+
+export function shouldStartCollapsibleAnimation(
+  prevOpen: boolean,
+  nextOpen: boolean,
+  reducedMotion: boolean,
+): boolean {
+  return prevOpen !== nextOpen && !reducedMotion;
+}
+
+export function resolveCollapsibleInnerOverflowClass({
+  open,
+  isAnimating,
+  allowOverflowWhenOpen,
+  openOverflowClassName = 'overflow-visible',
+}: CollapsibleOverflowOptions): string {
+  if (!open || isAnimating || !allowOverflowWhenOpen) {
+    return 'overflow-hidden';
+  }
+  return openOverflowClassName;
+}

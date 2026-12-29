@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Filter, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,6 @@ import {
   DEFAULT_DEMOGRAPHIC_FILTER,
   isFullDemographicFilter,
 } from '../utils/population';
-import { isReducedMotionPreferred } from '../utils/animatedPresence';
 import {
   MOBILITY_LAYER_AVAILABILITY,
   type MobilitySliceState,
@@ -115,18 +114,8 @@ const FilterPanel = memo(function FilterPanel({
 }: FilterPanelProps) {
   const { locale, t } = useLocale();
   const [collapsed, setCollapsed] = useState(false);
-  const [isAnimatingCollapse, setIsAnimatingCollapse] = useState(false);
-
-  useEffect(() => {
-    if (!isAnimatingCollapse) return;
-    const fallback = setTimeout(() => setIsAnimatingCollapse(false), 240);
-    return () => clearTimeout(fallback);
-  }, [isAnimatingCollapse]);
 
   const handleToggleCollapse = () => {
-    if (!isReducedMotionPreferred()) {
-      setIsAnimatingCollapse(true);
-    }
     setCollapsed((prev) => !prev);
   };
 
@@ -227,9 +216,9 @@ const FilterPanel = memo(function FilterPanel({
   return (
     <div
       className={`flex w-full flex-col rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:max-h-[calc(100dvh-17.5rem)] short:max-h-[calc(100dvh-9.75rem)] ${
-        collapsed || isAnimatingCollapse
+        collapsed
           ? 'overflow-hidden'
-          : 'overflow-hidden md:overflow-visible short:overflow-hidden'
+          : 'overflow-hidden md:overflow-visible md:has-[>[data-collapsible-animating]]:overflow-hidden short:overflow-hidden'
       } ${secondaryOpen ? 'max-h-[30dvh]' : 'max-h-[calc(100dvh-18rem)]'}`}
     >
       <div
@@ -337,32 +326,15 @@ const FilterPanel = memo(function FilterPanel({
         </div>
       </div>
 
-      <div
-        data-slot="filter-panel-body-grid"
-        aria-hidden={collapsed || undefined}
-        inert={collapsed || undefined}
-        onTransitionEnd={(e) => {
-          if (
-            e.target === e.currentTarget &&
-            e.propertyName === 'grid-template-rows'
-          ) {
-            setIsAnimatingCollapse(false);
-          }
-        }}
-        className={`grid min-h-0 flex-1 transition-[grid-template-rows,opacity] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${
-          collapsed
-            ? 'pointer-events-none grid-rows-[0fr] opacity-0'
-            : 'grid-rows-[1fr] opacity-100'
-        }`}
+      <CollapsibleRegion
+        open={!collapsed}
+        dataSlot="filter-panel-body-grid"
+        slideOffset={false}
+        className="min-h-0 flex-1"
+        innerClassName="ui-scrollbar flex flex-col rounded-b-2xl overscroll-y-contain"
+        openOverflowClassName="overflow-y-auto md:overflow-visible short:overflow-y-auto"
       >
-        <div
-          className={`ui-scrollbar flex min-h-0 flex-col rounded-b-2xl overscroll-y-contain ${
-            collapsed || isAnimatingCollapse
-              ? 'overflow-hidden'
-              : 'overflow-y-auto md:overflow-visible short:overflow-y-auto'
-          }`}
-        >
-          <div className="flex flex-col p-2.5 pt-1.5">
+        <div className="flex flex-col p-2.5 pt-1.5">
           <ProvinceSelector
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}
@@ -582,9 +554,8 @@ const FilterPanel = memo(function FilterPanel({
               }}
             />
           </div>
-          </div>
         </div>
-      </div>
+      </CollapsibleRegion>
     </div>
   );
 });

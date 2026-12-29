@@ -1,18 +1,29 @@
 'use client';
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { isReducedMotionPreferred } from '../../utils/animatedPresence';
+import {
+  isReducedMotionPreferred,
+  resolveCollapsibleInnerOverflowClass,
+  shouldStartCollapsibleAnimation,
+} from '../../utils/animatedPresence';
 
 interface CollapsibleRegionProps {
   open: boolean;
   children: ReactNode;
   className?: string;
   innerClassName?: string;
+  dataSlot?: string;
   /**
-   * When true (default), switches inner wrapper to `overflow-visible` once expanded
-   * and settled so focus rings, tooltips, and dropdowns are never clipped.
+   * When true (default), switches inner wrapper to `openOverflowClassName` once
+   * expanded and settled so focus rings, tooltips, and dropdowns are never clipped.
    */
   allowOverflowWhenOpen?: boolean;
+  openOverflowClassName?: string;
+  /**
+   * When true (default), applies a subtle `-translate-y-1` offset while collapsed.
+   * Set to false for card body / legend regions flush against headers or borders.
+   */
+  slideOffset?: boolean;
 }
 
 export function CollapsibleRegion({
@@ -20,14 +31,23 @@ export function CollapsibleRegion({
   children,
   className = '',
   innerClassName = '',
+  dataSlot,
   allowOverflowWhenOpen = true,
+  openOverflowClassName = 'overflow-visible',
+  slideOffset = true,
 }: CollapsibleRegionProps) {
   const [prevOpen, setPrevOpen] = useState(open);
   const [isAnimating, setIsAnimating] = useState(false);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
-    if (!isReducedMotionPreferred()) {
+    if (
+      shouldStartCollapsibleAnimation(
+        prevOpen,
+        open,
+        isReducedMotionPreferred(),
+      )
+    ) {
       setIsAnimating(true);
     }
   }
@@ -36,13 +56,32 @@ export function CollapsibleRegion({
     if (!isAnimating) return;
     const fallback = setTimeout(() => setIsAnimating(false), 240);
     return () => clearTimeout(fallback);
-  }, [isAnimating]);
+  }, [isAnimating, open]);
 
-  const shouldClip = !open || isAnimating || !allowOverflowWhenOpen;
+  const innerOverflowClass = resolveCollapsibleInnerOverflowClass({
+    open,
+    isAnimating,
+    allowOverflowWhenOpen,
+    openOverflowClassName,
+  });
+
+  const transitionClass = slideOffset
+    ? 'transition-[grid-template-rows,opacity,visibility,transform]'
+    : 'transition-[grid-template-rows,opacity,visibility]';
+
+  const stateClass = open
+    ? slideOffset
+      ? 'visible translate-y-0 grid-rows-[1fr] opacity-100'
+      : 'visible grid-rows-[1fr] opacity-100'
+    : slideOffset
+      ? 'invisible pointer-events-none -translate-y-1 grid-rows-[0fr] opacity-0'
+      : 'invisible pointer-events-none grid-rows-[0fr] opacity-0';
 
   return (
     <div
+      data-slot={dataSlot}
       data-collapsible-state={open ? 'open' : 'closed'}
+      data-collapsible-animating={isAnimating ? '' : undefined}
       aria-hidden={!open || undefined}
       inert={!open || undefined}
       onTransitionEnd={(e) => {
@@ -53,15 +92,9 @@ export function CollapsibleRegion({
           setIsAnimating(false);
         }
       }}
-      className={`grid transition-[grid-template-rows,opacity,transform] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${
-        open
-          ? 'translate-y-0 grid-rows-[1fr] opacity-100'
-          : 'pointer-events-none -translate-y-1 grid-rows-[0fr] opacity-0'
-      } ${className}`}
+      className={`grid ${transitionClass} duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${stateClass} ${className}`}
     >
-      <div
-        className={`min-h-0 ${shouldClip ? 'overflow-hidden' : 'overflow-visible'} ${innerClassName}`}
-      >
+      <div className={`min-h-0 ${innerOverflowClass} ${innerClassName}`}>
         {children}
       </div>
     </div>
