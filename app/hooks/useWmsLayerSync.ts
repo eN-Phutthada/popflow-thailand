@@ -28,6 +28,7 @@ import {
   SCOPED_PROVINCE_CODES,
   writeSessionCache,
 } from '../utils/geoserver';
+import { resolveWmsSyncSchedule } from '../utils/sliderDebounce';
 
 interface UseWmsLayerSyncParams {
   mapRef: RefObject<MapLibreMap | null>;
@@ -50,6 +51,7 @@ interface UseWmsLayerSyncParams {
   hotspotEnvScale: number;
   hotspotMinDensity: number;
   isHotspotZoomedOut: boolean;
+  isTimelapsePlaying: boolean;
   provinces: ProvinceOption[];
   setProvinces: Dispatch<SetStateAction<ProvinceOption[]>>;
   geoserverError: string | null;
@@ -73,6 +75,7 @@ export function useWmsLayerSync({
   hotspotEnvScale,
   hotspotMinDensity,
   isHotspotZoomedOut,
+  isTimelapsePlaying,
   provinces,
   setProvinces,
   geoserverError,
@@ -83,6 +86,13 @@ export function useWmsLayerSync({
   const prevWmsContextRef = useRef({
     districts: `${DEFAULT_PROVINCE_CODE}:density:polygon`,
     hotspots: `${DEFAULT_PROVINCE_CODE}:density:polygon`,
+  });
+  const prevHotspotInputsRef = useRef({
+    hour: mobilitySlice.hour,
+    densityMonth: mobilitySlice.densityMonth,
+    minDensity: hotspotMinDensity,
+    filter,
+    isZoomedOut: isHotspotZoomedOut,
   });
 
   useEffect(() => {
@@ -167,6 +177,21 @@ export function useWmsLayerSync({
 
     if (!showCircles) return;
 
+    const prevInputs = prevHotspotInputsRef.current;
+    const sliderOrHourCommitted =
+      prevInputs.filter === filter &&
+      prevInputs.isZoomedOut === isHotspotZoomedOut &&
+      (prevInputs.hour !== mobilitySlice.hour ||
+        prevInputs.densityMonth !== mobilitySlice.densityMonth ||
+        prevInputs.minDensity !== hotspotMinDensity);
+    prevHotspotInputsRef.current = {
+      hour: mobilitySlice.hour,
+      densityMonth: mobilitySlice.densityMonth,
+      minDensity: hotspotMinDensity,
+      filter,
+      isZoomedOut: isHotspotZoomedOut,
+    };
+
     const nextUrl = buildHotspotsWmsUrl(
       selectedProvinceCode,
       hotspotEnvScale,
@@ -186,7 +211,14 @@ export function useWmsLayerSync({
     const isContextSwitch = prevWmsContextRef.current.hotspots !== contextKey;
     prevWmsContextRef.current.hotspots = contextKey;
 
-    if (isContextSwitch) {
+    const schedule = resolveWmsSyncSchedule({
+      isContextSwitch,
+      isTimelapsePlaying,
+      isImmediateCommit: sliderOrHourCommitted,
+      defaultDebounceMs: 250,
+    });
+
+    if (schedule === 'raf') {
       const rafId = requestAnimationFrame(() => {
         if (lastWmsUrlsRef.current.hotspots === nextUrl) return;
         const liveSource = mapRef.current?.getSource('hotspots-wms') as
@@ -199,11 +231,17 @@ export function useWmsLayerSync({
       return () => cancelAnimationFrame(rafId);
     }
 
+    if (schedule === 'immediate') {
+      lastWmsUrlsRef.current.hotspots = nextUrl;
+      source.setTiles([nextUrl]);
+      return;
+    }
+
     const timer = setTimeout(() => {
       if (lastWmsUrlsRef.current.hotspots === nextUrl) return;
       lastWmsUrlsRef.current.hotspots = nextUrl;
       source.setTiles([nextUrl]);
-    }, 250);
+    }, schedule);
     return () => clearTimeout(timer);
   }, [
     mapRef,
@@ -216,6 +254,7 @@ export function useWmsLayerSync({
     hotspotMinDensity,
     mobilitySlice,
     isHotspotZoomedOut,
+    isTimelapsePlaying,
   ]);
 
   const retryGeoserverConnection = useCallback(async () => {

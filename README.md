@@ -82,6 +82,7 @@ app/
 │   ├── useAnimatedPresence.ts # Enter/exit presence lifecycle synced with CSS motion tokens
 │   ├── useBottomSheetDrag.ts
 │   ├── useCoordinateSearch.ts
+│   ├── useDebouncedSliderValue.ts # 60fps range-slider feedback with debounced commit & release flush
 │   ├── useDistrictHighlight.ts
 │   ├── useHotspotData.ts
 │   ├── useHourlyTrend.ts
@@ -119,6 +120,7 @@ app/
     ├── routeGeometry.ts       # Route endpoints, Top-N route selection, arrow glyph generator
     ├── searchParser.ts        # Cross-language area search, admin prefix normalization, lat/lng parser
     ├── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
+    ├── sliderDebounce.ts      # Pure slider flush & WMS sync scheduling helpers
     ├── timelapsePrefetch.ts   # Pure lookahead (h + 1) Time-Lapse prefetch planning helpers
     └── viewportHud.ts         # Viewport HUD breakpoint & unified Mobile Bottom Sheet priority helpers
 
@@ -135,7 +137,7 @@ scripts/
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
-├── unit/                      # Vitest unit tests (17 files, 89 tests)
+├── unit/                      # Vitest unit tests (18 files, 99 tests)
 └── e2e/                       # Playwright E2E suite (5 spec files, 37 tests) + shared helpers.ts:
                                # smoke.spec.ts, desktop-hud.spec.ts, mobile-hud.spec.ts,
                                # map-and-api.spec.ts, i18n-a11y.spec.ts
@@ -193,7 +195,7 @@ docker compose config -q                     # Validate docker-compose.yml and r
 npx next typegen                             # Generate .next/types route helpers (LayoutProps / PageProps)
 npx tsc --noEmit                             # Strict TypeScript typecheck
 yarn lint                                    # ESLint check
-yarn test:unit                               # Vitest unit test suite (17 files, 89 tests)
+yarn test:unit                               # Vitest unit test suite (18 files, 99 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack)
 yarn test:e2e                                # Playwright E2E suite (5 files, 37 tests, workers: 1)
 yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (92 steps)

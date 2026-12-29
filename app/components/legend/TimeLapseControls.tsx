@@ -13,6 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useDebouncedSliderValue } from '../../hooks/useDebouncedSliderValue';
 import { formatHourLabel, useLocale } from '../../i18n';
 
 const SLIDER_THUMB_PX = 16;
@@ -47,6 +48,15 @@ const TimeLapseControls = memo(function TimeLapseControls({
   footerSlot,
 }: TimeLapseControlsProps) {
   const { locale, t } = useLocale();
+  const {
+    displayValue: displayHour,
+    handleSliderChange,
+    commitImmediateExternal,
+    inputInteractionHandlers,
+  } = useDebouncedSliderValue({
+    value: hour,
+    onCommit: onHourChange,
+  });
   const hourOptions = useMemo(
     () =>
       Array.from({ length: 24 }, (_, idx) => ({
@@ -113,17 +123,18 @@ const TimeLapseControls = memo(function TimeLapseControls({
               min={0}
               max={23}
               step={1}
-              value={hour}
+              value={displayHour}
               aria-label={t.legend.hourSliderAriaLabel}
               onChange={(e) => {
                 onStopTimelapse?.();
-                onHourChange(Number(e.target.value));
+                handleSliderChange(Number(e.target.value));
               }}
+              {...inputInteractionHandlers}
               className="modern-range block w-full cursor-pointer"
             />
             <div className="relative mt-0.5 h-5 pt-1 text-[10px] leading-none font-medium text-zinc-600 tabular-nums">
               {HOUR_TICK_MARKS.map((tick) => {
-                const isActive = hour === tick.hour;
+                const isActive = displayHour === tick.hour;
                 const fullLabel = formatHourLabel(tick.hour, locale);
                 const ratio = tick.hour / 23;
                 const positionStyle =
@@ -140,7 +151,7 @@ const TimeLapseControls = memo(function TimeLapseControls({
                     type="button"
                     onClick={() => {
                       onStopTimelapse?.();
-                      onHourChange(tick.hour);
+                      commitImmediateExternal(tick.hour);
                     }}
                     title={fullLabel}
                     aria-label={t.legend.jumpToHourAriaLabel(fullLabel)}
@@ -162,14 +173,14 @@ const TimeLapseControls = memo(function TimeLapseControls({
             </div>
           </div>
           <Select
-            value={String(hour)}
+            value={String(displayHour)}
             onValueChange={(val) => {
               const parsed = Number(val);
               if (!Number.isInteger(parsed) || parsed < 0 || parsed > 23) {
                 return;
               }
               onStopTimelapse?.();
-              onHourChange(parsed);
+              commitImmediateExternal(parsed);
             }}
           >
             <SelectTrigger

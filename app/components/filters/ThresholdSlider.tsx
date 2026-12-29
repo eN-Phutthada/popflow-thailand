@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useDebouncedSliderValue } from '../../hooks/useDebouncedSliderValue';
 import { useLocale } from '../../i18n';
 
 interface ThresholdSliderProps {
@@ -22,6 +23,11 @@ export default function ThresholdSlider({
 }: ThresholdSliderProps) {
   const { t } = useLocale();
   const inputId = useId();
+  const { displayValue, handleSliderChange, inputInteractionHandlers } =
+    useDebouncedSliderValue({
+      value,
+      onCommit: onChange,
+    });
 
   return (
     <div className="space-y-2 border-t border-zinc-200 pt-2 pb-1">
@@ -29,7 +35,9 @@ export default function ThresholdSlider({
         <div className="mb-1 flex items-center justify-between text-xs font-semibold text-zinc-700">
           <label htmlFor={inputId}>{label}</label>
           <span className="font-bold text-zinc-900 tabular-nums">
-            {value > 0 ? `≥ ${value.toLocaleString()} ${unit}` : t.common.all}
+            {displayValue > 0
+              ? `≥ ${displayValue.toLocaleString()} ${unit}`
+              : t.common.all}
           </span>
         </div>
         <input
@@ -39,8 +47,9 @@ export default function ThresholdSlider({
           min={0}
           max={max}
           step={step}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          value={displayValue}
+          onChange={(e) => handleSliderChange(Number(e.target.value))}
+          {...inputInteractionHandlers}
           className="modern-range w-full cursor-pointer"
         />
         <div className="mt-0.5 flex items-center justify-between text-[10px] font-medium text-zinc-600 tabular-nums">

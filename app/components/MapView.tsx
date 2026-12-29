@@ -717,6 +717,7 @@ export default function MapView() {
     hotspotEnvScale,
     hotspotMinDensity,
     isHotspotZoomedOut,
+    isTimelapsePlaying,
     provinces,
     setProvinces,
     geoserverError,
