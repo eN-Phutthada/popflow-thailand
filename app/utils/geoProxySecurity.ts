@@ -1,3 +1,18 @@
+export const GEO_PROXY_SUCCESS_CACHE_CONTROL =
+  'public, max-age=300, stale-while-revalidate=3600';
+
+export const GEO_PROXY_ERROR_CACHE_CONTROL = 'no-store';
+
+/**
+ * Resolves the Cache-Control header for read-only GeoServer proxy responses.
+ * Only HTTP 200 OK responses are cacheable; all errors return `no-store`.
+ */
+export function resolveGeoProxyCacheControl(status: number): string {
+  return status === 200
+    ? GEO_PROXY_SUCCESS_CACHE_CONTROL
+    : GEO_PROXY_ERROR_CACHE_CONTROL;
+}
+
 const CRITICAL_QUERY_PARAMS = new Set([
   'service',
   'request',

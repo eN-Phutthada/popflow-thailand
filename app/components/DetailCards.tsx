@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import type {
   DemographicFilter,
   EntryExitViewMode,
@@ -10,9 +11,18 @@ import type {
 } from '../types/geo';
 import type { HotspotProps } from '../utils/geoserver';
 import type { computeEntryExitByGender } from '../utils/population';
-import DistrictDetailCard from './details/DistrictDetailCard';
-import HotspotDetailCard from './details/HotspotDetailCard';
-import RouteDetailCard from './details/RouteDetailCard';
+
+const DistrictDetailCard = dynamic(
+  () => import('./details/DistrictDetailCard'),
+  { ssr: false },
+);
+const HotspotDetailCard = dynamic(
+  () => import('./details/HotspotDetailCard'),
+  { ssr: false },
+);
+const RouteDetailCard = dynamic(() => import('./details/RouteDetailCard'), {
+  ssr: false,
+});
 
 interface DetailCardsProps {
   activeTab: MenuTab;

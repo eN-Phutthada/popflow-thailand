@@ -76,12 +76,14 @@ import {
 import DesktopHud, { type RightPanelSnapshot } from './DesktopHud';
 import MapBanners from './MapBanners';
 import type { MapContextMenuState } from './MapContextMenu';
-import MobileHud from './mobile/MobileHud';
 
 const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
   ssr: false,
 });
 const MapContextMenu = dynamic(() => import('./MapContextMenu'), {
+  ssr: false,
+});
+const MobileHud = dynamic(() => import('./mobile/MobileHud'), {
   ssr: false,
 });
 
@@ -148,6 +150,7 @@ export default function MapView() {
   const [focusedTravelSubdistrict, setFocusedTravelSubdistrict] = useState<string | null>(null);
   const [focusedTravelDirection, setFocusedTravelDirection] = useState<TravelFocusDirection>('all');
   const [showRanking, setShowRanking] = useState<boolean>(false);
+  const [isTimelapsePlaying, setIsTimelapsePlaying] = useState<boolean>(false);
   const [comparePrimary, setComparePrimary] =
     useState<GeoServerDistrictProps | null>(null);
   const [compareSecondary, setCompareSecondary] =
@@ -309,12 +312,11 @@ export default function MapView() {
     routeTopLimit,
     focusedTravelSubdistrict,
     focusedTravelDirection,
+    isTimelapsePlaying,
     onGeoserverError: setGeoserverError,
   });
 
   const {
-    isTimelapsePlaying,
-    setIsTimelapsePlaying,
     timelapseSpeed,
     setTimelapseSpeed,
     handleToggleTimelapse,
@@ -325,6 +327,8 @@ export default function MapView() {
     loadingTravelRoutes,
     loadingHotspots,
     hour: mobilitySlice.hour,
+    isTimelapsePlaying,
+    setIsTimelapsePlaying,
     setMobilitySlice,
   });
 

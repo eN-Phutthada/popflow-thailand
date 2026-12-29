@@ -45,6 +45,10 @@ import {
   selectTopRouteIds,
   type TravelFocusDirection,
 } from '../utils/routeGeometry';
+import {
+  buildTravelRouteCacheKey,
+  resolveTravelPrefetchPlan,
+} from '../utils/timelapsePrefetch';
 
 interface UseTravelRoutesParams {
   mapRef: MutableRefObject<MapLibreMap | null>;
@@ -58,6 +62,7 @@ interface UseTravelRoutesParams {
   routeTopLimit: number;
   focusedTravelSubdistrict: string | null;
   focusedTravelDirection: TravelFocusDirection;
+  isTimelapsePlaying: boolean;
   onGeoserverError: (msg: string | null) => void;
 }
 
@@ -73,6 +78,7 @@ export function useTravelRoutes({
   routeTopLimit,
   focusedTravelSubdistrict,
   focusedTravelDirection,
+  isTimelapsePlaying,
   onGeoserverError,
 }: UseTravelRoutesParams) {
   const [travelFeatures, setTravelFeatures] = useState<
@@ -87,6 +93,7 @@ export function useTravelRoutes({
   const travelRoutesCacheRef = useRef<
     Map<string, FeatureCollection<Geometry>>
   >(new Map());
+  const inFlightPrefetchKeysRef = useRef<Set<string>>(new Set());
   const travelRoutesByIdRef = useRef<
     Map<string, FeatureCollection<Geometry>['features'][number]>
   >(new Map());
@@ -312,7 +319,11 @@ export function useTravelRoutes({
       };
     };
 
-    const cacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
+    const cacheKey = buildTravelRouteCacheKey(
+      selectedProvinceCode,
+      mobilitySlice.tripDate,
+      mobilitySlice.hour,
+    );
     const cached = travelRoutesCacheRef.current.get(cacheKey);
     if (cached) {
       const applied = appliedTravelSourceRef.current;
@@ -492,9 +503,68 @@ export function useTravelRoutes({
     selectedRouteId,
   ]);
 
-  const currentCacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
+  const currentCacheKey = buildTravelRouteCacheKey(
+    selectedProvinceCode,
+    mobilitySlice.tripDate,
+    mobilitySlice.hour,
+  );
   const loadingTravelRoutes =
     activeTab === 'travel' && loadedCacheKey !== currentCacheKey;
+
+  // Lookahead prefetch (h + 1) while Tab 2 Time-Lapse is actively playing
+  useEffect(() => {
+    const plan = resolveTravelPrefetchPlan({
+      activeTab,
+      isTimelapsePlaying,
+      isCurrentHourLoading: loadingTravelRoutes,
+      provinceCode: selectedProvinceCode,
+      tripDate: mobilitySlice.tripDate,
+      currentHour: mobilitySlice.hour,
+      hasCachedKey: (key) => travelRoutesCacheRef.current.has(key),
+      isInFlightKey: (key) => inFlightPrefetchKeysRef.current.has(key),
+    });
+    if (!plan.shouldPrefetch) return;
+
+    const prefetchController = new AbortController();
+    const inFlightKeys = inFlightPrefetchKeysRef.current;
+    inFlightKeys.add(plan.nextCacheKey);
+
+    const wfsUrl = buildTravelCorridorsWfsUrl(selectedProvinceCode, {
+      ...mobilitySlice,
+      hour: plan.nextHour,
+    });
+
+    (async () => {
+      try {
+        const res = await fetch(wfsUrl, { signal: prefetchController.signal });
+        if (prefetchController.signal.aborted || !res.ok) return;
+        const fc = (await res.json()) as FeatureCollection<Geometry>;
+        if (prefetchController.signal.aborted) return;
+        setBoundedCache(
+          travelRoutesCacheRef.current,
+          plan.nextCacheKey,
+          fc,
+          CACHE_LIMITS.travelRoutes,
+        );
+      } catch {
+        // Speculative prefetch must fail silently without disrupting playback or UI banners
+      } finally {
+        inFlightKeys.delete(plan.nextCacheKey);
+      }
+    })();
+
+    return () => {
+      prefetchController.abort();
+      inFlightKeys.delete(plan.nextCacheKey);
+    };
+  }, [
+    activeTab,
+    isTimelapsePlaying,
+    loadingTravelRoutes,
+    selectedProvinceCode,
+    mobilitySlice,
+    filter,
+  ]);
 
   return {
     travelFeatures,

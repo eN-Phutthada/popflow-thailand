@@ -15,6 +15,8 @@ interface UseTimelapseParams {
   loadingTravelRoutes: boolean;
   loadingHotspots: boolean;
   hour: number;
+  isTimelapsePlaying: boolean;
+  setIsTimelapsePlaying: Dispatch<SetStateAction<boolean>>;
   setMobilitySlice: Dispatch<SetStateAction<MobilitySliceState>>;
 }
 
@@ -24,18 +26,19 @@ export function useTimelapse({
   loadingTravelRoutes,
   loadingHotspots,
   hour,
+  isTimelapsePlaying,
+  setIsTimelapsePlaying,
   setMobilitySlice,
 }: UseTimelapseParams) {
-  const [isTimelapsePlaying, setIsTimelapsePlaying] = useState<boolean>(false);
   const [timelapseSpeed, setTimelapseSpeed] = useState<1 | 2>(1);
 
   const handleToggleTimelapse = useCallback(() => {
     setIsTimelapsePlaying((prev) => !prev);
-  }, []);
+  }, [setIsTimelapsePlaying]);
 
   const handleStopTimelapse = useCallback(() => {
     setIsTimelapsePlaying(false);
-  }, []);
+  }, [setIsTimelapsePlaying]);
 
   useEffect(() => {
     const usesHour =

@@ -4,7 +4,28 @@ import {
   GEOSERVER_WORKSPACE,
   MAP_DEFAULTS,
 } from '../../../config/map.config';
-import { validateGeoProxyQuery } from '../../../utils/geoProxySecurity';
+import {
+  GEO_PROXY_ERROR_CACHE_CONTROL,
+  resolveGeoProxyCacheControl,
+  validateGeoProxyQuery,
+} from '../../../utils/geoProxySecurity';
+
+function errorJson(
+  error: string,
+  status: number,
+  extraHeaders?: Record<string, string>,
+) {
+  return NextResponse.json(
+    { error },
+    {
+      status,
+      headers: {
+        'Cache-Control': GEO_PROXY_ERROR_CACHE_CONTROL,
+        ...extraHeaders,
+      },
+    },
+  );
+}
 
 const ALLOWED_UPSTREAM_PATHS = new Set([
   `${GEOSERVER_WORKSPACE}/wms`,
@@ -92,18 +113,18 @@ export async function GET(
   const { path } = await context.params;
   const upstreamPath = (path ?? []).join('/');
   if (!ALLOWED_UPSTREAM_PATHS.has(upstreamPath)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return errorJson('Forbidden', 403);
   }
 
   const queryValidationError = validateGeoProxyQuery(req.nextUrl.searchParams);
   if (queryValidationError) {
-    return NextResponse.json({ error: queryValidationError }, { status: 400 });
+    return errorJson(queryValidationError, 400);
   }
 
   const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
   if (upstreamPath === `${GEOSERVER_WORKSPACE}/wms`) {
     if (!ALLOWED_WMS_REQUESTS.has(reqOp)) {
-      return NextResponse.json({ error: 'Forbidden WMS operation' }, { status: 403 });
+      return errorJson('Forbidden WMS operation', 403);
     }
     const layersParam = getParamCI(req.nextUrl.searchParams, 'layers');
     const queryLayersParam = getParamCI(req.nextUrl.searchParams, 'query_layers');
@@ -114,32 +135,29 @@ export async function GET(
       requestedLayers.length === 0 ||
       requestedLayers.some((l) => !ALLOWED_WMS_LAYERS.has(l))
     ) {
-      return NextResponse.json({ error: 'Forbidden WMS layer' }, { status: 403 });
+      return errorJson('Forbidden WMS layer', 403);
     }
   }
   if (
     upstreamPath === `${GEOSERVER_WORKSPACE}/gwc/service/wmts` &&
     !ALLOWED_WMTS_REQUESTS.has(reqOp)
   ) {
-    return NextResponse.json({ error: 'Forbidden WMTS operation' }, { status: 403 });
+    return errorJson('Forbidden WMTS operation', 403);
   }
   if (upstreamPath === `${GEOSERVER_WORKSPACE}/ows`) {
     if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
-      return NextResponse.json({ error: 'Forbidden OWS operation' }, { status: 403 });
+      return errorJson('Forbidden OWS operation', 403);
     }
     const typeName = getParamCI(req.nextUrl.searchParams, 'typeName');
     if (!ALLOWED_WFS_TYPENAMES.has(typeName)) {
-      return NextResponse.json({ error: 'Forbidden WFS typeName' }, { status: 403 });
+      return errorJson('Forbidden WFS typeName', 403);
     }
     const outputFormat = getParamCI(
       req.nextUrl.searchParams,
       'outputFormat',
     ).toLowerCase();
     if (outputFormat && !ALLOWED_WFS_FORMATS.has(outputFormat)) {
-      return NextResponse.json(
-        { error: 'Forbidden WFS outputFormat' },
-        { status: 403 },
-      );
+      return errorJson('Forbidden WFS outputFormat', 403);
     }
     if (typeName === GEOSERVER_LAYERS.densityGrid) {
       const maxFeaturesRaw = getParamCI(req.nextUrl.searchParams, 'maxFeatures');
@@ -149,18 +167,14 @@ export async function GET(
         maxFeatures <= 0 ||
         maxFeatures > MAX_DENSITY_GRID_WFS_FEATURES
       ) {
-        return NextResponse.json(
-          { error: 'Forbidden WFS bulk query' },
-          { status: 403 },
-        );
+        return errorJson('Forbidden WFS bulk query', 403);
       }
     }
     const rate = checkWfsRateLimit(getClientIp(req));
     if (!rate.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests' },
-        { status: 429, headers: { 'Retry-After': String(rate.retryAfter) } },
-      );
+      return errorJson('Too many requests', 429, {
+        'Retry-After': String(rate.retryAfter),
+      });
     }
   }
 
@@ -178,9 +192,9 @@ export async function GET(
 
     if (!upstreamRes.ok) {
       await upstreamRes.body?.cancel();
-      return NextResponse.json(
-        { error: 'Spatial service request failed' },
-        { status: upstreamRes.status >= 500 ? 502 : 400 },
+      return errorJson(
+        'Spatial service request failed',
+        upstreamRes.status >= 500 ? 502 : 400,
       );
     }
 
@@ -188,15 +202,10 @@ export async function GET(
     const contentType = upstreamRes.headers.get('content-type');
     if (contentType) responseHeaders.set('Content-Type', contentType);
 
-    const cacheControl = upstreamRes.headers.get('cache-control');
-    if (cacheControl) {
-      responseHeaders.set('Cache-Control', cacheControl);
-    } else if (upstreamRes.ok) {
-      responseHeaders.set(
-        'Cache-Control',
-        'public, max-age=300, stale-while-revalidate=600',
-      );
-    }
+    responseHeaders.set(
+      'Cache-Control',
+      resolveGeoProxyCacheControl(upstreamRes.status),
+    );
 
     const cacheStatus = upstreamRes.headers.get('x-cache-status');
     if (cacheStatus) responseHeaders.set('X-Cache-Status', cacheStatus);
@@ -207,14 +216,14 @@ export async function GET(
     });
   } catch (err) {
     if ((err as { name?: string })?.name === 'AbortError') {
-      return new NextResponse(null, { status: 499 });
+      return new NextResponse(null, {
+        status: 499,
+        headers: { 'Cache-Control': GEO_PROXY_ERROR_CACHE_CONTROL },
+      });
     }
     if ((err as { name?: string })?.name === 'TimeoutError') {
-      return NextResponse.json({ error: 'Upstream timeout' }, { status: 504 });
+      return errorJson('Upstream timeout', 504);
     }
-    return NextResponse.json(
-      { error: 'Upstream spatial service unavailable' },
-      { status: 502 },
-    );
+    return errorJson('Upstream spatial service unavailable', 502);
   }
 }

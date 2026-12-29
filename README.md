@@ -40,7 +40,7 @@ An interactive geospatial analytics platform for exploring population density, s
   - **Nginx Cache** (`nginx:1.30.9-alpine`, port `8081`, config: `nginx/geoserver-cache.conf` — caches and gzips WMS tiles, WFS JSON/CSV, and MVT responses)
   - **OSRM** (`ghcr.io/project-osrm/osrm-backend` pinned by immutable digest, port `5000`)
 - **API Routes:**
-  - `app/api/geo/[...path]/route.ts` — Hardened GeoServer proxy with path/operation/layer allowlists, WFS rate limiting (`120 req/min/IP`), `maxFeatures <= 50` cap for 100m grid queries, `15_000ms` timeout, and duplicate critical parameter / SQL comment rejection (`app/utils/geoProxySecurity.ts`)
+  - `app/api/geo/[...path]/route.ts` — Hardened GeoServer proxy with path/operation/layer allowlists, WFS rate limiting (`120 req/min/IP`), `maxFeatures <= 50` cap for 100m grid queries, `15_000ms` timeout, duplicate critical parameter / SQL comment rejection (`app/utils/geoProxySecurity.ts`), and `Cache-Control: public, max-age=300, stale-while-revalidate=3600` on `200 OK` (`no-store` on all errors)
   - `app/api/health/route.ts` — Minimal healthcheck endpoint (`GET /api/health` → HTTP 200 `{ status: 'ok', timestamp }`, `Cache-Control: no-store`)
 
 ---
@@ -119,6 +119,7 @@ app/
     ├── routeGeometry.ts       # Route endpoints, Top-N route selection, arrow glyph generator
     ├── searchParser.ts        # Cross-language area search, admin prefix normalization, lat/lng parser
     ├── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
+    ├── timelapsePrefetch.ts   # Pure lookahead (h + 1) Time-Lapse prefetch planning helpers
     └── viewportHud.ts         # Viewport HUD breakpoint & unified Mobile Bottom Sheet priority helpers
 
 components/ui/                 # Consolidated UI primitives: shadcn/ui (Badge, Button, Card, Command, Dialog,
@@ -134,7 +135,7 @@ scripts/
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
-├── unit/                      # Vitest unit tests (16 files, 81 tests)
+├── unit/                      # Vitest unit tests (17 files, 89 tests)
 └── e2e/                       # Playwright E2E suite (5 spec files, 37 tests) + shared helpers.ts:
                                # smoke.spec.ts, desktop-hud.spec.ts, mobile-hud.spec.ts,
                                # map-and-api.spec.ts, i18n-a11y.spec.ts
@@ -192,7 +193,7 @@ docker compose config -q                     # Validate docker-compose.yml and r
 npx next typegen                             # Generate .next/types route helpers (LayoutProps / PageProps)
 npx tsc --noEmit                             # Strict TypeScript typecheck
 yarn lint                                    # ESLint check
-yarn test:unit                               # Vitest unit test suite (16 files, 81 tests)
+yarn test:unit                               # Vitest unit test suite (17 files, 89 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack)
 yarn test:e2e                                # Playwright E2E suite (5 files, 37 tests, workers: 1)
 yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (92 steps)

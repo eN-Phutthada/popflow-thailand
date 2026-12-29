@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { validateGeoProxyQuery } from '../../app/utils/geoProxySecurity';
+import {
+  GEO_PROXY_ERROR_CACHE_CONTROL,
+  GEO_PROXY_SUCCESS_CACHE_CONTROL,
+  resolveGeoProxyCacheControl,
+  validateGeoProxyQuery,
+} from '../../app/utils/geoProxySecurity';
 
 describe('validateGeoProxyQuery', () => {
   it('allows normal WFS/WMS query parameters with hyphens, dates, and negative values', () => {
@@ -80,5 +85,25 @@ describe('validateGeoProxyQuery', () => {
       ['cql_filter', 'density>=100 */'],
     ]);
     expect(validateGeoProxyQuery(closingCommentCql)).toContain('cql_filter');
+  });
+});
+
+describe('resolveGeoProxyCacheControl', () => {
+  it('returns public SWR Cache-Control for HTTP 200 OK responses', () => {
+    expect(resolveGeoProxyCacheControl(200)).toBe(
+      GEO_PROXY_SUCCESS_CACHE_CONTROL,
+    );
+    expect(resolveGeoProxyCacheControl(200)).toBe(
+      'public, max-age=300, stale-while-revalidate=3600',
+    );
+  });
+
+  it('returns no-store for all non-200 error responses', () => {
+    for (const status of [400, 403, 404, 429, 499, 500, 502, 504]) {
+      expect(resolveGeoProxyCacheControl(status)).toBe(
+        GEO_PROXY_ERROR_CACHE_CONTROL,
+      );
+      expect(resolveGeoProxyCacheControl(status)).toBe('no-store');
+    }
   });
 });

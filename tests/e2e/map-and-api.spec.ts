@@ -21,38 +21,53 @@ test.describe('PopFlow Thailand API security & healthcheck', () => {
   test('rejects duplicate critical query params, SQL comments, and disallowed layers/paths', async ({
     request,
   }) => {
+    const okWfs = await request.get(
+      '/api/geo/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json',
+    );
+    expect(okWfs.status()).toBe(200);
+    expect(okWfs.headers()['cache-control']).toBe(
+      'public, max-age=300, stale-while-revalidate=3600',
+    );
+
     const dupTypeName = await request.get(
       '/api/geo/geonext/ows?service=WFS&request=GetFeature&typeName=geonext:thailand_provinces&TYPENAME=geonext:mobility_density_grid',
     );
     expect(dupTypeName.status()).toBe(400);
+    expect(dupTypeName.headers()['cache-control']).toBe('no-store');
 
     const dupMaxFeatures = await request.get(
       '/api/geo/geonext/ows?service=WFS&request=GetFeature&typeName=geonext:mobility_density_grid&maxFeatures=10&MAXFEATURES=9999',
     );
     expect(dupMaxFeatures.status()).toBe(400);
+    expect(dupMaxFeatures.headers()['cache-control']).toBe('no-store');
 
     const sqlLineComment = await request.get(
       '/api/geo/geonext/ows?service=WFS&request=GetFeature&typeName=geonext:mobility_migration&cql_filter=has_data=true--drop',
     );
     expect(sqlLineComment.status()).toBe(400);
+    expect(sqlLineComment.headers()['cache-control']).toBe('no-store');
 
     const sqlBlockComment = await request.get(
       '/api/geo/geonext/ows?service=WFS&request=GetFeature&typeName=geonext:mobility_migration&viewparams=province:ALL/*x*/',
     );
     expect(sqlBlockComment.status()).toBe(400);
+    expect(sqlBlockComment.headers()['cache-control']).toBe('no-store');
 
     const disallowedLayer = await request.get(
       '/api/geo/geonext/wms?service=WMS&request=GetMap&layers=geonext:forbidden_layer',
     );
     expect(disallowedLayer.status()).toBe(403);
+    expect(disallowedLayer.headers()['cache-control']).toBe('no-store');
 
     const bulkGridQuery = await request.get(
       '/api/geo/geonext/ows?service=WFS&request=GetFeature&typeName=geonext:mobility_density_grid&maxFeatures=999',
     );
     expect(bulkGridQuery.status()).toBe(403);
+    expect(bulkGridQuery.headers()['cache-control']).toBe('no-store');
 
     const disallowedPath = await request.get('/api/geo/rest/workspaces');
     expect(disallowedPath.status()).toBe(403);
+    expect(disallowedPath.headers()['cache-control']).toBe('no-store');
   });
 });
 
