@@ -90,7 +90,7 @@ const MapLegend = memo(function MapLegend({
     <>
       {legendStops.length > 0 && (
         <div
-          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-2.5 bottom-2 left-2.5 z-10 rounded-2xl border border-zinc-200/85 bg-white/95 px-2.5 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:bottom-3 md:left-[19rem] md:mx-auto md:w-auto md:max-w-lg md:translate-x-0 md:px-3 md:py-1.5 xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2 short:right-2.5 short:bottom-1.5 short:left-auto short:w-[min(22rem,calc(100vw-1.25rem))] short:translate-x-0 short:px-2 short:py-1`}
+          className={`${showTimeControls ? 'pointer-events-auto' : 'pointer-events-none'} absolute right-3 bottom-3 left-[19rem] z-10 mx-auto w-auto max-w-lg rounded-2xl border border-zinc-200/85 bg-white/95 px-3 py-1.5 text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] xl:right-auto xl:left-1/2 xl:w-[90vw] xl:-translate-x-1/2`}
         >
           {onHourChange && (
             <CollapsibleRegion open={showTimeControls} slideOffset={false}>
@@ -102,36 +102,19 @@ const MapLegend = memo(function MapLegend({
                 onToggleTimelapse={onToggleTimelapse}
                 onTimelapseSpeedChange={onTimelapseSpeedChange}
                 onStopTimelapse={onStopTimelapse}
-                footerSlot={
-                  showTimeControls && onBasemapModeChange ? (
-                    <div className="mb-1.5 flex items-center justify-end gap-2 border-b border-zinc-200/80 pb-1.5 md:hidden short:mb-1 short:flex short:pb-1">
-                      <span className="shrink-0 text-[11px] font-semibold text-zinc-700">
-                        {t.legend.basemapLabel}
-                      </span>
-                      <SegmentedPillSwitch
-                        value={basemapMode}
-                        onChange={onBasemapModeChange}
-                        size="sm"
-                        ariaLabel={t.legend.basemapLabel}
-                        itemClassName="px-2 py-0.5"
-                        options={basemapOptions}
-                      />
-                    </div>
-                  ) : null
-                }
               />
             </CollapsibleRegion>
           )}
           <div className="mb-1 flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-semibold text-zinc-800 md:text-xs">
+            <span className="text-xs font-semibold text-zinc-800">
               {titleText}
             </span>
-            <span className="hidden truncate text-[11px] font-medium text-zinc-600 sm:inline short:hidden">
+            <span className="truncate text-[11px] font-medium text-zinc-600">
               {sourceText}
             </span>
           </div>
           <div
-            className="h-1.5 w-full rounded-full ring-1 ring-zinc-300/70 md:h-2"
+            className="h-2 w-full rounded-full ring-1 ring-zinc-300/70"
             style={{
               backgroundImage:
                 activeTab === 'travel'
@@ -143,7 +126,7 @@ const MapLegend = memo(function MapLegend({
                       : 'linear-gradient(90deg, rgba(240,249,255,0.92) 0%, rgba(186,230,253,0.95) 14%, rgba(125,211,252,0.95) 29%, rgba(56,189,248,0.95) 43%, rgba(37,99,235,0.95) 57%, rgba(79,70,229,0.95) 71%, rgba(109,40,217,0.95) 86%, rgba(76,29,149,0.96) 100%)',
             }}
           />
-          <div className="mt-1 flex items-center justify-between text-[11px] font-semibold text-zinc-700 tabular-nums md:text-xs">
+          <div className="mt-1 flex items-center justify-between text-xs font-semibold text-zinc-700 tabular-nums">
             {legendStops.map((stop, idx) => {
               const prefix = isNetFlow && stop > 0 ? '+' : '';
               const suffix =
@@ -166,17 +149,11 @@ const MapLegend = memo(function MapLegend({
 
       {onBasemapModeChange && (
         <div
-          className={`pointer-events-auto absolute right-2.5 z-10 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 text-[11px] shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:right-3 md:flex md:gap-2.5 md:p-2 md:text-xs xl:bottom-3 short:gap-1 short:p-1 ${
-            showTimeControls
-              ? 'hidden md:bottom-[7.75rem] short:hidden'
-              : 'flex md:bottom-[5.25rem]'
-          } ${
-            legendStops.length === 0
-              ? 'bottom-2 short:bottom-1.5'
-              : 'bottom-[4.75rem] short:bottom-[4.25rem]'
+          className={`pointer-events-auto absolute right-3 z-10 flex items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-2 text-xs shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] xl:bottom-3 ${
+            showTimeControls ? 'bottom-[7.75rem]' : 'bottom-[5.25rem]'
           }`}
         >
-          <span className="shrink-0 pl-1 text-[11px] font-semibold text-zinc-700 short:pl-0.5 short:text-[10px]">
+          <span className="shrink-0 pl-1 text-[11px] font-semibold text-zinc-700">
             {t.legend.basemapLabel}
           </span>
           <SegmentedPillSwitch
@@ -184,7 +161,7 @@ const MapLegend = memo(function MapLegend({
             onChange={onBasemapModeChange}
             size="sm"
             ariaLabel={t.legend.basemapLabel}
-            itemClassName="px-2.5 md:px-3 short:px-1.5 short:py-0.5 short:text-[10px]"
+            itemClassName="px-3"
             options={basemapOptions}
           />
         </div>

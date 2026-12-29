@@ -76,7 +76,6 @@ export interface DesktopHudProps {
   isGridCirclesMode: boolean;
   filter: DemographicFilter;
   isDemographicFiltered: boolean;
-  hasAnyFilterActive: boolean;
   provinces: ProvinceOption[];
   selectedProvinceCode: string;
   selectedProvinceLabel: string;
@@ -97,14 +96,12 @@ export interface DesktopHudProps {
   travelTotalTrips: number;
   topHotspots: HotspotProps[];
   loadingHotspotsRanking: boolean;
-  mobileFilterOpen: boolean;
   secondaryFilterOpen: boolean;
   showRanking: boolean;
   basemapMode: BasemapMode;
   legendStops: number[];
   isTimelapsePlaying: boolean;
   timelapseSpeed: 1 | 2;
-  mobileFilterPresence: PresenceSnapshot;
   secondaryPresence: PresenceSnapshot;
   pickSecondPresence: PresenceSnapshot;
   backToPresence: PresenceSnapshot & { displayValue: string | undefined };
@@ -113,8 +110,6 @@ export interface DesktopHudProps {
   };
   didSwapRightKind: boolean;
   onTabChange: (tab: MenuTab) => void;
-  onToggleMobileFilter: () => void;
-  onCloseMobileFilter: () => void;
   onToggleRanking: () => void;
   onCloseRanking: () => void;
   onOpenAbout: () => void;
@@ -167,7 +162,6 @@ export default function DesktopHud({
   isGridCirclesMode,
   filter,
   isDemographicFiltered,
-  hasAnyFilterActive,
   provinces,
   selectedProvinceCode,
   selectedProvinceLabel,
@@ -188,22 +182,18 @@ export default function DesktopHud({
   travelTotalTrips,
   topHotspots,
   loadingHotspotsRanking,
-  mobileFilterOpen,
   secondaryFilterOpen,
   showRanking,
   basemapMode,
   legendStops,
   isTimelapsePlaying,
   timelapseSpeed,
-  mobileFilterPresence,
   secondaryPresence,
   pickSecondPresence,
   backToPresence,
   rightPanelPresence,
   didSwapRightKind,
   onTabChange,
-  onToggleMobileFilter,
-  onCloseMobileFilter,
   onToggleRanking,
   onCloseRanking,
   onOpenAbout,
@@ -253,41 +243,21 @@ export default function DesktopHud({
 
   return (
     <>
-      {/* Top / Left Stack: 3-Tab Menu + FilterPanel (+ SecondaryFilterPanel to the right on md+) */}
-      <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-col gap-2 md:top-3 md:right-auto md:left-3 md:gap-2.5">
-        <div className="pointer-events-auto md:w-72 short:w-auto">
+      {/* Top-Left Stack: 3-Tab Menu + FilterPanel (+ SecondaryFilterPanel to the right) */}
+      <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2.5">
+        <div className="pointer-events-auto w-72">
           <SidebarPanel
             activeTab={displayTab}
             onTabChange={onTabChange}
             loadingRoutes={loadingTravelRoutes}
-            mobileFilterOpen={mobileFilterOpen}
-            onToggleMobileFilter={onToggleMobileFilter}
-            hasActiveFilter={hasAnyFilterActive}
             showRanking={showRanking}
             onToggleRanking={onToggleRanking}
             onOpenAbout={onOpenAbout}
           />
         </div>
 
-        <div
-          data-state={
-            mobileFilterPresence.shouldRender
-              ? mobileFilterPresence.dataState
-              : undefined
-          }
-          aria-hidden={mobileFilterPresence.isExiting || undefined}
-          inert={mobileFilterPresence.isExiting || undefined}
-          className={`ui-presence-mobile-drawer pointer-events-none w-full max-w-sm flex-col gap-2 pr-12 md:max-w-none md:flex-row md:items-start md:pr-0 short:max-w-[calc(100vw-4rem)] short:flex-row short:items-start short:pr-0 ${
-            mobileFilterPresence.shouldRender
-              ? 'flex'
-              : 'hidden md:flex short:hidden'
-          } ${
-            mobileFilterPresence.isExiting
-              ? 'max-md:[&_*]:pointer-events-none short:[&_*]:pointer-events-none'
-              : ''
-          }`}
-        >
-          <div className="pointer-events-auto w-full shrink-0 md:w-72 short:w-64 md:short:w-72">
+        <div className="pointer-events-none flex flex-row items-start gap-2">
+          <div className="pointer-events-auto w-72 shrink-0">
             <FilterPanel
               filter={filter}
               onFilterChange={onFilterChange}
@@ -300,7 +270,6 @@ export default function DesktopHud({
               onSelectCoordinate={onSelectCoordinate}
               searchingCoord={searchingCoord}
               coordError={coordSearchError}
-              onCloseMobile={onCloseMobileFilter}
               activeTab={activeTab}
               densityViewMode={densityViewMode}
               onDensityViewModeChange={onDensityViewModeChange}
@@ -331,7 +300,7 @@ export default function DesktopHud({
               data-state={secondaryPresence.dataState}
               aria-hidden={secondaryPresence.isExiting || undefined}
               inert={secondaryPresence.isExiting || undefined}
-              className={`ui-presence-panel w-full shrink-0 md:w-64 short:w-52 md:short:w-64 ${
+              className={`ui-presence-panel w-64 shrink-0 ${
                 secondaryPresence.isExiting
                   ? 'pointer-events-none [&_*]:pointer-events-none'
                   : 'pointer-events-auto'
@@ -354,7 +323,7 @@ export default function DesktopHud({
           data-state={pickSecondPresence.dataState}
           aria-hidden={pickSecondPresence.isExiting || undefined}
           inert={pickSecondPresence.isExiting || undefined}
-          className={`ui-presence-pill absolute top-[7.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md md:top-3 short:top-auto short:bottom-2 short:left-2.5 short:max-w-[calc(100vw-23.5rem)] short:translate-x-0 ${
+          className={`ui-presence-pill absolute top-3 left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md ${
             pickSecondPresence.isExiting
               ? 'pointer-events-none'
               : 'pointer-events-auto'
@@ -383,7 +352,7 @@ export default function DesktopHud({
           aria-hidden={backToPresence.isExiting || undefined}
           inert={backToPresence.isExiting || undefined}
           onClick={onFocusSelectedTarget}
-          className={`ui-presence-pill absolute top-[9.5rem] left-2.5 z-20 flex max-w-[calc(100vw-4.5rem)] cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:top-3 md:left-1/2 md:max-w-[calc(100vw-44rem)] md:-translate-x-1/2 short:top-[7.75rem] short:left-2.5 short:max-w-[16rem] short:translate-x-0 ${
+          className={`ui-presence-pill absolute top-3 left-1/2 z-20 flex max-w-[calc(100vw-44rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
             backToPresence.isExiting
               ? 'pointer-events-none'
               : 'pointer-events-auto'
@@ -421,7 +390,7 @@ export default function DesktopHud({
           data-state={rightPanelPresence.dataState}
           aria-hidden={rightPanelPresence.isExiting || undefined}
           inert={rightPanelPresence.isExiting || undefined}
-          className={`ui-presence-sheet pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end md:absolute md:inset-auto md:top-3 md:right-12 md:z-10 lg:right-14 short:absolute short:inset-auto short:top-2.5 short:right-12 short:bottom-auto short:z-30 ${
+          className={`ui-presence-panel pointer-events-none absolute top-3 right-12 z-10 flex flex-col items-end lg:right-14 ${
             rightPanelPresence.isExiting ? '[&_*]:pointer-events-none' : ''
           }`}
         >

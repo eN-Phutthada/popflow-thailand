@@ -12,7 +12,6 @@ import dynamic from 'next/dynamic';
 import {
   ArrowUpDown,
   Info,
-  SlidersHorizontal,
   TrendingUp,
   Trophy,
   Users,
@@ -39,9 +38,6 @@ interface SidebarPanelProps {
   activeTab: MenuTab;
   onTabChange: (tab: MenuTab) => void;
   loadingRoutes?: boolean;
-  mobileFilterOpen?: boolean;
-  onToggleMobileFilter?: () => void;
-  hasActiveFilter?: boolean;
   showRanking?: boolean;
   onToggleRanking?: () => void;
   onOpenAbout?: () => void;
@@ -51,9 +47,6 @@ const SidebarPanel = memo(function SidebarPanel({
   activeTab,
   onTabChange,
   loadingRoutes = false,
-  mobileFilterOpen = false,
-  onToggleMobileFilter,
-  hasActiveFilter = false,
   showRanking = false,
   onToggleRanking,
   onOpenAbout,
@@ -153,32 +146,20 @@ const SidebarPanel = memo(function SidebarPanel({
     measureIndicator(activeTab, tabChanged);
   }, [activeTab, locale, measureIndicator]);
 
-  const menuItems: { id: MenuTab; label: string; shortLabel: string }[] = [
-    {
-      id: 'density',
-      label: t.sidebar.tabs.density,
-      shortLabel: t.sidebar.tabs.densityShort,
-    },
-    {
-      id: 'travel',
-      label: t.sidebar.tabs.travel,
-      shortLabel: t.sidebar.tabs.travelShort,
-    },
-    {
-      id: 'entry-exit',
-      label: t.sidebar.tabs.entryExit,
-      shortLabel: t.sidebar.tabs.entryExitShort,
-    },
+  const menuItems: { id: MenuTab; label: string }[] = [
+    { id: 'density', label: t.sidebar.tabs.density },
+    { id: 'travel', label: t.sidebar.tabs.travel },
+    { id: 'entry-exit', label: t.sidebar.tabs.entryExit },
   ];
 
   return (
-    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-2.5 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:p-3 short:w-fit short:max-w-[calc(100vw-4rem)] short:p-1.5">
-      <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-200 px-1 pb-2 md:mb-2.5 md:px-1.5 md:pb-2.5 short:mb-1 short:pb-1">
+    <div className="w-full rounded-2xl border border-zinc-200/85 bg-white p-3 text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03]">
+      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-zinc-200 px-1.5 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <PopFlowLogo className="h-8 w-8 shrink-0 shadow-sm md:h-9 md:w-9" />
+          <PopFlowLogo className="h-9 w-9 shrink-0 shadow-sm" />
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="truncate text-sm font-bold tracking-tight text-zinc-900 md:text-base">
+              <span className="truncate text-base font-bold tracking-tight text-zinc-900">
                 PopFlow Thailand
               </span>
               <Tooltip>
@@ -203,42 +184,16 @@ const SidebarPanel = memo(function SidebarPanel({
                 </TooltipContent>
               </Tooltip>
             </div>
-            <div className="hidden truncate text-xs text-zinc-600 md:mt-0.5 md:block short:hidden">
+            <div className="mt-0.5 truncate text-xs text-zinc-600">
               {t.sidebar.subtitle}
             </div>
           </div>
         </div>
-
-        {onToggleMobileFilter && (
-          <button
-            type="button"
-            onClick={onToggleMobileFilter}
-            aria-expanded={mobileFilterOpen}
-            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:hidden short:flex short:px-2 short:py-1 short:text-[11px] ${mobileFilterOpen
-              ? 'bg-zinc-900 text-white'
-              : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-              }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.sidebar.filterToggle}</span>
-            {hasActiveFilter && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-violet-600"
-                />
-                <span className="sr-only">
-                  {t.filters.demographicsFiltering}
-                </span>
-              </>
-            )}
-          </button>
-        )}
       </div>
 
       <div
         ref={menuContainerRef}
-        className="relative grid grid-cols-3 gap-1 md:flex md:flex-col md:gap-1.5 short:grid short:grid-cols-3 short:gap-1"
+        className="relative flex flex-col gap-1.5"
       >
         {indicator.ready && (
           <span
@@ -267,7 +222,7 @@ const SidebarPanel = memo(function SidebarPanel({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onTabChange(item.id)}
-              className={`relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-colors duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${
+              className={`relative z-10 flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                 isActive
                   ? indicator.ready
                     ? 'text-white'
@@ -279,26 +234,25 @@ const SidebarPanel = memo(function SidebarPanel({
                 {item.id === 'density' ? (
                   <Users
                     aria-hidden="true"
-                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                    className="h-4 w-4 shrink-0"
                   />
                 ) : item.id === 'travel' ? (
                   <TrendingUp
                     aria-hidden="true"
-                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                    className="h-4 w-4 shrink-0"
                   />
                 ) : (
                   <ArrowUpDown
                     aria-hidden="true"
-                    className="hidden h-4 w-4 shrink-0 md:block short:hidden"
+                    className="h-4 w-4 shrink-0"
                   />
                 )}
-                <span className="md:hidden short:inline">{item.shortLabel}</span>
-                <span className="hidden md:inline short:hidden">{item.label}</span>
+                <span>{item.label}</span>
               </span>
               {item.id === 'travel' && loadingRoutes && (
                 <span
                   aria-label={t.sidebar.loadingRoutesAriaLabel}
-                  className={`pointer-events-none absolute right-1.5 h-3 w-3 shrink-0 motion-safe:animate-spin rounded-full border-2 md:static md:ml-1.5 md:h-3.5 md:w-3.5 short:absolute short:right-1 short:ml-0 short:h-3 short:w-3 ${
+                  className={`pointer-events-none ml-1.5 h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 ${
                     isActive
                       ? 'border-white/30 border-t-white'
                       : 'border-zinc-300 border-t-zinc-700'
@@ -310,13 +264,13 @@ const SidebarPanel = memo(function SidebarPanel({
         })}
       </div>
 
-      <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5 short:mt-1.5 short:pt-1.5">
+      <div className="mt-2.5 flex items-center gap-1.5 border-t border-zinc-200/80 pt-2.5">
         {onToggleRanking && (
           <button
             type="button"
             onClick={onToggleRanking}
             aria-pressed={showRanking}
-            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 short:py-1 ${showRanking
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${showRanking
               ? 'border-violet-300 bg-violet-50 text-violet-900 shadow-xs ring-1 ring-violet-300/60'
               : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
               }`}
@@ -331,7 +285,7 @@ const SidebarPanel = memo(function SidebarPanel({
           size="sm"
           ariaLabel={t.sidebar.languageSwitchAriaLabel}
           className="shrink-0"
-          itemClassName="min-w-[2rem] px-2 uppercase short:py-0.5"
+          itemClassName="min-w-[2rem] px-2 uppercase"
           options={
             [
               { value: 'th', label: 'th' },

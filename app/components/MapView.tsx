@@ -1364,7 +1364,6 @@ export default function MapView() {
   const secondaryPresence = useAnimatedPresence(secondaryFilterOpen, 150, {
     resetKey: selectedProvinceCode,
   });
-  const mobileFilterPresence = useAnimatedPresence(mobileFilterOpen, 150);
 
   const pickSecondHintOpen =
     !isGridCirclesMode &&
@@ -1584,7 +1583,6 @@ export default function MapView() {
             isGridCirclesMode={isGridCirclesMode}
             filter={filter}
             isDemographicFiltered={isDemographicFiltered}
-            hasAnyFilterActive={hasAnyFilterActive}
             provinces={provinces}
             selectedProvinceCode={selectedProvinceCode}
             selectedProvinceLabel={selectedProvinceLabel}
@@ -1605,22 +1603,18 @@ export default function MapView() {
             travelTotalTrips={travelTotalTrips}
             topHotspots={topHotspots}
             loadingHotspotsRanking={loadingHotspotsRanking}
-            mobileFilterOpen={mobileFilterOpen}
             secondaryFilterOpen={secondaryFilterOpen}
             showRanking={showRanking}
             basemapMode={basemapMode}
             legendStops={legendStops}
             isTimelapsePlaying={isTimelapsePlaying}
             timelapseSpeed={timelapseSpeed}
-            mobileFilterPresence={mobileFilterPresence}
             secondaryPresence={secondaryPresence}
             pickSecondPresence={pickSecondPresence}
             backToPresence={backToPresence}
             rightPanelPresence={rightPanelPresence}
             didSwapRightKind={didSwapRightKind}
             onTabChange={handleTabChange}
-            onToggleMobileFilter={handleToggleMobileFilter}
-            onCloseMobileFilter={handleCloseMobileFilter}
             onToggleRanking={handleToggleRanking}
             onCloseRanking={handleCloseRanking}
             onOpenAbout={handleOpenAbout}

@@ -289,7 +289,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
 
     const firstRouteBtn = page
       .getByRole('heading', { name: 'Top 10 เส้นทางหนาแน่นสุด' })
-      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .locator('button')
       .filter({ hasText: '→' })
       .first();
@@ -637,7 +637,7 @@ test.describe('PopFlow Thailand core interactive flows', () => {
     await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
     const firstRouteBtn = page
       .getByRole('heading', { name: 'Top 10 เส้นทางหนาแน่นสุด' })
-      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .locator('button')
       .filter({ hasText: '→' })
       .first();

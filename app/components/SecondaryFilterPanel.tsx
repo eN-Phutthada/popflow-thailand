@@ -92,10 +92,10 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
 
   return (
     <div
-      className={`flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:w-64 short:w-52 md:short:w-64 ${
+      className={`flex w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] ${
         hasTimeControls
-          ? 'max-h-[30dvh] md:max-h-[calc(100dvh-22rem)] short:max-h-[calc(100dvh-17.25rem)] md:short:max-h-[calc(100dvh-18.25rem)]'
-          : 'max-h-[32dvh] md:max-h-[calc(100dvh-18.5rem)] short:max-h-[calc(100dvh-13.25rem)]'
+          ? 'max-h-[calc(100dvh-22rem)]'
+          : 'max-h-[calc(100dvh-18.5rem)]'
       }`}
     >
       <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-100 px-2.5 py-1.5">
@@ -124,7 +124,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
           ref={scrollRef}
           onScroll={scheduleScrollFadeUpdate}
           data-slot="secondary-scroll-container"
-          className="ui-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2 short:px-2"
+          className="ui-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2"
         >
           <DemographicFilters
             filter={filter}
@@ -136,7 +136,7 @@ const SecondaryFilterPanel = memo(function SecondaryFilterPanel({
           aria-hidden="true"
           data-slot="secondary-scroll-fade"
           data-visible={showBottomFade ? 'true' : 'false'}
-          className={`pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white via-white/75 to-transparent transition-opacity duration-150 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none short:h-4 ${
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white via-white/75 to-transparent transition-opacity duration-150 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${
             showBottomFade ? 'opacity-100' : 'opacity-0'
           }`}
         />

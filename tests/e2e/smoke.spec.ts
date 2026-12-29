@@ -187,7 +187,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
     await page.getByRole('button', { name: 'Top 10 อันดับ' }).click();
     const rankingBox = await page
       .getByText('Top 10 เส้นทางหนาแน่นสุด')
-      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]')
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
       .boundingBox();
     expect(rankingBox).not.toBeNull();
     if (rankingBox && filterBox) {
@@ -209,7 +209,7 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
 
     const detailCard = page
       .getByRole('heading', { name: 'ต.สุเทพ' })
-      .locator('xpath=ancestor::div[contains(@class,"md:rounded-2xl")][1]');
+      .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
     await expect(detailCard).toBeVisible();
     await expect(detailCard.getByText(/ที่มา:.*ต\.ค\. 68/)).toBeVisible();
 

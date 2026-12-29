@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Filter, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Filter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -49,7 +49,6 @@ interface FilterPanelProps {
   onSelectCoordinate?: (coord: ParsedCoordinate) => void;
   searchingCoord?: boolean;
   coordError?: string | null;
-  onCloseMobile?: () => void;
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
   onDensityViewModeChange?: (mode: 'polygon' | 'circles') => void;
@@ -87,7 +86,6 @@ const FilterPanel = memo(function FilterPanel({
   onSelectCoordinate,
   searchingCoord = false,
   coordError = null,
-  onCloseMobile,
   activeTab,
   densityViewMode,
   onDensityViewModeChange,
@@ -215,11 +213,11 @@ const FilterPanel = memo(function FilterPanel({
 
   return (
     <div
-      className={`flex w-full flex-col rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] md:max-h-[calc(100dvh-17.5rem)] short:max-h-[calc(100dvh-9.75rem)] ${
+      className={`flex max-h-[calc(100dvh-17.5rem)] w-full flex-col rounded-2xl border border-zinc-200/85 bg-white text-sm text-zinc-800 shadow-[0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.03] ${
         collapsed
           ? 'overflow-hidden'
-          : 'overflow-hidden md:overflow-visible md:has-[>[data-collapsible-animating]]:overflow-hidden short:overflow-hidden'
-      } ${secondaryOpen ? 'max-h-[30dvh]' : 'max-h-[calc(100dvh-18rem)]'}`}
+          : 'overflow-visible has-[>[data-collapsible-animating]]:overflow-hidden'
+      }`}
     >
       <div
         className={`flex shrink-0 items-center justify-between gap-1 rounded-t-2xl px-2.5 py-1.5 ${
@@ -305,24 +303,12 @@ const FilterPanel = memo(function FilterPanel({
                 ? t.filters.expandAriaLabel
                 : t.filters.collapseAriaLabel
             }
-            className="hidden text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:flex short:hidden"
+            className="flex text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
           >
             <ChevronUp
               className={`h-4 w-4 transition-transform duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''}`}
             />
           </Button>
-          {onCloseMobile && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={onCloseMobile}
-              aria-label={t.filters.closeAriaLabel}
-              className="text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 md:hidden short:flex"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
         </div>
       </div>
 
@@ -332,7 +318,6 @@ const FilterPanel = memo(function FilterPanel({
         slideOffset={false}
         className="min-h-0 flex-1"
         innerClassName="ui-scrollbar flex flex-col rounded-b-2xl overscroll-y-contain"
-        openOverflowClassName="overflow-y-auto md:overflow-visible short:overflow-y-auto"
       >
         <div className="flex flex-col p-2.5 pt-1.5">
           <ProvinceSelector
@@ -377,7 +362,6 @@ const FilterPanel = memo(function FilterPanel({
               onSelectProvince={onSelectProvince}
               onSelectDistrict={onSelectDistrict}
               onSelectCoordinate={onSelectCoordinate}
-              onCloseMobile={onCloseMobile}
             />
           </div>
 

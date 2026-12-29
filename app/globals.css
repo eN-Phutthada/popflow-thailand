@@ -261,16 +261,8 @@ body {
   }
 }
 
-.animate-sheet-in {
-  animation: slideUpSheet var(--duration-ui-panel) var(--ease-ui-smooth);
-}
-
 .animate-panel-in {
   animation: fadeInPanel var(--duration-ui-panel) var(--ease-ui-smooth);
-}
-
-.animate-pill-in {
-  animation: fadeInPill var(--duration-ui-slide) var(--ease-ui-smooth);
 }
 
 .animate-swap-in {
@@ -319,20 +311,8 @@ body {
   animation: fadeOutPill var(--duration-ui-exit) var(--ease-ui-smooth) forwards;
 }
 
-@media (max-width: 767.98px), (max-height: 520px) {
-  .ui-presence-mobile-drawer[data-state="open"] {
-    animation: fadeInPanel var(--duration-ui-panel) var(--ease-ui-smooth) both;
-  }
-
-  .ui-presence-mobile-drawer[data-state="closed"] {
-    animation: fadeOutPanel var(--duration-ui-exit) var(--ease-ui-smooth) forwards;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-sheet-in,
   .animate-panel-in,
-  .animate-pill-in,
   .animate-swap-in,
   .ui-presence-panel[data-state="open"],
   .ui-presence-panel[data-state="closed"],
@@ -341,9 +321,7 @@ body {
   .ui-presence-pill[data-state="open"],
   .ui-presence-pill[data-state="closed"],
   .ui-presence-popover[data-state="open"],
-  .ui-presence-popover[data-state="closed"],
-  .ui-presence-mobile-drawer[data-state="open"],
-  .ui-presence-mobile-drawer[data-state="closed"] {
+  .ui-presence-popover[data-state="closed"] {
     animation: none;
   }
 }
