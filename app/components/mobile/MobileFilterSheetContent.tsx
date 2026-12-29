@@ -30,8 +30,8 @@ import LocationSearchInput from '../filters/LocationSearchInput';
 import MobilityControls from '../filters/MobilityControls';
 import ProvinceSelector from '../filters/ProvinceSelector';
 import ThresholdSlider from '../filters/ThresholdSlider';
-import { CollapsibleRegion } from '../ui/collapsible-region';
-import { SegmentedPillSwitch } from '../ui/segmented-pill-switch';
+import { CollapsibleRegion } from '@/components/ui/collapsible-region';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 
 export interface MobileFilterSheetContentProps {
   filter: DemographicFilter;

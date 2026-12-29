@@ -19,7 +19,7 @@ import {
   MOBILITY_MONTHS,
   type MobilitySliceState,
 } from '../../utils/dataSources';
-import { CollapsibleRegion } from '../ui/collapsible-region';
+import { CollapsibleRegion } from '@/components/ui/collapsible-region';
 
 interface MobilityControlsProps {
   activeTab: MenuTab;

@@ -33,7 +33,7 @@ import {
   type ViewportHudMode,
 } from '../../utils/viewportHud';
 import DetailCards from '../DetailCards';
-import { SegmentedPillSwitch } from '../ui/segmented-pill-switch';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 import MobileBottomSheet from './MobileBottomSheet';
 import MobileBottomTabBar from './MobileBottomTabBar';
 import MobileFilterSheetContent from './MobileFilterSheetContent';

@@ -5,7 +5,7 @@ import {
   isReducedMotionPreferred,
   resolveCollapsibleInnerOverflowClass,
   shouldStartCollapsibleAnimation,
-} from '../../utils/animatedPresence';
+} from '@/app/utils/animatedPresence';
 
 interface CollapsibleRegionProps {
   open: boolean;

@@ -14,7 +14,7 @@ import type {
   ViewportHudMode,
 } from '../../utils/viewportHud';
 import PopFlowLogo from '../PopFlowLogo';
-import { SegmentedPillSwitch } from '../ui/segmented-pill-switch';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 
 const TAB_ORDER: readonly MenuTab[] = ['density', 'travel', 'entry-exit'];
 

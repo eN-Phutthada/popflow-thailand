@@ -26,7 +26,7 @@ import { type Locale, useLocale } from '../i18n';
 import type { MenuTab } from '../types/geo';
 import { isReducedMotionPreferred } from '../utils/animatedPresence';
 import PopFlowLogo from './PopFlowLogo';
-import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 
 const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
   ssr: false,

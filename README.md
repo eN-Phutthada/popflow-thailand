@@ -62,8 +62,6 @@ app/
 │   ├── legend/                # Shared TimeLapseControls (slider, ticks, Play/Pause, 1x/2x, Hour Select)
 │   ├── mobile/                # Dedicated Mobile HUD: MobileHud, MobileTopBar, MobileBottomTabBar,
 │   │                          # MobileLegendBar, MobileBottomSheet, MobileFilterSheetContent
-│   ├── ui/                    # App-specific UI primitives: collapsible-region.tsx,
-│   │                          # segmented-pill-switch.tsx
 │   ├── CompareDistrictsCard.tsx
 │   ├── CompareMonthsCard.tsx
 │   ├── DataDictionaryModal.tsx
@@ -123,8 +121,9 @@ app/
     ├── segmentedPill.ts       # Pure index/indicator math for SegmentedPillSwitch
     └── viewportHud.ts         # Viewport HUD breakpoint & unified Mobile Bottom Sheet priority helpers
 
-components/ui/                 # Base shadcn/ui primitives (Badge, Button, Card, Command, Dialog,
+components/ui/                 # Consolidated UI primitives: shadcn/ui (Badge, Button, Card, Command, Dialog,
                                # DropdownMenu, Input, InputGroup, Popover, Select, Switch, Tabs, Textarea, Tooltip)
+                               # + app primitives (CollapsibleRegion, SegmentedPillSwitch)
 nginx/
 ├── geoserver-cache.conf       # Internal Nginx tile/WFS cache & gzip proxy (:8081)
 └── public-proxy.conf.example  # Production public TLS/HTTPS reverse proxy + HSTS template

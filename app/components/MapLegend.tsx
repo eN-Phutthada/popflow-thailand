@@ -5,8 +5,8 @@ import { getEntryExitModeLabel, useLocale } from '../i18n';
 import type { EntryExitViewMode, MenuTab } from '../types/geo';
 import type { BasemapMode } from '../utils/geoserver';
 import TimeLapseControls from './legend/TimeLapseControls';
-import { CollapsibleRegion } from './ui/collapsible-region';
-import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
+import { CollapsibleRegion } from '@/components/ui/collapsible-region';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 
 interface MapLegendProps {
   activeTab: MenuTab;

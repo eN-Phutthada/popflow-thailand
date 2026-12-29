@@ -9,7 +9,7 @@ import {
 } from '../../i18n';
 import type { MenuTab, ProvinceOption } from '../../types/geo';
 import { MOBILITY_LAYER_AVAILABILITY } from '../../utils/dataSources';
-import { SegmentedPillSwitch } from '../ui/segmented-pill-switch';
+import { SegmentedPillSwitch } from '@/components/ui/segmented-pill-switch';
 
 interface ProvinceSelectorProps {
   provinces: ProvinceOption[];

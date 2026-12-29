@@ -5,7 +5,7 @@ import { getEntryExitModeLabel, useLocale } from '../../i18n';
 import type { EntryExitViewMode, MenuTab } from '../../types/geo';
 import type { ViewportHudMode } from '../../utils/viewportHud';
 import TimeLapseControls from '../legend/TimeLapseControls';
-import { CollapsibleRegion } from '../ui/collapsible-region';
+import { CollapsibleRegion } from '@/components/ui/collapsible-region';
 
 export interface MobileLegendBarProps {
   hudMode: Extract<ViewportHudMode, 'mobile-portrait' | 'mobile-landscape'>;

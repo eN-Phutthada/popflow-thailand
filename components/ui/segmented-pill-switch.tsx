@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { getSegmentedThumbMetrics } from '../../utils/segmentedPill';
+import { getSegmentedThumbMetrics } from '@/app/utils/segmentedPill';
 
 export interface SegmentedPillSwitchOption<T extends string | number> {
   value: T;
