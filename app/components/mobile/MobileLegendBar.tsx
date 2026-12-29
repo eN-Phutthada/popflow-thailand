@@ -16,6 +16,7 @@ export interface MobileLegendBarProps {
   hour: number;
   isTimelapsePlaying: boolean;
   timelapseSpeed: 1 | 2;
+  isSyncingFrame?: boolean;
   hiddenBySheet?: boolean;
   onHourChange: (hour: number) => void;
   onToggleTimelapse: () => void;
@@ -32,6 +33,7 @@ const MobileLegendBar = memo(function MobileLegendBar({
   hour,
   isTimelapsePlaying,
   timelapseSpeed,
+  isSyncingFrame = false,
   hiddenBySheet = false,
   onHourChange,
   onToggleTimelapse,
@@ -83,6 +85,7 @@ const MobileLegendBar = memo(function MobileLegendBar({
           hour={hour}
           isTimelapsePlaying={isTimelapsePlaying}
           timelapseSpeed={timelapseSpeed}
+          isSyncingFrame={isSyncingFrame}
           onHourChange={onHourChange}
           onToggleTimelapse={onToggleTimelapse}
           onTimelapseSpeedChange={onTimelapseSpeedChange}

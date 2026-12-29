@@ -7,6 +7,7 @@ import {
   resolveWmsSyncSchedule,
   shouldFlushSliderValue,
   SLIDER_STEP_KEYS,
+  TIMELAPSE_SYNC_BADGE_DELAY_MS,
 } from '../../app/utils/sliderDebounce';
 
 afterEach(() => {
@@ -93,11 +94,19 @@ describe('sliderDebounce helpers', () => {
 
     expect(HOTSPOT_LOADING_WATCHDOG_MS).toBeGreaterThanOrEqual(3000);
     expect(HOTSPOT_LOADING_WATCHDOG_MS).toBeLessThanOrEqual(4000);
-    expect(resolveTimelapseFrameWaitCapMs(1)).toBeGreaterThanOrEqual(800);
-    expect(resolveTimelapseFrameWaitCapMs(1)).toBeLessThanOrEqual(1500);
-    expect(resolveTimelapseFrameWaitCapMs(2)).toBeLessThan(
-      resolveTimelapseFrameWaitCapMs(1),
-    );
+  });
+
+  it('resolves camera-aware Time-Lapse frame wait caps (moving vs stationary, 1x vs 2x) and sync badge anti-flicker delay', () => {
+    expect(resolveTimelapseFrameWaitCapMs(1, true)).toBe(1000);
+    expect(resolveTimelapseFrameWaitCapMs(2, true)).toBe(600);
+    expect(resolveTimelapseFrameWaitCapMs(1, false)).toBe(2400);
+    expect(resolveTimelapseFrameWaitCapMs(2, false)).toBe(1500);
+    expect(resolveTimelapseFrameWaitCapMs(1)).toBe(2400);
+    expect(resolveTimelapseFrameWaitCapMs(2)).toBe(1500);
+
+    expect(TIMELAPSE_SYNC_BADGE_DELAY_MS).toBe(250);
+    expect(TIMELAPSE_SYNC_BADGE_DELAY_MS).toBeGreaterThanOrEqual(200);
+    expect(TIMELAPSE_SYNC_BADGE_DELAY_MS).toBeLessThanOrEqual(400);
   });
 });
 

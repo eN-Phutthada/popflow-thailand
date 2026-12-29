@@ -147,6 +147,7 @@ export const th: Dictionary = {
     populationSource: 'ไม่ย้าย + ย้ายเข้า + ย้ายในเขต',
     playTimelapse: '▶ เล่น',
     pauseTimelapse: '⏸ หยุด',
+    syncingFrame: 'กำลังซิงก์ภาพ...',
     playTimelapseAriaLabel: 'เล่น Time-Lapse 24 ชั่วโมง',
     pauseTimelapseAriaLabel: 'หยุดเล่น Time-Lapse',
     toggleSpeedAriaLabel: 'สลับความเร็ว Time-Lapse',

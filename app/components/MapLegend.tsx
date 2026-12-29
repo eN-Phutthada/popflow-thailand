@@ -18,6 +18,7 @@ interface MapLegendProps {
   hour?: number;
   isTimelapsePlaying?: boolean;
   timelapseSpeed?: 1 | 2;
+  isSyncingFrame?: boolean;
   onHourChange?: (hour: number) => void;
   onToggleTimelapse?: () => void;
   onTimelapseSpeedChange?: (speed: 1 | 2) => void;
@@ -35,6 +36,7 @@ const MapLegend = memo(function MapLegend({
   hour = 8,
   isTimelapsePlaying = false,
   timelapseSpeed = 1,
+  isSyncingFrame = false,
   onHourChange,
   onToggleTimelapse,
   onTimelapseSpeedChange,
@@ -98,6 +100,7 @@ const MapLegend = memo(function MapLegend({
                 hour={hour}
                 isTimelapsePlaying={isTimelapsePlaying}
                 timelapseSpeed={timelapseSpeed}
+                isSyncingFrame={isSyncingFrame}
                 onHourChange={onHourChange}
                 onToggleTimelapse={onToggleTimelapse}
                 onTimelapseSpeedChange={onTimelapseSpeedChange}

@@ -147,6 +147,7 @@ export const en: Dictionary = {
     populationSource: 'Resident + Inbound + In-zone',
     playTimelapse: '▶ Play',
     pauseTimelapse: '⏸ Pause',
+    syncingFrame: 'Syncing frame...',
     playTimelapseAriaLabel: 'Play 24-hour Time-Lapse',
     pauseTimelapseAriaLabel: 'Pause Time-Lapse',
     toggleSpeedAriaLabel: 'Toggle Time-Lapse speed',

@@ -95,6 +95,7 @@ export interface MobileHudProps {
   legendStops: number[];
   isTimelapsePlaying: boolean;
   timelapseSpeed: 1 | 2;
+  isTimelapseSyncingFrame: boolean;
   pickSecondPresence: PresenceSnapshot;
   backToPresence: PresenceSnapshot & { displayValue: string | undefined };
   onTabChange: (tab: MenuTab) => void;
@@ -191,6 +192,7 @@ export default function MobileHud({
   legendStops,
   isTimelapsePlaying,
   timelapseSpeed,
+  isTimelapseSyncingFrame,
   pickSecondPresence,
   backToPresence,
   onTabChange,
@@ -629,6 +631,7 @@ export default function MobileHud({
         hour={mobilitySlice.hour}
         isTimelapsePlaying={isTimelapsePlaying}
         timelapseSpeed={timelapseSpeed}
+        isSyncingFrame={isTimelapseSyncingFrame}
         hiddenBySheet={hidePortraitChromeForSheet}
         onHourChange={onHourChange}
         onToggleTimelapse={onToggleTimelapse}

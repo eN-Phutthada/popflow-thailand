@@ -303,8 +303,9 @@ export function useWmsLayerSync({
     setLoadingHotspots,
   ]);
 
-  // Short per-frame wait cap for Time-Lapse hour ticks so pan/zoom tile reloads
-  // never stall playback while genuine hour changes still settle smoothly.
+  // Camera-aware per-frame wait cap for Time-Lapse hour ticks: short cap while
+  // the camera is moving so pan/zoom never stalls playback, wider bounded cap
+  // while stationary so cold GeoServer MISS frames settle before advancing.
   useEffect(() => {
     if (!waitingHotspotHourLoad) return;
     if (
@@ -317,11 +318,13 @@ export function useWmsLayerSync({
       );
       return () => cancelAnimationFrame(frame);
     }
+    const isCameraMoving = mapRef.current?.isMoving() ?? false;
     const capTimer = setTimeout(() => {
       setWaitingHotspotHourLoad(false);
-    }, resolveTimelapseFrameWaitCapMs(timelapseSpeed));
+    }, resolveTimelapseFrameWaitCapMs(timelapseSpeed, isCameraMoving));
     return () => clearTimeout(capTimer);
   }, [
+    mapRef,
     waitingHotspotHourLoad,
     isTimelapsePlaying,
     timelapseSpeed,

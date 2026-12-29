@@ -1488,6 +1488,10 @@ export default function MapView() {
   }
 
   const hasMobileTimeControls = activeTab === 'travel' || isGridCirclesMode;
+  const isTimelapseSyncingFrame =
+    isTimelapsePlaying &&
+    ((isGridCirclesMode && waitingHotspotHourLoad) ||
+      (activeTab === 'travel' && loadingTravelRoutes));
 
   return (
     <div
@@ -1546,6 +1550,7 @@ export default function MapView() {
           legendStops={legendStops}
           isTimelapsePlaying={isTimelapsePlaying}
           timelapseSpeed={timelapseSpeed}
+          isTimelapseSyncingFrame={isTimelapseSyncingFrame}
           pickSecondPresence={pickSecondPresence}
           backToPresence={backToPresence}
           onTabChange={handleTabChange}
@@ -1631,6 +1636,7 @@ export default function MapView() {
             legendStops={legendStops}
             isTimelapsePlaying={isTimelapsePlaying}
             timelapseSpeed={timelapseSpeed}
+            isTimelapseSyncingFrame={isTimelapseSyncingFrame}
             secondaryPresence={secondaryPresence}
             pickSecondPresence={pickSecondPresence}
             backToPresence={backToPresence}

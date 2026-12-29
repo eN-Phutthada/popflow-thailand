@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, type ReactNode, useMemo } from 'react';
+import { memo, type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Select,
   SelectContent,
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useDebouncedSliderValue } from '../../hooks/useDebouncedSliderValue';
 import { formatHourLabel, useLocale } from '../../i18n';
+import { TIMELAPSE_SYNC_BADGE_DELAY_MS } from '../../utils/sliderDebounce';
 
 const SLIDER_THUMB_PX = 16;
 
@@ -30,6 +31,7 @@ export interface TimeLapseControlsProps {
   hour: number;
   isTimelapsePlaying?: boolean;
   timelapseSpeed?: 1 | 2;
+  isSyncingFrame?: boolean;
   onHourChange: (hour: number) => void;
   onToggleTimelapse?: () => void;
   onTimelapseSpeedChange?: (speed: 1 | 2) => void;
@@ -41,6 +43,7 @@ const TimeLapseControls = memo(function TimeLapseControls({
   hour,
   isTimelapsePlaying = false,
   timelapseSpeed = 1,
+  isSyncingFrame = false,
   onHourChange,
   onToggleTimelapse,
   onTimelapseSpeedChange,
@@ -48,6 +51,20 @@ const TimeLapseControls = memo(function TimeLapseControls({
   footerSlot,
 }: TimeLapseControlsProps) {
   const { locale, t } = useLocale();
+  const [delayElapsed, setDelayElapsed] = useState(false);
+
+  useEffect(() => {
+    if (!isSyncingFrame || !isTimelapsePlaying) {
+      const frame = requestAnimationFrame(() => setDelayElapsed(false));
+      return () => cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(() => {
+      setDelayElapsed(true);
+    }, TIMELAPSE_SYNC_BADGE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isSyncingFrame, isTimelapsePlaying]);
+
+  const showSyncBadge = delayElapsed && isSyncingFrame && isTimelapsePlaying;
   const {
     displayValue: displayHour,
     handleSliderChange,
@@ -70,50 +87,75 @@ const TimeLapseControls = memo(function TimeLapseControls({
     <>
       <div className="mb-1.5 border-b border-zinc-200/80 pb-1.5 short:mb-1 short:pb-1">
         <div className="flex items-start gap-1.5 short:gap-1">
-          {onToggleTimelapse && (
-            <button
-              type="button"
-              onClick={onToggleTimelapse}
-              aria-label={
-                isTimelapsePlaying
-                  ? t.legend.pauseTimelapseAriaLabel
-                  : t.legend.playTimelapseAriaLabel
-              }
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                isTimelapsePlaying
-                  ? 'bg-zinc-900 text-white hover:bg-zinc-700'
-                  : 'bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200'
-              }`}
-            >
-              <span>
-                {isTimelapsePlaying
-                  ? t.legend.pauseTimelapse
-                  : t.legend.playTimelapse}
-              </span>
-            </button>
-          )}
-          {onTimelapseSpeedChange && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
-                  }
-                  aria-label={t.legend.toggleSpeedAriaLabel}
-                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-                    isTimelapsePlaying
-                      ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
-                      : 'bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-200'
-                  }`}
-                >
-                  {timelapseSpeed}x
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={6}>
-                {t.legend.toggleSpeedTooltip}
-              </TooltipContent>
-            </Tooltip>
+          {(onToggleTimelapse || onTimelapseSpeedChange) && (
+            <div className="flex min-w-[5.75rem] shrink-0 flex-col gap-0.5">
+              <div className="flex items-center gap-1.5 short:gap-1">
+                {onToggleTimelapse && (
+                  <button
+                    type="button"
+                    onClick={onToggleTimelapse}
+                    aria-label={
+                      isTimelapsePlaying
+                        ? t.legend.pauseTimelapseAriaLabel
+                        : t.legend.playTimelapseAriaLabel
+                    }
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
+                      isTimelapsePlaying
+                        ? 'bg-zinc-900 text-white hover:bg-zinc-700'
+                        : 'bg-zinc-100 text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-200'
+                    }`}
+                  >
+                    <span>
+                      {isTimelapsePlaying
+                        ? t.legend.pauseTimelapse
+                        : t.legend.playTimelapse}
+                    </span>
+                  </button>
+                )}
+                {onTimelapseSpeedChange && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onTimelapseSpeedChange(timelapseSpeed === 1 ? 2 : 1)
+                        }
+                        aria-label={t.legend.toggleSpeedAriaLabel}
+                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
+                          isTimelapsePlaying
+                            ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200'
+                            : 'bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-200'
+                        }`}
+                      >
+                        {timelapseSpeed}x
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={6}>
+                      {t.legend.toggleSpeedTooltip}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+              <div
+                role="status"
+                aria-live="polite"
+                data-slot="timelapse-sync-badge"
+                data-visible={showSyncBadge ? 'true' : 'false'}
+                className={`flex h-4 items-center gap-1 text-[10px] leading-none font-medium whitespace-nowrap text-zinc-600 transition-opacity duration-150 motion-reduce:transition-none ${
+                  showSyncBadge ? 'opacity-100' : 'pointer-events-none opacity-0'
+                }`}
+              >
+                {showSyncBadge && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-600 motion-safe:animate-pulse motion-reduce:animate-none"
+                    />
+                    <span>{t.legend.syncingFrame}</span>
+                  </>
+                )}
+              </div>
+            </div>
           )}
           <div className="min-w-0 flex-1 pt-0.5">
             <input

@@ -102,6 +102,7 @@ export interface DesktopHudProps {
   legendStops: number[];
   isTimelapsePlaying: boolean;
   timelapseSpeed: 1 | 2;
+  isTimelapseSyncingFrame: boolean;
   secondaryPresence: PresenceSnapshot;
   pickSecondPresence: PresenceSnapshot;
   backToPresence: PresenceSnapshot & { displayValue: string | undefined };
@@ -188,6 +189,7 @@ export default function DesktopHud({
   legendStops,
   isTimelapsePlaying,
   timelapseSpeed,
+  isTimelapseSyncingFrame,
   secondaryPresence,
   pickSecondPresence,
   backToPresence,
@@ -378,6 +380,7 @@ export default function DesktopHud({
         hour={mobilitySlice.hour}
         isTimelapsePlaying={isTimelapsePlaying}
         timelapseSpeed={timelapseSpeed}
+        isSyncingFrame={isTimelapseSyncingFrame}
         onHourChange={onHourChange}
         onToggleTimelapse={onToggleTimelapse}
         onTimelapseSpeedChange={onTimelapseSpeedChange}

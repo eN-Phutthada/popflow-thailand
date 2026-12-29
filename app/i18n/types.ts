@@ -155,6 +155,7 @@ export interface Dictionary {
     populationSource: string;
     playTimelapse: string;
     pauseTimelapse: string;
+    syncingFrame: string;
     playTimelapseAriaLabel: string;
     pauseTimelapseAriaLabel: string;
     toggleSpeedAriaLabel: string;

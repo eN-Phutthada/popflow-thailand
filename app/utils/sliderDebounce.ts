@@ -1,16 +1,31 @@
 export const DEFAULT_SLIDER_DEBOUNCE_MS = 180;
 export const HOTSPOT_LOADING_WATCHDOG_MS = 3500;
-export const TIMELAPSE_FRAME_WAIT_CAP_1X_MS = 1000;
-export const TIMELAPSE_FRAME_WAIT_CAP_2X_MS = 600;
+export const TIMELAPSE_FRAME_WAIT_CAP_MOVING_1X_MS = 1000;
+export const TIMELAPSE_FRAME_WAIT_CAP_MOVING_2X_MS = 600;
+export const TIMELAPSE_FRAME_WAIT_CAP_STATIONARY_1X_MS = 2400;
+export const TIMELAPSE_FRAME_WAIT_CAP_STATIONARY_2X_MS = 1500;
+export const TIMELAPSE_SYNC_BADGE_DELAY_MS = 250;
 
 /**
  * Maximum time Time-Lapse waits for an hour-change WMS tile batch before
- * releasing the frame gate, preventing continuous pan/zoom from freezing ticks.
+ * releasing the frame gate:
+ * - Camera moving (`isCameraMoving === true`): short cap (1000ms at 1x, 600ms at 2x)
+ *   so rapid Focus / pan / zoom never freezes playback.
+ * - Camera stationary (`isCameraMoving === false`): wider bounded cap
+ *   (2400ms at 1x, 1500ms at 2x) so cold GeoServer MISS frames finish before advancing.
  */
-export function resolveTimelapseFrameWaitCapMs(speed: 1 | 2): number {
+export function resolveTimelapseFrameWaitCapMs(
+  speed: 1 | 2,
+  isCameraMoving = false,
+): number {
+  if (isCameraMoving) {
+    return speed === 2
+      ? TIMELAPSE_FRAME_WAIT_CAP_MOVING_2X_MS
+      : TIMELAPSE_FRAME_WAIT_CAP_MOVING_1X_MS;
+  }
   return speed === 2
-    ? TIMELAPSE_FRAME_WAIT_CAP_2X_MS
-    : TIMELAPSE_FRAME_WAIT_CAP_1X_MS;
+    ? TIMELAPSE_FRAME_WAIT_CAP_STATIONARY_2X_MS
+    : TIMELAPSE_FRAME_WAIT_CAP_STATIONARY_1X_MS;
 }
 
 export const SLIDER_STEP_KEYS = new Set([

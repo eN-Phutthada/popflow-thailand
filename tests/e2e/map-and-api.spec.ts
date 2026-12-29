@@ -464,4 +464,83 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
 
     await expect(pauseBtn).toBeVisible();
   });
+
+  test('shows anti-flicker Time-Lapse Sync Badge in TH/EN during slow WMS frames without shifting slider layout', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await waitForInitialMigrationLoad(page);
+
+    await page.getByRole('button', { name: 'Grid 100 ม.' }).click();
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+
+    const syncBadge = page.locator('[data-slot="timelapse-sync-badge"]');
+    const hourSlider = page.locator('#legend-hour-slider');
+    const playBtn = page.getByRole('button', {
+      name: 'เล่น Time-Lapse 24 ชั่วโมง',
+    });
+    const speedBtn = page.getByRole('button', {
+      name: 'สลับความเร็ว Time-Lapse',
+    });
+
+    await expect(playBtn).toBeVisible();
+    await expect(syncBadge).toHaveAttribute('data-visible', 'false');
+
+    const sliderBoxBefore = await hourSlider.boundingBox();
+    expect(sliderBoxBefore).not.toBeNull();
+
+    // Delay Grid WMS tile responses by 650ms (> 250ms anti-flicker threshold, < 1500ms 2x stationary cap)
+    let delayActive = false;
+    await page.route('**/api/geo/geonext/wms**', async (route) => {
+      if (delayActive && route.request().url().includes('mobility_density_grid')) {
+        await new Promise((r) => setTimeout(r, 650));
+      }
+      await route.continue();
+    });
+
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('2x');
+    delayActive = true;
+    await playBtn.click();
+
+    // Badge must appear in Thai during slow frame sync without shifting slider geometry
+    await expect(syncBadge).toHaveAttribute('data-visible', 'true', {
+      timeout: 5000,
+    });
+    await expect(syncBadge).toContainText('กำลังซิงก์ภาพ...');
+
+    const sliderBoxDuring = await hourSlider.boundingBox();
+    expect(sliderBoxDuring).not.toBeNull();
+    if (sliderBoxBefore && sliderBoxDuring) {
+      expect(Math.abs(sliderBoxDuring.x - sliderBoxBefore.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sliderBoxDuring.y - sliderBoxBefore.y)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(sliderBoxDuring.width - sliderBoxBefore.width),
+      ).toBeLessThanOrEqual(1);
+    }
+
+    // Once slow tiles settle (disable delay), badge must clear cleanly
+    delayActive = false;
+    await expect(syncBadge).toHaveAttribute('data-visible', 'false', {
+      timeout: 5000,
+    });
+
+    // Switch to EN and verify bilingual Sync Badge label
+    await page
+      .getByRole('group', { name: 'สลับภาษา' })
+      .getByRole('button', { name: 'en', exact: true })
+      .click();
+    delayActive = true;
+    await expect(syncBadge).toHaveAttribute('data-visible', 'true', {
+      timeout: 5000,
+    });
+    await expect(syncBadge).toContainText('Syncing frame...');
+
+    delayActive = false;
+    await expect(syncBadge).toHaveAttribute('data-visible', 'false', {
+      timeout: 5000,
+    });
+
+    await page.unroute('**/api/geo/geonext/wms**');
+  });
 });
