@@ -138,7 +138,7 @@ sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
 ├── unit/                      # Vitest unit tests (18 files, 106 tests)
-└── e2e/                       # Playwright E2E suite (5 spec files, 41 tests) + shared helpers.ts:
+└── e2e/                       # Playwright E2E suite (5 spec files, 42 tests) + shared helpers.ts:
                                # smoke.spec.ts, desktop-hud.spec.ts, mobile-hud.spec.ts,
                                # map-and-api.spec.ts, i18n-a11y.spec.ts
 ```
@@ -198,7 +198,7 @@ yarn lint                                    # ESLint check
 yarn test:unit                               # Vitest unit test suite (18 files, 106 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack standalone)
 yarn demo:check                              # Preflight check (/api/health, /api/geo WFS, 403 guard)
-yarn test:e2e                                # Playwright E2E suite (5 files, 41 tests, workers: 1)
+yarn test:e2e                                # Playwright E2E suite (5 files, 42 tests, workers: 1)
 yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (92 steps)
 ```
 

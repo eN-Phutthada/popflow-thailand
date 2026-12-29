@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Crosshair, Trophy, X } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import type { SheetSnap } from '../../hooks/useBottomSheetDrag';
 import {
   formatHourLabel,
@@ -17,7 +17,6 @@ import type {
   ProvinceOption,
   TravelRouteStats,
 } from '../../types/geo';
-import type { PresenceSnapshot } from '../../utils/animatedPresence';
 import type { MobilitySliceState } from '../../utils/dataSources';
 import {
   type BasemapMode,
@@ -96,8 +95,7 @@ export interface MobileHudProps {
   isTimelapsePlaying: boolean;
   timelapseSpeed: 1 | 2;
   isTimelapseSyncingFrame: boolean;
-  pickSecondPresence: PresenceSnapshot;
-  backToPresence: PresenceSnapshot & { displayValue: string | undefined };
+  externalCollapseToPeekToken?: number;
   onTabChange: (tab: MenuTab) => void;
   onOpenMobileFilter: () => void;
   onToggleMobileFilter: () => void;
@@ -193,8 +191,7 @@ export default function MobileHud({
   isTimelapsePlaying,
   timelapseSpeed,
   isTimelapseSyncingFrame,
-  pickSecondPresence,
-  backToPresence,
+  externalCollapseToPeekToken = 0,
   onTabChange,
   onOpenMobileFilter,
   onToggleMobileFilter,
@@ -589,57 +586,6 @@ export default function MobileHud({
         />
       </div>
 
-      {pickSecondPresence.shouldRender && (
-        <div
-          role="status"
-          data-state={pickSecondPresence.dataState}
-          aria-hidden={pickSecondPresence.isExiting || undefined}
-          inert={pickSecondPresence.isExiting || undefined}
-          className={`ui-presence-pill fixed left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md ${
-            isLandscape
-              ? 'top-[3.25rem] max-w-[calc(100vw-8rem)]'
-              : 'top-[4.25rem] max-w-[calc(100vw-11.5rem)]'
-          } ${pickSecondPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
-        >
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
-          />
-          <span className="truncate">{t.compare.pickSecondMapHint}</span>
-          <button
-            type="button"
-            onClick={onCloseCompareDistricts}
-            aria-label={t.compare.cancelCompareAriaLabel}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {backToPresence.shouldRender && backToPresence.displayValue && (
-        <button
-          type="button"
-          data-state={backToPresence.dataState}
-          aria-hidden={backToPresence.isExiting || undefined}
-          inert={backToPresence.isExiting || undefined}
-          onClick={handleMobileFocusSelectedTarget}
-          className={`ui-presence-pill fixed left-1/2 z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
-            isLandscape
-              ? 'top-[3.25rem] max-w-[calc(100vw-8rem)]'
-              : 'top-[4.25rem] max-w-[calc(100vw-11.5rem)]'
-          } ${backToPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
-        >
-          <Crosshair
-            className="h-3.5 w-3.5 shrink-0 text-violet-700"
-            aria-hidden="true"
-          />
-          <span className="truncate">
-            {t.map.backToTarget(backToPresence.displayValue)}
-          </span>
-        </button>
-      )}
-
       <MobileLegendBar
         hudMode={hudMode}
         activeTab={activeTab}
@@ -662,7 +608,7 @@ export default function MobileHud({
         sheetKind={sheetKind}
         contentKey={sheetContentKey}
         resetKey={selectedProvinceCode}
-        collapseToPeekToken={collapseToPeekToken}
+        collapseToPeekToken={collapseToPeekToken + externalCollapseToPeekToken}
         onClose={handleCloseActiveSheet}
         onSnapChange={setSheetSnap}
       >

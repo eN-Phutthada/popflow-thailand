@@ -1,11 +1,14 @@
 'use client';
 
 import { memo, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Crosshair, X } from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { resolveGeoserverErrorMessage, useLocale } from '../i18n';
+import type { PresenceSnapshot } from '../utils/animatedPresence';
+import type { ViewportHudMode } from '../utils/viewportHud';
 
 interface MapBannersProps {
+  hudMode: ViewportHudMode;
   geoserverError: string | null;
   retryingGeoserver: boolean;
   onRetryGeoserver: () => void;
@@ -15,9 +18,14 @@ interface MapBannersProps {
   loadingProvince: boolean;
   loadingHotspots?: boolean;
   selectedProvinceCode: string;
+  pickSecondPresence: PresenceSnapshot;
+  backToPresence: PresenceSnapshot & { displayValue: string | undefined };
+  onCloseCompareDistricts: () => void;
+  onFocusSelectedTarget: () => void;
 }
 
 const MapBanners = memo(function MapBanners({
+  hudMode,
   geoserverError,
   retryingGeoserver,
   onRetryGeoserver,
@@ -27,6 +35,10 @@ const MapBanners = memo(function MapBanners({
   loadingProvince,
   loadingHotspots = false,
   selectedProvinceCode,
+  pickSecondPresence,
+  backToPresence,
+  onCloseCompareDistricts,
+  onFocusSelectedTarget,
 }: MapBannersProps) {
   const { t } = useLocale();
   const [showHotspotsLoader, setShowHotspotsLoader] = useState(false);
@@ -55,16 +67,51 @@ const MapBanners = memo(function MapBanners({
     value: loaderLabel,
   });
 
+  const hasAnyPill =
+    (errorPresence.shouldRender && Boolean(errorPresence.displayValue)) ||
+    softwarePresence.shouldRender ||
+    loaderPresence.shouldRender ||
+    pickSecondPresence.shouldRender ||
+    (backToPresence.shouldRender && Boolean(backToPresence.displayValue));
+
+  if (!hasAnyPill) return null;
+
+  const isDesktop = hudMode === 'desktop';
+  const isLandscape = hudMode === 'mobile-landscape';
+
+  const stackTopClass = isDesktop
+    ? 'top-3'
+    : isLandscape
+      ? 'top-[3.25rem]'
+      : 'top-[4.25rem]';
+
+  const compactPillMaxW = isDesktop
+    ? 'max-w-[min(26rem,calc(100vw-40rem))]'
+    : isLandscape
+      ? 'max-w-[calc(100vw-8rem)]'
+      : 'max-w-[calc(100vw-11.5rem)]';
+
+  const noticePillMaxW = isDesktop
+    ? 'max-w-[min(36rem,calc(100vw-2rem))]'
+    : isLandscape
+      ? 'max-w-[92vw]'
+      : 'max-w-[94vw]';
+
   return (
-    <>
+    <div
+      data-slot="map-overlay-pill-stack"
+      className={`pointer-events-none fixed inset-x-0 z-20 flex flex-col items-center gap-2 px-3 ${stackTopClass}`}
+    >
       {errorPresence.shouldRender && errorPresence.displayValue && (
         <div
           role="alert"
           data-state={errorPresence.dataState}
           aria-hidden={errorPresence.isExiting || undefined}
           inert={errorPresence.isExiting || undefined}
-          className={`ui-presence-pill absolute top-[4.25rem] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg md:top-3 short:top-[3.25rem] ${
-            errorPresence.isExiting ? 'pointer-events-none' : ''
+          className={`ui-presence-pill flex items-center gap-2 rounded-full border border-rose-300 bg-rose-50/95 px-3.5 py-1.5 text-xs font-medium text-rose-900 shadow-lg ${noticePillMaxW} ${
+            errorPresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
           }`}
         >
           <span className="h-2 w-2 shrink-0 motion-safe:animate-pulse rounded-full bg-rose-500" />
@@ -93,11 +140,11 @@ const MapBanners = memo(function MapBanners({
           data-state={softwarePresence.dataState}
           aria-hidden={softwarePresence.isExiting || undefined}
           inert={softwarePresence.isExiting || undefined}
-          className={`ui-presence-pill absolute left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${
-            resolvedError
-              ? 'top-[6.75rem] md:top-12 short:top-[5.5rem]'
-              : 'top-[4.25rem] md:top-3 short:top-[3.25rem]'
-          } ${softwarePresence.isExiting ? 'pointer-events-none' : ''}`}
+          className={`ui-presence-pill flex items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3.5 py-1.5 text-xs font-medium text-amber-900 shadow-md ${noticePillMaxW} ${
+            softwarePresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
+          }`}
         >
           <span className="truncate">{t.banners.softwareRendererNotice}</span>
           <button
@@ -113,19 +160,71 @@ const MapBanners = memo(function MapBanners({
 
       {loaderPresence.shouldRender && (
         <div
+          role="status"
+          data-slot="map-loading-pill"
           data-state={loaderPresence.dataState}
           aria-hidden={loaderPresence.isExiting || undefined}
-          className={`ui-presence-pill pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${
-            softwareRendererNotice
-              ? 'top-[6.75rem] md:top-12 short:top-[5.5rem]'
-              : 'top-[4.25rem] md:top-3 short:top-[3.25rem]'
-          }`}
+          className={`ui-presence-pill pointer-events-none flex items-center gap-2 rounded-full border border-zinc-200/90 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-md ${compactPillMaxW}`}
         >
-          <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
-          <span>{loaderPresence.displayValue ?? loaderLabel}</span>
+          <span className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 border-zinc-300 border-t-violet-600" />
+          <span className="truncate">
+            {loaderPresence.displayValue ?? loaderLabel}
+          </span>
         </div>
       )}
-    </>
+
+      {pickSecondPresence.shouldRender && (
+        <div
+          role="status"
+          data-state={pickSecondPresence.dataState}
+          aria-hidden={pickSecondPresence.isExiting || undefined}
+          inert={pickSecondPresence.isExiting || undefined}
+          className={`ui-presence-pill flex items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md ${compactPillMaxW} ${
+            pickSecondPresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
+          />
+          <span className="truncate">{t.compare.pickSecondMapHint}</span>
+          <button
+            type="button"
+            onClick={onCloseCompareDistricts}
+            aria-label={t.compare.cancelCompareAriaLabel}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {backToPresence.shouldRender && backToPresence.displayValue && (
+        <button
+          type="button"
+          data-slot="map-back-to-pill"
+          data-state={backToPresence.dataState}
+          aria-hidden={backToPresence.isExiting || undefined}
+          inert={backToPresence.isExiting || undefined}
+          onClick={onFocusSelectedTarget}
+          className={`ui-presence-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color,transform] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${compactPillMaxW} ${
+            backToPresence.isExiting
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
+          }`}
+        >
+          <Crosshair
+            className="h-3.5 w-3.5 shrink-0 text-violet-700"
+            aria-hidden="true"
+          />
+          <span className="truncate">
+            {t.map.backToTarget(backToPresence.displayValue)}
+          </span>
+        </button>
+      )}
+    </div>
   );
 });
 

@@ -132,6 +132,7 @@ export default function MapView() {
   const failedWmsSourcesRef = useRef<Set<string>>(new Set());
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [mobileCollapseToPeekToken, setMobileCollapseToPeekToken] = useState(0);
   const [secondaryFilterOpen, setSecondaryFilterOpen] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [contextMenu, setContextMenu] = useState<MapContextMenuState | null>(
@@ -1411,6 +1412,13 @@ export default function MapView() {
     value: activeTargetLabel ?? undefined,
   });
 
+  const handleFocusFromBannerPill = useCallback(() => {
+    if (hudMode === 'mobile-portrait') {
+      setMobileCollapseToPeekToken((n) => n + 1);
+    }
+    focusSelectedTarget();
+  }, [hudMode, focusSelectedTarget]);
+
   const activeRightPanel = useMemo<RightPanelSnapshot | null>(() => {
     if (showRanking) {
       return { kind: 'ranking' };
@@ -1552,8 +1560,7 @@ export default function MapView() {
           isTimelapsePlaying={isTimelapsePlaying}
           timelapseSpeed={timelapseSpeed}
           isTimelapseSyncingFrame={isTimelapseSyncingFrame}
-          pickSecondPresence={pickSecondPresence}
-          backToPresence={backToPresence}
+          externalCollapseToPeekToken={mobileCollapseToPeekToken}
           onTabChange={handleTabChange}
           onOpenMobileFilter={handleOpenMobileFilter}
           onToggleMobileFilter={handleToggleMobileFilter}
@@ -1639,8 +1646,6 @@ export default function MapView() {
             timelapseSpeed={timelapseSpeed}
             isTimelapseSyncingFrame={isTimelapseSyncingFrame}
             secondaryPresence={secondaryPresence}
-            pickSecondPresence={pickSecondPresence}
-            backToPresence={backToPresence}
             rightPanelPresence={rightPanelPresence}
             didSwapRightKind={didSwapRightKind}
             onTabChange={handleTabChange}
@@ -1694,6 +1699,7 @@ export default function MapView() {
       )}
 
       <MapBanners
+        hudMode={hudMode}
         geoserverError={geoserverError}
         retryingGeoserver={retryingGeoserver}
         onRetryGeoserver={handleRetryGeoserver}
@@ -1707,6 +1713,10 @@ export default function MapView() {
           densityViewMode === 'circles'
         }
         selectedProvinceCode={selectedProvinceCode}
+        pickSecondPresence={pickSecondPresence}
+        backToPresence={backToPresence}
+        onCloseCompareDistricts={handleCloseCompareDistricts}
+        onFocusSelectedTarget={handleFocusFromBannerPill}
       />
 
       {showAbout && <DataDictionaryModal onClose={handleCloseAbout} />}

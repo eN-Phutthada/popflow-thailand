@@ -555,4 +555,159 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
 
     await page.unroute('**/api/geo/geonext/wms**');
   });
+
+  test('stacks loadingHotspots and backToTarget pills vertically with zero overlap on Desktop (1280x720) and Mobile (390x844, 667x375)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const intersectionArea = (
+      a: { x: number; y: number; width: number; height: number },
+      b: { x: number; y: number; width: number; height: number },
+    ) => {
+      const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+      const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+      return ix * iy;
+    };
+
+    const viewports = [
+      { width: 1280, height: 720, isMobile: false },
+      { width: 390, height: 844, isMobile: true },
+      { width: 667, height: 375, isMobile: true },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForInitialMigrationLoad(page);
+
+      if (vp.isMobile) {
+        await page.getByRole('button', { name: /ตัวกรอง|Filters/ }).first().click();
+      }
+
+      // Switch to Lamphun (51) and Grid 100m, then search coordinate 18.5707, 99.0447
+      await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+      if (vp.isMobile) {
+        await page.getByRole('button', { name: /ตัวกรอง|Filters/ }).first().click();
+      }
+      await page.getByRole('button', { name: /Grid 100 ม\.|100m Grid/i }).click();
+      const searchInput = page.locator('#filter-search');
+      await searchInput.fill('18.5707, 99.0447');
+      await searchInput.press('Enter');
+
+      // Wait for HotspotDetailCard to open
+      await expect(
+        page.getByRole('button', { name: /โฟกัสตำแหน่งนี้บนแผนที่|Focus on map/i }).first(),
+      ).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(350);
+
+      // Gate Grid 100m WMS tiles so loadingHotspots stays visible while we pan off-target
+      let releaseGate: (() => void) | null = null;
+      let gatePromise: Promise<void> | null = null;
+      const armGate = () => {
+        gatePromise = new Promise<void>((resolve) => {
+          releaseGate = resolve;
+        });
+      };
+      const openGate = () => {
+        releaseGate?.();
+        releaseGate = null;
+        gatePromise = null;
+      };
+
+      await page.route('**/api/geo/geonext/wms**', async (route) => {
+        if (
+          gatePromise &&
+          route.request().url().includes('mobility_density_grid')
+        ) {
+          await gatePromise;
+        }
+        await route.continue().catch(() => {});
+      });
+
+      armGate();
+
+      // Pan away from the Grid 100m target so both loadingHotspots and backToTarget render together
+      const startX = Math.round(vp.width * (vp.isMobile ? 0.85 : 0.58));
+      const startY = Math.round(vp.height * (vp.isMobile ? 0.36 : 0.52));
+      const endX = Math.round(vp.width * (vp.isMobile ? 0.12 : 0.32));
+      const endY = Math.round(vp.height * (vp.isMobile ? 0.12 : 0.25));
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(endX, endY, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(70);
+      }
+
+      const loadingPill = page.locator('[data-slot="map-loading-pill"]');
+      const backToPill = page.locator('[data-slot="map-back-to-pill"]');
+
+      await expect(
+        loadingPill,
+        `${vp.width}x${vp.height} loadingHotspots pill visible`,
+      ).toBeVisible({ timeout: 6000 });
+      await expect(
+        backToPill,
+        `${vp.width}x${vp.height} backToTarget pill visible`,
+      ).toBeVisible({ timeout: 6000 });
+
+      const loadingBox = await loadingPill.boundingBox();
+      const backToBox = await backToPill.boundingBox();
+      expect(loadingBox).not.toBeNull();
+      expect(backToBox).not.toBeNull();
+
+      if (loadingBox && backToBox) {
+        // Zero overlap between loadingHotspots and backToTarget
+        expect(
+          intersectionArea(loadingBox, backToBox),
+          `${vp.width}x${vp.height} loading vs backTo overlap`,
+        ).toBe(0);
+        // Strictly stacked vertically (backTo below loading)
+        expect(backToBox.y).toBeGreaterThanOrEqual(
+          loadingBox.y + loadingBox.height - 0.5,
+        );
+        // Both inside viewport
+        for (const [label, box] of [
+          ['loadingPill', loadingBox],
+          ['backToPill', backToBox],
+        ] as const) {
+          expect(box.x, `${vp.width}x${vp.height} ${label} left`).toBeGreaterThanOrEqual(0);
+          expect(box.y, `${vp.width}x${vp.height} ${label} top`).toBeGreaterThanOrEqual(0);
+          expect(
+            box.x + box.width,
+            `${vp.width}x${vp.height} ${label} right`,
+          ).toBeLessThanOrEqual(vp.width + 0.5);
+          expect(
+            box.y + box.height,
+            `${vp.width}x${vp.height} ${label} bottom`,
+          ).toBeLessThanOrEqual(vp.height + 0.5);
+        }
+
+        // On Mobile, neither pill may overlap MobileTopBar
+        if (vp.isMobile) {
+          const topBarBox = await page
+            .locator('[data-slot="mobile-top-bar"]')
+            .boundingBox();
+          expect(topBarBox).not.toBeNull();
+          if (topBarBox) {
+            expect(
+              intersectionArea(loadingBox, topBarBox),
+              `${vp.width}x${vp.height} loading vs MobileTopBar overlap`,
+            ).toBe(0);
+            expect(
+              intersectionArea(backToBox, topBarBox),
+              `${vp.width}x${vp.height} backTo vs MobileTopBar overlap`,
+            ).toBe(0);
+          }
+        }
+      }
+
+      openGate();
+      await page.unroute('**/api/geo/geonext/wms**');
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
 });
