@@ -227,6 +227,7 @@ const UI_STRINGS = {
     contextResetView: 'ล้างการเลือก / รีเซ็ตมุมมอง',
     tabDensityRe: /1\. จำนวนประชากร/,
     tabTravelRe: /2\. การเดินทาง/,
+    mobileTabTravelRe: /2\. เดินทาง/,
     tabEntryExitRe: /3\. เข้า-ออกเขต/,
     top30: 'Top 30',
     top80: 'Top 80',
@@ -288,6 +289,7 @@ const UI_STRINGS = {
     contextResetView: 'Clear selection / Reset view',
     tabDensityRe: /1\. Population/,
     tabTravelRe: /2\. Travel Flows/,
+    mobileTabTravelRe: /2\. Travel/,
     tabEntryExitRe: /3\. Entry \/ Exit/,
     top30: 'Top 30',
     top80: 'Top 80',
@@ -1272,6 +1274,50 @@ async function runResponsiveAudit(context, { baseUrl, locale, viewport, runStep 
         .getByRole('heading', { name: /Top 10/ })
         .waitFor({ state: 'visible', timeout: 5000 });
     });
+
+    await step(
+      'detail',
+      'Select #1 subdistrict from Top 10 to open DistrictDetailCard',
+      async () => {
+        const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+        const firstRankBtn = sheet.getByRole('button', { name: /^#1/ }).first();
+        await firstRankBtn.waitFor({ state: 'visible', timeout: 5000 });
+        await firstRankBtn.click();
+        await page
+          .getByRole('button', { name: s.closeDistrict, exact: true })
+          .waitFor({ state: 'visible', timeout: 8000 });
+      },
+      { waitForNetwork: true, networkTimeoutMs: 700 },
+    );
+
+    await step(
+      'travel-timelapse',
+      'Close Detail Card & switch to Travel tab with Time-Lapse controls',
+      async () => {
+        await page
+          .getByRole('button', { name: s.closeDistrict, exact: true })
+          .click();
+        await page
+          .locator('[data-slot="mobile-bottom-sheet"]')
+          .waitFor({ state: 'hidden', timeout: 5000 });
+        const odRes = page.waitForResponse(
+          (res) =>
+            res.url().includes('/api/geo/geonext/ows') &&
+            res.url().includes('mobility_od_trips') &&
+            res.ok(),
+          { timeout: 15000 },
+        );
+        await page.getByRole('button', { name: s.mobileTabTravelRe }).click();
+        await odRes;
+        await page
+          .locator('[data-slot="mobile-legend-bar"] #legend-hour-slider')
+          .waitFor({ state: 'visible', timeout: 8000 });
+        await page
+          .getByRole('button', { name: s.playBtn, exact: true })
+          .waitFor({ state: 'visible', timeout: 5000 });
+      },
+      { waitForNetwork: true, networkTimeoutMs: 800, minPaintMs: 120 },
+    );
   } finally {
     await page.close();
   }

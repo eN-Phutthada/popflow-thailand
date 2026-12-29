@@ -135,7 +135,9 @@ sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
 ├── unit/                      # Vitest unit tests (16 files, 81 tests)
-└── e2e/                       # Playwright smoke, responsive, i18n, UI motion, and API E2E tests (2 files, 34 tests)
+└── e2e/                       # Playwright E2E suite (5 spec files, 36 tests) + shared helpers.ts:
+                               # smoke.spec.ts, desktop-hud.spec.ts, mobile-hud.spec.ts,
+                               # map-and-api.spec.ts, i18n-a11y.spec.ts
 ```
 
 ---
@@ -192,13 +194,13 @@ npx tsc --noEmit                             # Strict TypeScript typecheck
 yarn lint                                    # ESLint check
 yarn test:unit                               # Vitest unit test suite (16 files, 81 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack)
-yarn test:e2e                                # Playwright E2E suite (2 files, 34 tests, workers: 1)
-yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (84 steps)
+yarn test:e2e                                # Playwright E2E suite (5 files, 36 tests, workers: 1)
+yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (92 steps)
 ```
 
 #### Playwright UI Button Audit (`scripts/ui-button-audit.mjs`)
 
-`yarn audit:ui` runs an automated Chromium walkthrough against a running server (default `http://localhost:3000`), verifying page errors, console errors, and HTTP `>= 400` responses at every interactive step (2 locales × (36 desktop steps + 2 responsive viewports × 3 steps) = **84 steps** with `--lang=both --all-viewports`, or **72 steps** in default Desktop-only `--lang=both` mode).
+`yarn audit:ui` runs an automated Chromium walkthrough against a running server (default `http://localhost:3000`), verifying page errors, console errors, and HTTP `>= 400` responses at every interactive step (2 locales × (36 desktop steps + 2 responsive viewports × 5 steps) = **92 steps** with `--lang=both --all-viewports`, **20 steps** with `--only-responsive`, or **72 steps** in default Desktop-only `--lang=both` mode).
 
 Verified CLI flags:
 - `--url=<url>` — Base URL to audit (default: `http://localhost:3000`)
@@ -211,9 +213,9 @@ Verified CLI flags:
 - `--headed` — Show the live browser window while auditing
 
 ```bash
-yarn audit:ui --lang=both --all-viewports                  # Full 84-step TH/EN + responsive gallery
+yarn audit:ui --lang=both --all-viewports                  # Full 92-step TH/EN + responsive gallery
 yarn audit:ui --lang=en --section=tab1,compare --headed    # Targeted interactive check in visible browser
-yarn audit:ui --only-responsive --parallel                 # Fast Mobile (390x844) & Landscape (667x375) audit
+yarn audit:ui --only-responsive --parallel                 # Fast 20-step Mobile (390x844) & Landscape (667x375) audit
 ```
 
 Each run writes step screenshots, `summary.json`, and a standalone **`report.html`** screenshot gallery to `artifacts/ui-audit/<YYYYMMDD-HHMMSS>/`. The `artifacts/` directory is listed in `.gitignore` and should **never** be committed.

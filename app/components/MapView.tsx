@@ -1039,6 +1039,9 @@ export default function MapView() {
       setCompareSecondary(null);
       setCompareMonthsDistrict(null);
       setShowRanking(false);
+      if (isMobileHudRef.current) {
+        setSelectedDistrict(null);
+      }
       dismissMobileChromeOnSelection();
     },
     [dismissMobileChromeOnSelection],
