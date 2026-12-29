@@ -5,6 +5,7 @@ type SheetSnap = 'peek' | 'half' | 'expanded';
 interface UseBottomSheetDragOptions {
   onClose: () => void;
   initialSnap?: SheetSnap;
+  enabled?: boolean;
 }
 
 const SNAP_HEIGHT_CLASS: Record<SheetSnap, string> = {
@@ -16,6 +17,7 @@ const SNAP_HEIGHT_CLASS: Record<SheetSnap, string> = {
 export function useBottomSheetDrag({
   onClose,
   initialSnap = 'half',
+  enabled = true,
 }: UseBottomSheetDragOptions) {
   const [snap, setSnap] = useState<SheetSnap>(initialSnap);
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -47,6 +49,7 @@ export function useBottomSheetDrag({
   };
 
   const beginDrag = (clientY: number, fromHandle: boolean) => {
+    if (!enabled) return;
     if (
       typeof window !== 'undefined' &&
       (window.innerWidth >= 768 || window.innerHeight <= 520)
@@ -191,23 +194,27 @@ export function useBottomSheetDrag({
     snapHeightClass: SNAP_HEIGHT_CLASS[snap],
     cycleSnap,
     sheetRef,
-    sheetTouchHandlers: {
-      onTouchStart: (e: React.TouchEvent) => {
-        const touch = e.touches[0];
-        if (touch) beginDrag(touch.clientY, false);
-      },
-      onTouchMove: (e: React.TouchEvent) => {
-        const touch = e.touches[0];
-        if (touch) moveDrag(touch.clientY, e);
-      },
-      onTouchEnd: endDrag,
-      onTouchCancel: endDrag,
-    },
-    handlePointerHandlers: {
-      onPointerDown: handlePointerDown,
-      onPointerMove: handlePointerMove,
-      onPointerUp: handlePointerUp,
-      onPointerCancel: handlePointerUp,
-    },
+    sheetTouchHandlers: enabled
+      ? {
+          onTouchStart: (e: React.TouchEvent) => {
+            const touch = e.touches[0];
+            if (touch) beginDrag(touch.clientY, false);
+          },
+          onTouchMove: (e: React.TouchEvent) => {
+            const touch = e.touches[0];
+            if (touch) moveDrag(touch.clientY, e);
+          },
+          onTouchEnd: endDrag,
+          onTouchCancel: endDrag,
+        }
+      : {},
+    handlePointerHandlers: enabled
+      ? {
+          onPointerDown: handlePointerDown,
+          onPointerMove: handlePointerMove,
+          onPointerUp: handlePointerUp,
+          onPointerCancel: handlePointerUp,
+        }
+      : {},
   };
 }

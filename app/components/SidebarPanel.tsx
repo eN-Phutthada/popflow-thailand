@@ -44,6 +44,7 @@ interface SidebarPanelProps {
   hasActiveFilter?: boolean;
   showRanking?: boolean;
   onToggleRanking?: () => void;
+  onOpenAbout?: () => void;
 }
 
 const SidebarPanel = memo(function SidebarPanel({
@@ -55,6 +56,7 @@ const SidebarPanel = memo(function SidebarPanel({
   hasActiveFilter = false,
   showRanking = false,
   onToggleRanking,
+  onOpenAbout,
 }: SidebarPanelProps) {
   const [showAbout, setShowAbout] = useState(false);
   const { locale, setLocale, t } = useLocale();
@@ -183,7 +185,13 @@ const SidebarPanel = memo(function SidebarPanel({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    onClick={() => setShowAbout(true)}
+                    onClick={() => {
+                      if (onOpenAbout) {
+                        onOpenAbout();
+                      } else {
+                        setShowAbout(true);
+                      }
+                    }}
                     aria-label={t.sidebar.aboutAriaLabel}
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                   >
@@ -333,7 +341,9 @@ const SidebarPanel = memo(function SidebarPanel({
         />
       </div>
 
-      {showAbout && <DataDictionaryModal onClose={() => setShowAbout(false)} />}
+      {!onOpenAbout && showAbout && (
+        <DataDictionaryModal onClose={() => setShowAbout(false)} />
+      )}
     </div>
   );
 });

@@ -49,6 +49,7 @@ interface DistrictDetailCardProps {
   onClose: () => void;
   onStartCompare?: (district: GeoServerDistrictProps) => void;
   onStartCompareMonths?: (district: GeoServerDistrictProps) => void;
+  embedded?: boolean;
 }
 
 export default function DistrictDetailCard({
@@ -65,6 +66,7 @@ export default function DistrictDetailCard({
   onClose,
   onStartCompare,
   onStartCompareMonths,
+  embedded = false,
 }: DistrictDetailCardProps) {
   const { locale, t } = useLocale();
   const showNetFlowSection =
@@ -90,7 +92,7 @@ export default function DistrictDetailCard({
     cycleSnap,
     sheetTouchHandlers,
     handlePointerHandlers,
-  } = useBottomSheetDrag({ onClose });
+  } = useBottomSheetDrag({ onClose, enabled: !embedded });
 
   const districtInsights = useMemo(() => {
     const badges: { label: string; cls: string }[] = [];
@@ -162,29 +164,8 @@ export default function DistrictDetailCard({
     getMigrationSourceShortLabel(district.migration as MigrationType, locale) ??
     district.migration;
 
-  return (
-    <Card
-      ref={sheetRef}
-      {...sheetTouchHandlers}
-      className={`pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 short:max-h-[calc(100dvh-7.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
-    >
-      <div
-        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
-        {...handlePointerHandlers}
-      >
-        <button
-          type="button"
-          onClick={cycleSnap}
-          aria-label={
-            snap === 'expanded'
-              ? t.sheet.collapse
-              : snap === 'peek'
-                ? t.sheet.medium
-                : t.sheet.expand
-          }
-          className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
-        />
-      </div>
+  const content = (
+    <>
       <div className="flex items-start justify-between gap-2 border-b border-zinc-200 pb-1.5">
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold text-zinc-900">
@@ -466,6 +447,41 @@ export default function DistrictDetailCard({
           )}
         </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="flex w-full flex-col text-sm text-zinc-800">
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <Card
+      ref={sheetRef}
+      {...sheetTouchHandlers}
+      className={`pointer-events-auto ui-scrollbar w-full shrink-0 gap-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-t-2xl rounded-b-none border border-zinc-200/85 bg-white p-3.5 text-sm text-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/[0.03] transition-[max-height] duration-200 ease-[var(--ease-ui-smooth)] motion-reduce:transition-none md:max-h-[calc(100vh-3.5rem)] md:w-72 md:rounded-2xl md:p-3 lg:w-[22rem] lg:p-3.5 short:max-h-[calc(100dvh-7.5rem)] short:w-72 short:rounded-2xl short:p-2.5 ${snapHeightClass}`}
+    >
+      <div
+        className="-mx-4 -mt-4 mb-2 cursor-grab touch-none pt-3 pb-1.5 active:cursor-grabbing md:hidden short:hidden"
+        {...handlePointerHandlers}
+      >
+        <button
+          type="button"
+          onClick={cycleSnap}
+          aria-label={
+            snap === 'expanded'
+              ? t.sheet.collapse
+              : snap === 'peek'
+                ? t.sheet.medium
+                : t.sheet.expand
+          }
+          className="mx-auto block h-1.5 w-11 rounded-full bg-zinc-300 transition-colors hover:bg-zinc-400"
+        />
+      </div>
+      {content}
     </Card>
   );
 }
