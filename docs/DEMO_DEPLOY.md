@@ -58,6 +58,21 @@ winget install --id Cloudflare.cloudflared
 
 ### 3.1 แบบด่วนไม่ต้องมีโดเมน (Quick Tunnel — แนะนำสำหรับ Demo)
 
+สามารถสั่งรันผ่านสคริปต์ของโปรเจกต์ (`scripts/demo-tunnel.mjs`) ซึ่งจะตรวจ `cloudflared`, รัน preflight (`yarn demo:check`), เปิด Tunnel และปิดทุกโปรเซสให้สะอาดเมื่อกด `Ctrl+C`:
+
+```powershell
+# แบบรันครบจบในคำสั่งเดียว (สตาร์ท Next.js 127.0.0.1:3000 + TRUST_CLOUDFLARE_TUNNEL=true + preflight + Quick Tunnel)
+yarn demo:tunnel --with-app
+
+# หรือ build production ใหม่ก่อนแล้วเปิด Tunnel ทันที
+yarn demo:tunnel --with-app --build
+
+# หรือกรณีสตาร์ท Next.js / Docker ไว้แล้ว (ต้องตั้ง TRUST_CLOUDFLARE_TUNNEL=true) ต้องการแค่ preflight + เปิด Quick Tunnel
+yarn demo:tunnel
+```
+
+หรือรัน `cloudflared` โดยตรง:
+
 ```powershell
 cloudflared tunnel --url http://127.0.0.1:3000
 ```
@@ -70,7 +85,7 @@ cloudflared tunnel --url http://127.0.0.1:3000
 cloudflared tunnel login
 cloudflared tunnel create popflow-demo
 cloudflared tunnel route dns popflow-demo demo.yourdomain.com
-cloudflared tunnel run --url http://127.0.0.1:3000 popflow-demo
+yarn demo:tunnel --name=popflow-demo --with-app
 ```
 
 ---

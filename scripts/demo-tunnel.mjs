@@ -1,0 +1,363 @@
+#!/usr/bin/env node
+/**
+ * PopFlow Thailand — Cloudflare Tunnel Runner
+ * Starts a Cloudflare Quick Tunnel (or Named Tunnel) pointing to the local
+ * Next.js server, runs preflight health/security checks first, and cleanly
+ * terminates child processes on Ctrl+C.
+ *
+ * Usage:
+ *   yarn demo:tunnel                          # Preflight + Quick Tunnel -> http://127.0.0.1:3000
+ *   yarn demo:tunnel --with-app               # Start Next.js (127.0.0.1:3000, TRUST_CLOUDFLARE_TUNNEL=true) + Tunnel
+ *   yarn demo:tunnel --with-app --build       # Build production bundle, start Next.js, preflight, and open Tunnel
+ *   yarn demo:tunnel --port=3001 --with-app   # Use a custom local port
+ *   yarn demo:tunnel --name=popflow-demo      # Run a configured Named Tunnel
+ *   yarn demo:tunnel --skip-check             # Skip preflight check before opening tunnel
+ */
+
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, '..');
+const PREFLIGHT_SCRIPT = path.join(__dirname, 'demo-preflight.mjs');
+
+const args = process.argv.slice(2);
+
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(`PopFlow Thailand — Cloudflare Tunnel Runner
+
+Usage:
+  yarn demo:tunnel [options]
+
+Options:
+  --port, -p <port>   Local Next.js port (default: $PORT or 3000)
+  --url <url>         Target origin URL (default: http://127.0.0.1:<port>)
+  --name <tunnel>     Run a Named Tunnel instead of a Quick Tunnel
+  --with-app          Start local Next.js server (127.0.0.1, TRUST_CLOUDFLARE_TUNNEL=true)
+  --build             Run production build before starting Next.js (implies --with-app)
+  --skip-check        Skip demo preflight check before starting cloudflared
+  -h, --help          Show this help message
+`);
+  process.exit(0);
+}
+
+const getArgValue = (names) => {
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i];
+    for (const name of names) {
+      if (token.startsWith(`${name}=`)) {
+        return token.slice(name.length + 1).trim();
+      }
+      if (token === name && i + 1 < args.length && !args[i + 1].startsWith('-')) {
+        return args[i + 1].trim();
+      }
+    }
+  }
+  return null;
+};
+
+const explicitUrl = getArgValue(['--url']);
+const explicitPort = getArgValue(['--port', '-p']);
+const envPort = process.env.PORT?.trim() || null;
+
+let derivedPortFromUrl = null;
+if (explicitUrl) {
+  try {
+    const parsed = new URL(explicitUrl);
+    if (parsed.port) derivedPortFromUrl = parsed.port;
+  } catch {
+    console.error(`Invalid --url value: "${explicitUrl}"`);
+    process.exit(1);
+  }
+}
+
+const portRaw = explicitPort ?? derivedPortFromUrl ?? envPort ?? '3000';
+const port = Number(portRaw);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error(`Invalid --port value: "${portRaw}"`);
+  process.exit(1);
+}
+
+const targetUrl = (explicitUrl ?? `http://127.0.0.1:${port}`).replace(/\/+$/, '');
+const tunnelName = getArgValue(['--name']);
+const shouldBuild = args.includes('--build');
+const withApp = args.includes('--with-app') || shouldBuild;
+const skipCheck = args.includes('--skip-check');
+
+const children = new Set();
+let shuttingDown = false;
+
+function killAllChildren() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  for (const child of children) {
+    if (child.exitCode === null && !child.killed) {
+      try {
+        if (process.platform === 'win32' && child.pid) {
+          spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+            stdio: 'ignore',
+          });
+        } else {
+          child.kill('SIGTERM');
+        }
+      } catch {
+        // Ignore already-exited child
+      }
+    }
+  }
+}
+
+process.on('SIGINT', () => {
+  console.log('\nStopping Cloudflare Tunnel and local demo processes...');
+  killAllChildren();
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  killAllChildren();
+  process.exit(0);
+});
+
+function resolveCloudflaredBin() {
+  const candidates = [];
+  if (process.env.CLOUDFLARED_BIN?.trim()) {
+    candidates.push(process.env.CLOUDFLARED_BIN.trim());
+  }
+  candidates.push('cloudflared');
+
+  if (process.platform === 'win32') {
+    const winPaths = [
+      process.env['ProgramFiles(x86)'] &&
+        path.join(process.env['ProgramFiles(x86)'], 'cloudflared', 'cloudflared.exe'),
+      process.env.ProgramFiles &&
+        path.join(process.env.ProgramFiles, 'cloudflared', 'cloudflared.exe'),
+      process.env.LOCALAPPDATA &&
+        path.join(
+          process.env.LOCALAPPDATA,
+          'Microsoft',
+          'WinGet',
+          'Links',
+          'cloudflared.exe',
+        ),
+      process.env.USERPROFILE &&
+        path.join(process.env.USERPROFILE, 'scoop', 'shims', 'cloudflared.exe'),
+      'C:\\ProgramData\\chocolatey\\bin\\cloudflared.exe',
+    ].filter((p) => Boolean(p) && fs.existsSync(p));
+    candidates.push(...winPaths);
+  }
+
+  for (const bin of candidates) {
+    const res = spawnSync(bin, ['--version'], {
+      stdio: 'pipe',
+      encoding: 'utf8',
+    });
+    if (!res.error && res.status === 0) {
+      const versionLine = (res.stdout || res.stderr || '')
+        .trim()
+        .split(/\r?\n/)[0];
+      console.log(`[OK] ${versionLine} (${bin})`);
+      return bin;
+    }
+  }
+
+  console.error(
+    '[ERROR] `cloudflared` was not found in PATH or standard Windows install paths.\n' +
+      'Install on Windows via:\n' +
+      '  winget install --id Cloudflare.cloudflared\n' +
+      'Or set CLOUDFLARED_BIN to the full path of cloudflared.exe.',
+  );
+  process.exit(1);
+}
+
+function runSyncOrExit(command, cmdArgs, label, extraEnv = {}, useShell = false) {
+  console.log(`\n==> ${label}`);
+  const res = spawnSync(command, cmdArgs, {
+    cwd: ROOT_DIR,
+    stdio: 'inherit',
+    shell: useShell,
+    env: { ...process.env, ...extraEnv },
+  });
+  if (res.error || res.status !== 0) {
+    console.error(`\n[FAIL] ${label} exited with code ${res.status ?? 1}`);
+    killAllChildren();
+    process.exit(res.status ?? 1);
+  }
+}
+
+function checkPortAvailable(portToCheck, host = '127.0.0.1') {
+  return new Promise((resolve) => {
+    const tester = net.createServer();
+    tester.once('error', (err) => {
+      resolve(err && err.code === 'EADDRINUSE' ? false : false);
+    });
+    tester.once('listening', () => {
+      tester.close(() => resolve(true));
+    });
+    tester.listen(portToCheck, host);
+  });
+}
+
+async function waitForHealth(url, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${url}/api/health`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.status === 200) {
+        await res.body?.cancel();
+        return;
+      }
+    } catch {
+      // Retry until ready
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Timed out waiting for ${url}/api/health`);
+}
+
+function startLocalApp() {
+  const nextBin = path.join(ROOT_DIR, 'node_modules', 'next', 'dist', 'bin', 'next');
+  console.log(
+    `\n==> Starting Next.js production server at http://127.0.0.1:${port} (TRUST_CLOUDFLARE_TUNNEL=true)`,
+  );
+  const appProc = spawn(
+    process.execPath,
+    [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)],
+    {
+      cwd: ROOT_DIR,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        TRUST_CLOUDFLARE_TUNNEL: 'true',
+      },
+    },
+  );
+  children.add(appProc);
+  appProc.on('exit', (code) => {
+    children.delete(appProc);
+    if (!shuttingDown) {
+      console.error(`\n[ERROR] Next.js server exited unexpectedly (code ${code ?? 1}).`);
+      killAllChildren();
+      process.exit(code ?? 1);
+    }
+  });
+  return appProc;
+}
+
+function startCloudflared(cloudflaredBin) {
+  const cfArgs = tunnelName
+    ? ['tunnel', 'run', '--url', targetUrl, tunnelName]
+    : ['tunnel', '--url', targetUrl];
+
+  const modeLabel = tunnelName
+    ? `Named Tunnel "${tunnelName}"`
+    : 'Quick Tunnel (trycloudflare.com)';
+  console.log(`\n==> Opening Cloudflare ${modeLabel} -> ${targetUrl}`);
+  console.log('    Press Ctrl+C to stop the tunnel immediately.\n');
+
+  const cfProc = spawn(cloudflaredBin, cfArgs, {
+    cwd: ROOT_DIR,
+    stdio: ['inherit', 'pipe', 'pipe'],
+  });
+  children.add(cfProc);
+
+  let printedBanner = false;
+  const handleStream = (chunk, targetStream) => {
+    const text = chunk.toString('utf8');
+    targetStream.write(text);
+    if (!printedBanner) {
+      const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+      if (match) {
+        printedBanner = true;
+        console.log(
+          `\n============================================================\n` +
+            `  PopFlow Thailand Public Demo URL:\n` +
+            `  ${match[0]}\n` +
+            `  Target: ${targetUrl}\n` +
+            `  Press Ctrl+C to close the public tunnel immediately.\n` +
+            `============================================================\n`,
+        );
+      }
+    }
+  };
+
+  cfProc.stdout.on('data', (chunk) => handleStream(chunk, process.stdout));
+  cfProc.stderr.on('data', (chunk) => handleStream(chunk, process.stderr));
+
+  cfProc.on('exit', (code) => {
+    children.delete(cfProc);
+    if (!shuttingDown) {
+      killAllChildren();
+      process.exit(code ?? 0);
+    }
+  });
+}
+
+async function main() {
+  const cloudflaredBin = resolveCloudflaredBin();
+
+  if (withApp) {
+    const portFree = await checkPortAvailable(port);
+    if (!portFree) {
+      console.error(
+        `[ERROR] Port ${port} on 127.0.0.1 is already in use (e.g. an existing \`next dev\` or \`next start\` server).\n` +
+          `Stop the process on port ${port}, or pass a free port such as \`yarn demo:tunnel --with-app --port=${port === 3000 ? 3001 : port + 1}\`,\n` +
+          `or omit \`--with-app\` to attach the tunnel to the already-running server.`,
+      );
+      process.exit(1);
+    }
+
+    if (!shouldBuild && !fs.existsSync(path.join(ROOT_DIR, '.next', 'BUILD_ID'))) {
+      console.error(
+        '[ERROR] Production build not found (.next/BUILD_ID is missing).\n' +
+          'Re-run with `--build` (e.g. `yarn demo:tunnel --with-app --build`) to build before starting Next.js.',
+      );
+      process.exit(1);
+    }
+  } else {
+    console.log(
+      '[NOTE] Running without `--with-app`: ensure your already-running server has TRUST_CLOUDFLARE_TUNNEL=true\n' +
+        '       so /api/geo rate limiting tracks real visitor IPs via `cf-connecting-ip`.',
+    );
+  }
+
+  if (shouldBuild) {
+    runSyncOrExit(
+      'yarn',
+      ['build'],
+      'Building Next.js production bundle',
+      { NODE_ENV: 'production' },
+      process.platform === 'win32',
+    );
+  }
+
+  if (withApp) {
+    startLocalApp();
+    try {
+      await waitForHealth(targetUrl);
+    } catch (err) {
+      console.error(
+        `[FAIL] ${err instanceof Error ? err.message : String(err)}`,
+      );
+      killAllChildren();
+      process.exit(1);
+    }
+  }
+
+  if (!skipCheck) {
+    runSyncOrExit(
+      process.execPath,
+      [PREFLIGHT_SCRIPT, `--url=${targetUrl}`],
+      'Running demo preflight checks',
+    );
+  }
+
+  startCloudflared(cloudflaredBin);
+}
+
+void main();
