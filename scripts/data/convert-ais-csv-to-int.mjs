@@ -11,7 +11,7 @@
  * intermediate decimal metrics (`total_distance`, `total_time`) for full precision.
  *
  * Usage:
- *   node scripts/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]
+ *   node scripts/data/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]
  */
 
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ function parseArgs(argv) {
       maskedMode = arg.slice('--masked='.length);
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: node scripts/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]',
+        'Usage: node scripts/data/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]',
       );
       process.exit(0);
     } else {
@@ -56,7 +56,7 @@ function parseArgs(argv) {
 
   if (positional.length === 0) {
     console.error(
-      'Error: Missing input CSV path.\nUsage: node scripts/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]',
+      'Error: Missing input CSV path.\nUsage: node scripts/data/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]',
     );
     process.exit(1);
   }

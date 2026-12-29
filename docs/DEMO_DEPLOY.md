@@ -58,7 +58,7 @@ winget install --id Cloudflare.cloudflared
 
 ### 3.1 แบบด่วนไม่ต้องมีโดเมน (Quick Tunnel — แนะนำสำหรับ Demo)
 
-สามารถสั่งรันผ่านสคริปต์ของโปรเจกต์ (`scripts/demo-tunnel.mjs`) ซึ่งจะตรวจ `cloudflared`, รัน preflight (`yarn demo:check`), เปิด Tunnel และปิดทุกโปรเซสให้สะอาดเมื่อกด `Ctrl+C`:
+สามารถสั่งรันผ่านสคริปต์ของโปรเจกต์ (`scripts/demo/demo-tunnel.mjs`) ซึ่งจะตรวจ `cloudflared`, รัน preflight (`yarn demo:check`), เปิด Tunnel และปิดทุกโปรเซสให้สะอาดเมื่อกด `Ctrl+C`:
 
 ```powershell
 # แบบรันครบจบในคำสั่งเดียว (สตาร์ท Next.js 127.0.0.1:3000 + TRUST_CLOUDFLARE_TUNNEL=true + preflight + Quick Tunnel)

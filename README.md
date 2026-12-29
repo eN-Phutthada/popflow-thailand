@@ -131,9 +131,10 @@ nginx/
 ├── geoserver-cache.conf       # Internal Nginx tile/WFS cache & gzip proxy (:8081)
 └── public-proxy.conf.example  # Production public TLS/HTTPS reverse proxy + HSTS template
 scripts/
-├── setup-hourly-views.mjs     # GeoServer SQL Views bootstrapper (auto-loads .env.local -> .env)
-├── sync-sld-styles.mjs        # Syncs all 7 GeoServer SLD styles + purges Nginx cache
-└── ui-button-audit.mjs        # Playwright visual UI audit script + standalone HTML screenshot gallery
+├── audit/                     # Playwright visual UI audit script + standalone HTML screenshot gallery
+├── data/                      # Data ETL, PostGIS import, OSRM routing, and COG prep scripts
+├── demo/                      # Demo preflight checks and Cloudflare Tunnel runner
+└── geoserver/                 # GeoServer SQL Views bootstrapper, 7 SLD style sync, and tile cache warmer
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
@@ -163,7 +164,7 @@ Copy `.env.example` into:
 
 **GeoServer Upstream URL Precedence:**
 - **`app/api/geo/[...path]/route.ts`** resolves `GEOSERVER_PROXY_TARGET` first (recommended: `http://127.0.0.1:8081/geoserver` through `nginx-cache`) → falls back to `GEOSERVER_INTERNAL_URL` → defaults to `http://localhost:8081/geoserver`.
-- **Admin scripts (`scripts/sync-sld-styles.mjs`, `scripts/setup-hourly-views.mjs`)** target `GEOSERVER_INTERNAL_URL` (`http://127.0.0.1:8080/geoserver` to bypass cache) and auto-load `.env.local` then `.env` using Node 22+'s built-in `process.loadEnvFile`. Precedence is strictly **Shell > `.env.local` > `.env`**, and both scripts fail fast if `GEOSERVER_ADMIN_PASSWORD` is unset (except `sync-sld-styles.mjs --dry-run`).
+- **Admin scripts (`scripts/geoserver/sync-sld-styles.mjs`, `scripts/geoserver/setup-hourly-views.mjs`)** target `GEOSERVER_INTERNAL_URL` (`http://127.0.0.1:8080/geoserver` to bypass cache) and auto-load `.env.local` then `.env` using Node 22+'s built-in `process.loadEnvFile`. Precedence is strictly **Shell > `.env.local` > `.env`**, and both scripts fail fast if `GEOSERVER_ADMIN_PASSWORD` is unset (except `sync-sld-styles.mjs --dry-run`).
 - **Note:** `NEXT_PUBLIC_*` variables are baked into the bundle during `yarn build`; re-run `yarn build` after changing them.
 
 ### 3. GeoServer Layers & SLD Management (`workspace: geonext`, `store: mobility_postgis`)
@@ -178,12 +179,12 @@ Published layers:
 - `geonext:mobility_od_hourly` (WFS) — 24-hour trend series for OD corridors
 - `geonext:labels` (LayerGroup WMS) — Province borders + deduplicated bilingual (`TH`/`EN`) province, district, and subdistrict labels
 
-`scripts/sync-sld-styles.mjs` manages **all 7 GeoServer SLD styles** from source:
+`scripts/geoserver/sync-sld-styles.mjs` manages **all 7 GeoServer SLD styles** from source:
 - **4 data layer styles:** `districts_density_style`, `population_hotspots_style`, `districts_entry_exit_style`, `travel_corridors_style`
 - **3 bilingual label styles:** `thailand_provinces_labels_style`, `districts_labels_style`, `thailand_subdistricts_labels_style`
 
 ```bash
-node scripts/sync-sld-styles.mjs --dry-run  # Validate generated SLD XML without writing to GeoServer
+node scripts/geoserver/sync-sld-styles.mjs --dry-run  # Validate generated SLD XML without writing to GeoServer
 yarn sync:sld                               # PUT all 7 styles, verify TH/EN GetMap PNGs, and purge Nginx cache
 ```
 
@@ -204,7 +205,7 @@ yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + De
 
 > **Hosting a Live Demo on Windows PC (Cloudflare Tunnel / Docker):** See [`docs/DEMO_DEPLOY.md`](docs/DEMO_DEPLOY.md) for Hybrid and Full Docker (`docker compose --profile app`) instructions and Demo Day checklist.
 
-#### Playwright UI Button Audit (`scripts/ui-button-audit.mjs`)
+#### Playwright UI Button Audit (`scripts/audit/ui-button-audit.mjs`)
 
 `yarn audit:ui` runs an automated Chromium walkthrough against a running server (default `http://localhost:3000`), verifying page errors, console errors, and HTTP `>= 400` responses at every interactive step (2 locales × (36 desktop steps + 2 responsive viewports × 5 steps) = **92 steps** with `--lang=both --all-viewports`, **20 steps** with `--only-responsive`, or **72 steps** in default Desktop-only `--lang=both` mode).
 

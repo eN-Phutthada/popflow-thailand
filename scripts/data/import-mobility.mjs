@@ -7,7 +7,7 @@
  *   3) OD_Trip_Analysis_Profile_*_int.csv    -> public.od_trips (+ od_corridor_geoms)
  *
  * Usage:
- *   node scripts/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"] [--db=mobility_db] [--container=geonext-postgis]
+ *   node scripts/data/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"] [--db=mobility_db] [--container=geonext-postgis]
  */
 
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ function parseArgs(argv) {
       container = arg.slice('--container='.length).trim();
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: node scripts/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"] [--db=mobility_db] [--container=geonext-postgis]',
+        'Usage: node scripts/data/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"] [--db=mobility_db] [--container=geonext-postgis]',
       );
       process.exit(0);
     } else if (!filePath) {
@@ -40,7 +40,7 @@ function parseArgs(argv) {
 
   if (!filePath) {
     console.error(
-      'Error: Missing CSV file path.\nUsage: node scripts/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"]',
+      'Error: Missing CSV file path.\nUsage: node scripts/data/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"]',
     );
     process.exit(1);
   }

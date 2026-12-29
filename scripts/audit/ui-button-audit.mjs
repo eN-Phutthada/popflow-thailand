@@ -80,7 +80,7 @@ function parseArgs(args) {
     } else if (arg === '--help' || arg === '-h') {
       console.log(
         [
-          'Usage: node scripts/ui-button-audit.mjs [options]',
+          'Usage: node scripts/audit/ui-button-audit.mjs [options]',
           '',
           'Options:',
           '  --url=<url>                         Base URL to audit (default: http://localhost:3000)',

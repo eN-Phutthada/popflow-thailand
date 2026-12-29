@@ -1,63 +1,78 @@
-# สคริปต์นำเข้าข้อมูลสำรวจจริงเข้า PostGIS
+# PopFlow Thailand — Scripts Directory
 
-สคริปต์ทั้ง 2 ตัวใช้ Node.js มาตรฐาน (ไม่ต้องติดตั้ง package เพิ่ม) และนำเข้าข้อมูลตรงเข้า container `geonext-postgis` พร้อมล้าง Nginx cache อัตโนมัติ
+สคริปต์ทั้งหมดในโฟลเดอร์นี้ใช้ Node.js 22+ มาตรฐาน (หรือ PowerShell สำหรับ GDAL) และถูกจัดแบ่งออกเป็น **4 โฟลเดอร์ตามโดเมน**:
 
-## 1. นำเข้าข้อมูลประชากรรายอำเภอ/เขตจากกรมการปกครอง (DOPA)
-- **แหล่งข้อมูล**: [สถิติประชากรทางการทะเบียนราษฎร์ (DOPA)](https://stat.bora.dopa.go.th/stat/statnew/statMONTH/statmonth/)
-- เตรียมไฟล์ CSV (UTF-8) ที่มีคอลัมน์ `amp_code`, `male_count`, `female_count`, และช่วงอายุ `age_0_14_count`, `age_15_24_count`, `age_25_59_count`, `age_60_plus_count` (รองรับหัวตารางภาษาไทย เช่น `รหัสอำเภอ`, `ชาย`, `หญิง`)
-
-```powershell
-# ทดสอบอ่านไฟล์ก่อน (ยังไม่เขียนลง DB)
-node scripts/import-dopa.mjs path\to\dopa_districts.csv --dry-run
-
-# นำเข้าจริงเข้า districts_population และล้าง Nginx cache
-node scripts/import-dopa.mjs path\to\dopa_districts.csv
+```text
+scripts/
+├── audit/        # Playwright visual & interactive UI audit
+├── data/         # Data ETL, PostGIS import, OSRM routing, and COG prep
+├── demo/         # PC-host demo preflight checks & Cloudflare Tunnel runner
+└── geoserver/    # GeoServer SLD styles, SQL Views, and tile cache warming
 ```
 
-## 2. นำเข้าจุดความหนาแน่นประชากรจาก WorldPop (หรือ HRSL)
-- **แหล่งข้อมูล**: [WorldPop Thailand](https://hub.worldpop.org/geodata/listing?id=75)
-- หากเริ่มต้นจากไฟล์ GeoTIFF (`.tif`) แปลงเป็น CSV ด้วย GDAL ก่อน:
-  ```powershell
-  gdal2xyz.py -csv -skipnodata tha_ppp_2020_constrained.tif worldpop_th.csv
-  ```
-- สคริปต์จะกรองเฉพาะจุดภายในประเทศไทย, ทำ Spatial Join (`ST_Contains`) เพื่อติด `amp_code`/`pro_code` ให้อัตโนมัติ, จัดเรียง index (`CLUSTER`), และล้าง Nginx cache
+---
+
+## 1. `scripts/audit/` — UI & Responsive Visual Audit
+
+| สคริปต์ | คำสั่งหลัก | หน้าที่ |
+| --- | --- | --- |
+| `ui-button-audit.mjs` | `yarn audit:ui` | ทดสอบปุ่ม, แท็บ, การ์ด, และ responsive viewports (`1440×900`, `390×844`, `667×375`) ทั้ง TH/EN พร้อมสร้าง `summary.json` และ `report.html` ลง `artifacts/ui-audit/` |
 
 ```powershell
-# ทดสอบอ่านไฟล์ก่อน (ยังไม่เขียนลง DB)
-node scripts/import-worldpop.mjs path\to\worldpop_th.csv --min-density=500 --dry-run
-
-# แทนที่ข้อมูล population_hotspots ทั้งหมด (หรือเติม --append เพื่อเพิ่มต่อท้าย)
-node scripts/import-worldpop.mjs path\to\worldpop_th.csv --min-density=500
+yarn audit:ui --lang=both --all-viewports               # 92 steps (TH/EN + Desktop + Mobile + Landscape)
+yarn audit:ui --only-responsive --parallel              # 20 steps (Mobile Portrait + Landscape)
+node scripts/audit/ui-button-audit.mjs --help           # ดู CLI flags ทั้งหมด
 ```
 
-## 3. Sync เกณฑ์สี & Scale จาก `app/utils/geoserver.ts` ไป GeoServer SLD
-เมื่อแก้ไข `FIXED_POPULATION_STOPS`, `FIXED_HOTSPOT_STOPS`, `FIXED_ENTRY_EXIT_STOPS`, หรือ `FIXED_TRAVEL_STOPS` ใน `app/utils/geoserver.ts` ให้รันคำสั่งนี้เพื่ออัปเดต SLD ทั้ง 4 ตัวบน GeoServer ให้ตรงกันอัตโนมัติ:
+---
+
+## 2. `scripts/demo/` — Demo Preflight & Cloudflare Tunnel
+
+| สคริปต์ | คำสั่งหลัก | หน้าที่ |
+| --- | --- | --- |
+| `demo-preflight.mjs` | `yarn demo:check` | ตรวจ `/api/health`, GeoServer `/api/geo` WFS, และ allowlist `403` guard โดยไม่พิมพ์ secrets หรือข้อมูลดิบ |
+| `demo-tunnel.mjs` | `yarn demo:tunnel` | สตาร์ท Next.js (`127.0.0.1`, `TRUST_CLOUDFLARE_TUNNEL=true`), รัน preflight, เปิด Cloudflare Quick/Named Tunnel และปิด process tree สะอาดเมื่อกด `Ctrl+C` |
 
 ```powershell
-yarn sync:sld
+yarn demo:check --url=http://127.0.0.1:3000
+yarn demo:tunnel --with-app --build                     # Build + Start + Preflight + Quick Tunnel
+yarn demo:tunnel --name=popflow-demo --with-app         # Named Tunnel
+node scripts/demo/demo-tunnel.mjs --help                # ดู CLI flags ทั้งหมด
 ```
 
+---
 
-## 4. Self-host แผนที่ฐาน (Light / Dark PMTiles & Satellite COG)
+## 3. `scripts/geoserver/` — GeoServer Styles, SQL Views & Cache
 
-### ก. แผนที่ สว่าง / มืด (OpenStreetMap PMTiles)
-1. ดาวน์โหลด `pmtiles` CLI จาก [go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases) แล้วตัดเฉพาะพื้นที่ 3 จังหวัด (`เชียงใหม่, ลำพูน, ร้อยเอ็ด`) หรือทั้งประเทศไทยจาก Protomaps daily build:
-   ```powershell
-   pmtiles extract https://build.protomaps.com/<LATEST_DATE>.pmtiles public\tiles\basemap.pmtiles --bbox=97.3,15.5,104.5,20.5 --maxzoom=15
-   ```
-2. ตั้งค่าใน `.env.local` / `.env.production`:
-   ```env
-   NEXT_PUBLIC_BASEMAP_PMTILES_URL=/tiles/basemap.pmtiles
-   ```
+| สคริปต์ | คำสั่งหลัก | หน้าที่ |
+| --- | --- | --- |
+| `sync-sld-styles.mjs` | `yarn sync:sld` | ซิงก์ SLD ทั้ง **7 ตัว** (4 data layers + 3 bilingual TH/EN label layers) จาก `FIXED_*_STOPS` ใน `app/utils/geoserverUrls.ts`, ตรวจ GetMap PNG และล้าง Nginx cache |
+| `setup-hourly-views.mjs` | `node scripts/geoserver/setup-hourly-views.mjs` | สร้าง/อัปเดต GeoServer parameterized SQL Views (`mobility_density_grid`, `mobility_grid_hourly`, `mobility_od_trips`, `mobility_od_hourly`, `mobility_migration`, `mobility_migration_monthly`) |
+| `warm-hotspot-cache.mjs` | `node scripts/geoserver/warm-hotspot-cache.mjs` | อุ่น Nginx tile cache สำหรับเลเยอร์ 100m Grid (`WARM_MONTH`, `WARM_CONCURRENCY`) |
 
-### ข. แผนที่ดาวเทียม (Sentinel-2 Cloudless COG via GeoServer)
-1. แปลงไฟล์ Sentinel-2 Cloudless GeoTIFF เป็น Cloud Optimized GeoTIFF (COG):
-   ```powershell
-   .\scripts\prepare-satellite-cog.ps1 -InputTif path\to\sentinel2_th.tif -OutputCogTif path\to\sentinel2_cog.tif
-   ```
-2. นำ `sentinel2_cog.tif` สร้าง Store + Layer ชื่อ `geonext:satellite_basemap` บน GeoServer และเปิด GeoWebCache (GWC)
-3. ตั้งค่าใน `.env.local` / `.env.production` (ผ่าน Next.js Proxy เพื่อซ่อน IP GeoServer):
-   ```env
-   NEXT_PUBLIC_SATELLITE_TILE_URL=/api/geo/geonext/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=geonext:satellite_basemap&STYLE=&TILEMATRIXSET=EPSG:900913&TILEMATRIX=EPSG:900913:{z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg
-   NEXT_PUBLIC_SATELLITE_ATTRIBUTION=Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data)
-   ```
+> `sync-sld-styles.mjs` และ `setup-hourly-views.mjs` โหลด `.env.local` → `.env` อัตโนมัติ (ลำดับความสำคัญ: **Shell > `.env.local` > `.env`**) และต้องตั้ง `GEOSERVER_ADMIN_PASSWORD` (ยกเว้น `--dry-run`)
+
+```powershell
+node scripts/geoserver/sync-sld-styles.mjs --dry-run    # ตรวจความถูกต้องของ SLD XML โดยไม่เขียนขึ้น GeoServer
+yarn sync:sld                                           # อัปเดต SLD ทั้งหมดและล้าง Nginx cache
+```
+
+---
+
+## 4. `scripts/data/` — Data ETL, PostGIS Import, OSRM & Basemap COG
+
+| สคริปต์ | หน้าที่ |
+| --- | --- |
+| `convert-ais-csv-to-int.mjs` | แปลงคอลัมน์สัดส่วน/ค่าทศนิยมในไฟล์ mobility CSV ให้เป็นจำนวนเต็มที่ผลรวมตรงกับยอดรวม |
+| `import-mobility.mjs` | นำเข้าไฟล์ mobility CSV (`*_int.csv`) เข้า PostGIS (`mobility_db`) ใน container `geonext-postgis` |
+| `update-od-osrm.mjs` | คำนวณเส้นทางถนนจริงสำหรับ OD corridors ผ่าน OSRM (`OSRM_BASE_URL`) และอัปเดต geometry ใน PostGIS |
+| `update-subdistrict-boundaries.mjs` | อัปเดตขอบเขตตำบลใน PostGIS จากไฟล์ GeoJSON มาตรฐาน |
+| `prepare-satellite-cog.ps1` | แปลงไฟล์ Sentinel-2 Cloudless GeoTIFF เป็น Cloud Optimized GeoTIFF (COG) ด้วย `gdal_translate` |
+
+```powershell
+node scripts/data/convert-ais-csv-to-int.mjs <input.csv> [output.csv] [--masked=0|keep]
+node scripts/data/import-mobility.mjs <file_int.csv> [--province="CHIANG MAI"] [--db=mobility_db] [--container=geonext-postgis]
+node scripts/data/update-od-osrm.mjs
+node scripts/data/update-subdistrict-boundaries.mjs [path/to/subdistricts.geojson]
+.\scripts\data\prepare-satellite-cog.ps1 -InputTif path\to\sentinel2_th.tif -OutputCogTif path\to\sentinel2_cog.tif
+```
