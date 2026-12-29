@@ -13,7 +13,7 @@ interface UseTimelapseParams {
   activeTab: MenuTab;
   densityViewMode: 'polygon' | 'circles';
   loadingTravelRoutes: boolean;
-  loadingHotspots: boolean;
+  waitingHotspotHourLoad: boolean;
   hour: number;
   isTimelapsePlaying: boolean;
   setIsTimelapsePlaying: Dispatch<SetStateAction<boolean>>;
@@ -24,7 +24,7 @@ export function useTimelapse({
   activeTab,
   densityViewMode,
   loadingTravelRoutes,
-  loadingHotspots,
+  waitingHotspotHourLoad,
   hour,
   isTimelapsePlaying,
   setIsTimelapsePlaying,
@@ -50,7 +50,7 @@ export function useTimelapse({
       (activeTab === 'travel' && loadingTravelRoutes) ||
       (activeTab === 'density' &&
         densityViewMode === 'circles' &&
-        loadingHotspots);
+        waitingHotspotHourLoad);
     if (isWaitingForData) return;
 
     const delayMs = timelapseSpeed === 2 ? 750 : 1400;
@@ -68,7 +68,7 @@ export function useTimelapse({
     activeTab,
     densityViewMode,
     loadingTravelRoutes,
-    loadingHotspots,
+    waitingHotspotHourLoad,
     hour,
     setMobilitySlice,
   ]);

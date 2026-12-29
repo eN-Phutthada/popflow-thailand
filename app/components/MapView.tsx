@@ -60,7 +60,7 @@ import {
   useViewportHudMode,
 } from '../hooks/useViewportHudMode';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
-import { DEFAULT_PROVINCE_CODE } from '../config/map.config';
+import { DEFAULT_PROVINCE_CODE, MAP_DEFAULTS } from '../config/map.config';
 import { resolveSubdistrictNameByRaw, useLocale } from '../i18n';
 import type { LngLatBoundsTuple } from '../utils/mapFocus';
 import {
@@ -141,6 +141,8 @@ export default function MapView() {
   const [retryingGeoserver, setRetryingGeoserver] = useState(false);
   const [hotspotMinDensity, setHotspotMinDensity] = useState<number>(0);
   const [loadingHotspots, setLoadingHotspots] = useState<boolean>(false);
+  const [waitingHotspotHourLoad, setWaitingHotspotHourLoad] =
+    useState<boolean>(false);
   const [isHotspotZoomedOut, setIsHotspotZoomedOut] = useState<boolean>(true);
   const [mobilitySlice, setMobilitySlice] = useState<MobilitySliceState>(
     DEFAULT_MOBILITY_SLICE,
@@ -325,7 +327,7 @@ export default function MapView() {
     activeTab,
     densityViewMode,
     loadingTravelRoutes,
-    loadingHotspots,
+    waitingHotspotHourLoad,
     hour: mobilitySlice.hour,
     isTimelapsePlaying,
     setIsTimelapsePlaying,
@@ -430,6 +432,7 @@ export default function MapView() {
     setProvinces,
     setRawGeoJson,
     setLoadingHotspots,
+    setWaitingHotspotHourLoad,
     setGeoserverError,
     setIsHotspotZoomedOut,
     setSelectedDistrict: handleSetSelectedDistrictFromMap,
@@ -718,6 +721,11 @@ export default function MapView() {
     hotspotMinDensity,
     isHotspotZoomedOut,
     isTimelapsePlaying,
+    timelapseSpeed,
+    loadingHotspots,
+    setLoadingHotspots,
+    waitingHotspotHourLoad,
+    setWaitingHotspotHourLoad,
     provinces,
     setProvinces,
     geoserverError,
@@ -877,6 +885,12 @@ export default function MapView() {
         setIsTimelapsePlaying(false);
         clearHotspotSelection();
       } else {
+        const map = mapRef.current;
+        if (map) {
+          setIsHotspotZoomedOut(
+            map.getZoom() < MAP_DEFAULTS.hotspotZoomOutThreshold,
+          );
+        }
         setSelectedDistrict(null);
         setComparePrimary(null);
         setCompareSecondary(null);

@@ -400,4 +400,68 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
     ).toBeVisible();
     await expect(page.getByText(/\d+ เส้นทาง/)).toBeVisible();
   });
+
+  test('keeps Time-Lapse advancing after rapid Focus and Fit-Province toggling on Grid 100m', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await waitForInitialMigrationLoad(page);
+
+    await page.getByRole('button', { name: 'Grid 100 ม.' }).click();
+
+    const searchInput = page.locator('#filter-search');
+    await searchInput.click();
+    await searchInput.fill('18.5707, 99.0447');
+    const coordOption = page.getByRole('option', {
+      name: /ไปยังพิกัด 18\.5707, 99\.0447/,
+    });
+    await expect(coordOption).toBeVisible();
+    await coordOption.click();
+
+    const focusBtn = page.getByRole('button', {
+      name: 'โฟกัสตำแหน่งนี้บนแผนที่',
+    });
+    const fitProvinceBtn = page.getByRole('button', {
+      name: 'ซูมกลับพอดีจังหวัด',
+    });
+    await expect(focusBtn).toBeVisible({ timeout: 10_000 });
+    await expect(fitProvinceBtn).toBeVisible();
+
+    const playBtn = page.getByRole('button', {
+      name: 'เล่น Time-Lapse 24 ชั่วโมง',
+    });
+    const pauseBtn = page.getByRole('button', { name: 'หยุดเล่น Time-Lapse' });
+    const hourSlider = page.locator('#legend-hour-slider');
+
+    await playBtn.click();
+    await expect(pauseBtn).toBeVisible();
+    const hourBeforeBurst = Number(await hourSlider.inputValue());
+
+    // Rapidly alternate Fit Province <-> Focus continuously (~3s across 6 rounds)
+    for (let i = 0; i < 6; i += 1) {
+      await fitProvinceBtn.click();
+      await page.waitForTimeout(250);
+      await focusBtn.click();
+      await page.waitForTimeout(250);
+    }
+
+    // Time-Lapse must keep ticking even DURING continuous zoom/pan toggling
+    await expect(pauseBtn).toBeVisible();
+    const hourAfterBurst = Number(await hourSlider.inputValue());
+    const ticksDuringBurst = (hourAfterBurst - hourBeforeBurst + 24) % 24;
+    expect(ticksDuringBurst).toBeGreaterThanOrEqual(1);
+
+    // And must continue advancing at least 2 more ticks after stopping clicks
+    await expect
+      .poll(
+        async () => {
+          const current = Number(await hourSlider.inputValue());
+          return (current - hourAfterBurst + 24) % 24;
+        },
+        { timeout: 10_000, intervals: [300] },
+      )
+      .toBeGreaterThanOrEqual(2);
+
+    await expect(pauseBtn).toBeVisible();
+  });
 });

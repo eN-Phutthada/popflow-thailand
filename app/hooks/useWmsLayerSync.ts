@@ -28,7 +28,11 @@ import {
   SCOPED_PROVINCE_CODES,
   writeSessionCache,
 } from '../utils/geoserver';
-import { resolveWmsSyncSchedule } from '../utils/sliderDebounce';
+import {
+  HOTSPOT_LOADING_WATCHDOG_MS,
+  resolveTimelapseFrameWaitCapMs,
+  resolveWmsSyncSchedule,
+} from '../utils/sliderDebounce';
 
 interface UseWmsLayerSyncParams {
   mapRef: RefObject<MapLibreMap | null>;
@@ -52,6 +56,11 @@ interface UseWmsLayerSyncParams {
   hotspotMinDensity: number;
   isHotspotZoomedOut: boolean;
   isTimelapsePlaying: boolean;
+  timelapseSpeed: 1 | 2;
+  loadingHotspots: boolean;
+  setLoadingHotspots: Dispatch<SetStateAction<boolean>>;
+  waitingHotspotHourLoad: boolean;
+  setWaitingHotspotHourLoad: Dispatch<SetStateAction<boolean>>;
   provinces: ProvinceOption[];
   setProvinces: Dispatch<SetStateAction<ProvinceOption[]>>;
   geoserverError: string | null;
@@ -76,6 +85,11 @@ export function useWmsLayerSync({
   hotspotMinDensity,
   isHotspotZoomedOut,
   isTimelapsePlaying,
+  timelapseSpeed,
+  loadingHotspots,
+  setLoadingHotspots,
+  waitingHotspotHourLoad,
+  setWaitingHotspotHourLoad,
   provinces,
   setProvinces,
   geoserverError,
@@ -178,12 +192,15 @@ export function useWmsLayerSync({
     if (!showCircles) return;
 
     const prevInputs = prevHotspotInputsRef.current;
+    const isZoomThresholdChange = prevInputs.isZoomedOut !== isHotspotZoomedOut;
     const sliderOrHourCommitted =
       prevInputs.filter === filter &&
-      prevInputs.isZoomedOut === isHotspotZoomedOut &&
+      !isZoomThresholdChange &&
       (prevInputs.hour !== mobilitySlice.hour ||
         prevInputs.densityMonth !== mobilitySlice.densityMonth ||
         prevInputs.minDensity !== hotspotMinDensity);
+    const isHourTickWhilePlaying =
+      isTimelapsePlaying && prevInputs.hour !== mobilitySlice.hour;
     prevHotspotInputsRef.current = {
       hour: mobilitySlice.hour,
       densityMonth: mobilitySlice.densityMonth,
@@ -214,7 +231,8 @@ export function useWmsLayerSync({
     const schedule = resolveWmsSyncSchedule({
       isContextSwitch,
       isTimelapsePlaying,
-      isImmediateCommit: sliderOrHourCommitted,
+      isImmediateCommit: sliderOrHourCommitted || isHourTickWhilePlaying,
+      isZoomThresholdChange,
       defaultDebounceMs: 250,
     });
 
@@ -232,6 +250,9 @@ export function useWmsLayerSync({
     }
 
     if (schedule === 'immediate') {
+      if (isHourTickWhilePlaying) {
+        setWaitingHotspotHourLoad(true);
+      }
       lastWmsUrlsRef.current.hotspots = nextUrl;
       source.setTiles([nextUrl]);
       return;
@@ -255,6 +276,60 @@ export function useWmsLayerSync({
     mobilitySlice,
     isHotspotZoomedOut,
     isTimelapsePlaying,
+    setWaitingHotspotHourLoad,
+  ]);
+
+  // Bounded safety watchdog: never allow `loadingHotspots` to stay stuck `true`
+  // if MapLibre aborts tiles or misses an event during overlapping flyTo/fitBounds.
+  useEffect(() => {
+    if (!loadingHotspots) return;
+    if (activeTab !== 'density' || densityViewMode !== 'circles') {
+      const frame = requestAnimationFrame(() => setLoadingHotspots(false));
+      return () => cancelAnimationFrame(frame);
+    }
+    const watchdog = setTimeout(() => {
+      setLoadingHotspots(false);
+    }, HOTSPOT_LOADING_WATCHDOG_MS);
+    return () => clearTimeout(watchdog);
+  }, [
+    loadingHotspots,
+    activeTab,
+    densityViewMode,
+    selectedProvinceCode,
+    mobilitySlice.hour,
+    mobilitySlice.densityMonth,
+    hotspotMinDensity,
+    isHotspotZoomedOut,
+    setLoadingHotspots,
+  ]);
+
+  // Short per-frame wait cap for Time-Lapse hour ticks so pan/zoom tile reloads
+  // never stall playback while genuine hour changes still settle smoothly.
+  useEffect(() => {
+    if (!waitingHotspotHourLoad) return;
+    if (
+      !isTimelapsePlaying ||
+      activeTab !== 'density' ||
+      densityViewMode !== 'circles'
+    ) {
+      const frame = requestAnimationFrame(() =>
+        setWaitingHotspotHourLoad(false),
+      );
+      return () => cancelAnimationFrame(frame);
+    }
+    const capTimer = setTimeout(() => {
+      setWaitingHotspotHourLoad(false);
+    }, resolveTimelapseFrameWaitCapMs(timelapseSpeed));
+    return () => clearTimeout(capTimer);
+  }, [
+    waitingHotspotHourLoad,
+    isTimelapsePlaying,
+    timelapseSpeed,
+    activeTab,
+    densityViewMode,
+    mobilitySlice.hour,
+    selectedProvinceCode,
+    setWaitingHotspotHourLoad,
   ]);
 
   const retryGeoserverConnection = useCallback(async () => {

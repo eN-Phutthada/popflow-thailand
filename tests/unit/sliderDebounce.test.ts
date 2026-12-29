@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createSliderDebounceController,
   DEFAULT_SLIDER_DEBOUNCE_MS,
+  HOTSPOT_LOADING_WATCHDOG_MS,
+  resolveTimelapseFrameWaitCapMs,
   resolveWmsSyncSchedule,
   shouldFlushSliderValue,
   SLIDER_STEP_KEYS,
@@ -66,6 +68,36 @@ describe('sliderDebounce helpers', () => {
         defaultDebounceMs: 250,
       }),
     ).toBe(250);
+  });
+
+  it('debounces zoom-threshold crossings even during Time-Lapse playback unless an hour tick commits, and bounds the hotspot watchdog', () => {
+    expect(
+      resolveWmsSyncSchedule({
+        isContextSwitch: false,
+        isTimelapsePlaying: true,
+        isImmediateCommit: false,
+        isZoomThresholdChange: true,
+        defaultDebounceMs: 250,
+      }),
+    ).toBe(250);
+
+    expect(
+      resolveWmsSyncSchedule({
+        isContextSwitch: false,
+        isTimelapsePlaying: true,
+        isImmediateCommit: true,
+        isZoomThresholdChange: true,
+        defaultDebounceMs: 250,
+      }),
+    ).toBe('immediate');
+
+    expect(HOTSPOT_LOADING_WATCHDOG_MS).toBeGreaterThanOrEqual(3000);
+    expect(HOTSPOT_LOADING_WATCHDOG_MS).toBeLessThanOrEqual(4000);
+    expect(resolveTimelapseFrameWaitCapMs(1)).toBeGreaterThanOrEqual(800);
+    expect(resolveTimelapseFrameWaitCapMs(1)).toBeLessThanOrEqual(1500);
+    expect(resolveTimelapseFrameWaitCapMs(2)).toBeLessThan(
+      resolveTimelapseFrameWaitCapMs(1),
+    );
   });
 });
 

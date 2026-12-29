@@ -199,6 +199,7 @@ export function registerMapInteractions({
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
   let hoverAbort: AbortController | null = null;
   let hoverRafId: number | null = null;
+  let moveEndRafId: number | null = null;
   let wmsClickAbort: AbortController | null = null;
   let contextMenuAbort: AbortController | null = null;
   let latestHoverLngLat: { lng: number; lat: number } | null = null;
@@ -745,19 +746,31 @@ export function registerMapInteractions({
   };
 
   const onZoom = () => {
-    if (
-      activeTabRef.current === 'density' &&
-      densityViewModeRef.current === 'circles'
-    ) {
-      const nextZoomedOut =
-        map.getZoom() < MAP_DEFAULTS.hotspotZoomOutThreshold;
-      setIsHotspotZoomedOut((prev) =>
-        prev === nextZoomedOut ? prev : nextZoomedOut,
-      );
-    }
     if (activeTabRef.current === 'travel') {
       syncSelectedRouteOffset(map);
     }
+  };
+
+  const onMoveEnd = () => {
+    if (moveEndRafId !== null) {
+      cancelAnimationFrame(moveEndRafId);
+    }
+    moveEndRafId = requestAnimationFrame(() => {
+      moveEndRafId = null;
+      // Ignore `moveend` emitted synchronously when an in-flight flyTo/fitBounds
+      // is interrupted by another camera command (map.isMoving() is immediately true).
+      if (map.isMoving()) return;
+      if (
+        activeTabRef.current === 'density' &&
+        densityViewModeRef.current === 'circles'
+      ) {
+        const nextZoomedOut =
+          map.getZoom() < MAP_DEFAULTS.hotspotZoomOutThreshold;
+        setIsHotspotZoomedOut((prev) =>
+          prev === nextZoomedOut ? prev : nextZoomedOut,
+        );
+      }
+    });
   };
 
   const onClick = async (e: MapLayerMouseEvent) => {
@@ -871,6 +884,7 @@ export function registerMapInteractions({
   map.on('zoom', onZoom);
   map.on('click', onClick);
   map.on('movestart', onMoveStart);
+  map.on('moveend', onMoveEnd);
   map.on('contextmenu', onContextMenu);
 
   return () => {
@@ -881,11 +895,16 @@ export function registerMapInteractions({
     map.off('zoom', onZoom);
     map.off('click', onClick);
     map.off('movestart', onMoveStart);
+    map.off('moveend', onMoveEnd);
     map.off('contextmenu', onContextMenu);
     if (clearHoverPopupRef) {
       clearHoverPopupRef.current = () => {};
     }
     clearHoverPopup();
+    if (moveEndRafId !== null) {
+      cancelAnimationFrame(moveEndRafId);
+      moveEndRafId = null;
+    }
     if (wmsClickAbort) {
       wmsClickAbort.abort();
       wmsClickAbort = null;

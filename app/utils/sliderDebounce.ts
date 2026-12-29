@@ -1,4 +1,17 @@
 export const DEFAULT_SLIDER_DEBOUNCE_MS = 180;
+export const HOTSPOT_LOADING_WATCHDOG_MS = 3500;
+export const TIMELAPSE_FRAME_WAIT_CAP_1X_MS = 1000;
+export const TIMELAPSE_FRAME_WAIT_CAP_2X_MS = 600;
+
+/**
+ * Maximum time Time-Lapse waits for an hour-change WMS tile batch before
+ * releasing the frame gate, preventing continuous pan/zoom from freezing ticks.
+ */
+export function resolveTimelapseFrameWaitCapMs(speed: 1 | 2): number {
+  return speed === 2
+    ? TIMELAPSE_FRAME_WAIT_CAP_2X_MS
+    : TIMELAPSE_FRAME_WAIT_CAP_1X_MS;
+}
 
 export const SLIDER_STEP_KEYS = new Set([
   'ArrowLeft',
@@ -192,6 +205,7 @@ export interface WmsSyncDelayInput {
   isContextSwitch: boolean;
   isTimelapsePlaying: boolean;
   isImmediateCommit: boolean;
+  isZoomThresholdChange?: boolean;
   defaultDebounceMs?: number;
 }
 
@@ -200,16 +214,18 @@ export type WmsSyncSchedule = 'raf' | 'immediate' | number;
 /**
  * Determines how a WMS `setTiles` update should be scheduled:
  * - `'raf'`: 1 animation frame deferral on province/tab/mode context switch (keeps UI tab slide smooth)
- * - `'immediate'`: 0ms for Play Time-Lapse auto-ticks and already-debounced/flushed slider commits
+ * - `'immediate'`: 0ms for Play Time-Lapse hour ticks and already-debounced/flushed slider commits
  * - number (ms): debounce window for rapid demographic checkbox toggles or zoom-threshold crossings
  */
 export function resolveWmsSyncSchedule({
   isContextSwitch,
   isTimelapsePlaying,
   isImmediateCommit,
+  isZoomThresholdChange = false,
   defaultDebounceMs = 250,
 }: WmsSyncDelayInput): WmsSyncSchedule {
   if (isContextSwitch) return 'raf';
-  if (isTimelapsePlaying || isImmediateCommit) return 'immediate';
+  if (isImmediateCommit) return 'immediate';
+  if (isTimelapsePlaying && !isZoomThresholdChange) return 'immediate';
   return Math.max(0, defaultDebounceMs);
 }

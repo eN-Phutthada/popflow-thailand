@@ -137,6 +137,7 @@ interface UseMapInstanceParams {
     SetStateAction<FeatureCollection<Geometry, GeoServerDistrictProps> | null>
   >;
   setLoadingHotspots: Dispatch<SetStateAction<boolean>>;
+  setWaitingHotspotHourLoad: Dispatch<SetStateAction<boolean>>;
   setGeoserverError: Dispatch<SetStateAction<string | null>>;
   setIsHotspotZoomedOut: Dispatch<SetStateAction<boolean>>;
   setSelectedDistrict: Dispatch<SetStateAction<GeoServerDistrictProps | null>>;
@@ -181,6 +182,7 @@ export function useMapInstance({
   setProvinces,
   setRawGeoJson,
   setLoadingHotspots,
+  setWaitingHotspotHourLoad,
   setGeoserverError,
   setIsHotspotZoomedOut,
   setSelectedDistrict,
@@ -410,12 +412,27 @@ export function useMapInstance({
     });
     popupRef.current = popup;
 
+    const clearHotspotsLoading = () => {
+      setLoadingHotspots(false);
+      setWaitingHotspotHourLoad(false);
+    };
+
+    const syncHotspotsLoadedState = () => {
+      if (
+        !map.getSource('hotspots-wms') ||
+        map.isSourceLoaded('hotspots-wms')
+      ) {
+        clearHotspotsLoading();
+      }
+    };
+
     map.on('sourcedataloading', (ev) => {
       const srcId = (ev as { sourceId?: string }).sourceId;
       if (
         srcId === 'hotspots-wms' &&
         activeTabRef.current === 'density' &&
-        densityViewModeRef.current === 'circles'
+        densityViewModeRef.current === 'circles' &&
+        !map.isSourceLoaded('hotspots-wms')
       ) {
         setLoadingHotspots(true);
       }
@@ -426,18 +443,24 @@ export function useMapInstance({
         .sourceId;
       if (
         srcId === 'hotspots-wms' &&
-        (ev as { isSourceLoaded?: boolean }).isSourceLoaded
+        ((ev as { isSourceLoaded?: boolean }).isSourceLoaded ||
+          map.isSourceLoaded('hotspots-wms'))
       ) {
-        setLoadingHotspots(false);
+        clearHotspotsLoading();
       }
     });
 
+    map.on('moveend', syncHotspotsLoadedState);
+
     map.on('idle', () => {
-      setLoadingHotspots(false);
+      clearHotspotsLoading();
     });
 
     map.on('error', (ev) => {
       const srcId = (ev as { sourceId?: string }).sourceId;
+      if (srcId === 'hotspots-wms') {
+        clearHotspotsLoading();
+      }
       if (
         srcId === 'districts-wms' ||
         srcId === 'hotspots-wms' ||
@@ -740,6 +763,7 @@ export function useMapInstance({
     setGeoserverError,
     setIsHotspotZoomedOut,
     setLoadingHotspots,
+    setWaitingHotspotHourLoad,
     setMobileFilterOpen,
     setOverlappingHotspots,
     setOverlappingRouteIds,
