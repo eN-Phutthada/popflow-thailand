@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { Crosshair, X } from 'lucide-react';
 import {
@@ -159,6 +166,9 @@ export default function MapView() {
     useState<GeoServerDistrictProps | null>(null);
 
   const [activeTab, setActiveTab] = useState<MenuTab>('density');
+  const [pendingTab, setPendingTab] = useState<MenuTab | null>(null);
+  const [isTabPending, startTabTransition] = useTransition();
+  const displayTab = isTabPending && pendingTab ? pendingTab : activeTab;
   const [densityViewMode, setDensityViewMode] = useState<'polygon' | 'circles'>(
     'polygon',
   );
@@ -169,6 +179,16 @@ export default function MapView() {
     useState<GeoServerDistrictProps | null>(null);
   const endpointMarkersRef = useRef<Marker[]>([]);
   const districtBoundsRef = useRef<Map<string, LngLatBoundsTuple>>(new Map());
+  const hotspotHighlightStateRef = useRef<{
+    map: MapLibreMap | null;
+    source: GeoJSONSource | null;
+    hasData: boolean;
+  }>({ map: null, source: null, hasData: false });
+  const routeEndpointsStateRef = useRef<{
+    map: MapLibreMap | null;
+    source: GeoJSONSource | null;
+    hasData: boolean;
+  }>({ map: null, source: null, hasData: false });
 
   const handleClearExternalSelections = useCallback(() => {
     clearExternalSelectionsRef.current();
@@ -378,27 +398,33 @@ export default function MapView() {
     setContextMenu,
   });
 
-  const handleTabChange = useCallback((tab: MenuTab) => {
-    setActiveTab(tab);
-    setMobileFilterOpen(false);
-    setSelectedHotspot(null);
-    setComparePrimary(null);
-    setCompareSecondary(null);
-    setCompareMonthsDistrict(null);
-    popupRef.current?.remove();
-    if (tab === 'travel') {
-      setSelectedDistrict(null);
-    } else {
-      setIsTimelapsePlaying(false);
-      setSelectedRouteId(null);
-      setSelectedRouteBase(null);
-    }
-  }, [
-    setIsTimelapsePlaying,
-    setSelectedHotspot,
-    setSelectedRouteBase,
-    setSelectedRouteId,
-  ]);
+  const handleTabChange = useCallback(
+    (tab: MenuTab) => {
+      setPendingTab(tab);
+      popupRef.current?.remove();
+      startTabTransition(() => {
+        setActiveTab(tab);
+        setMobileFilterOpen(false);
+        setSelectedHotspot(null);
+        setComparePrimary(null);
+        setCompareSecondary(null);
+        setCompareMonthsDistrict(null);
+        if (tab === 'travel') {
+          setSelectedDistrict(null);
+        } else {
+          setIsTimelapsePlaying(false);
+          setSelectedRouteId(null);
+          setSelectedRouteBase(null);
+        }
+      });
+    },
+    [
+      setIsTimelapsePlaying,
+      setSelectedHotspot,
+      setSelectedRouteBase,
+      setSelectedRouteId,
+    ],
+  );
 
   useEffect(() => {
     rawGeoJsonRef.current = rawGeoJson;
@@ -478,8 +504,16 @@ export default function MapView() {
           },
         ],
       });
+      hotspotHighlightStateRef.current = { map, source: src, hasData: true };
     } else {
-      src.setData({ type: 'FeatureCollection', features: [] });
+      const prev = hotspotHighlightStateRef.current;
+      const sameSource = prev.map === map && prev.source === src;
+      if (!sameSource) {
+        hotspotHighlightStateRef.current = { map, source: src, hasData: false };
+      } else if (prev.hasData) {
+        src.setData({ type: 'FeatureCollection', features: [] });
+        hotspotHighlightStateRef.current = { map, source: src, hasData: false };
+      }
     }
   }, [activeTab, densityViewMode, activeSelectedHotspot]);
 
@@ -497,7 +531,25 @@ export default function MapView() {
       | undefined;
 
     if (activeTab !== 'travel') {
-      endpointsSource?.setData({ type: 'FeatureCollection', features: [] });
+      if (endpointsSource) {
+        const prev = routeEndpointsStateRef.current;
+        const sameSource =
+          prev.map === map && prev.source === endpointsSource;
+        if (!sameSource) {
+          routeEndpointsStateRef.current = {
+            map,
+            source: endpointsSource,
+            hasData: false,
+          };
+        } else if (prev.hasData) {
+          endpointsSource.setData({ type: 'FeatureCollection', features: [] });
+          routeEndpointsStateRef.current = {
+            map,
+            source: endpointsSource,
+            hasData: false,
+          };
+        }
+      }
       return;
     }
 
@@ -547,7 +599,19 @@ export default function MapView() {
       )?.setData({ type: 'FeatureCollection', features: [] });
     }
 
-    endpointsSource?.setData(nextFc);
+    if (endpointsSource) {
+      const nextHasData = nextFc.features.length > 0;
+      const prev = routeEndpointsStateRef.current;
+      const sameSource = prev.map === map && prev.source === endpointsSource;
+      if (nextHasData || (sameSource && prev.hasData)) {
+        endpointsSource.setData(nextFc);
+      }
+      routeEndpointsStateRef.current = {
+        map,
+        source: endpointsSource,
+        hasData: nextHasData,
+      };
+    }
 
     for (const feat of nextFc.features) {
       const [lng, lat] = feat.geometry.coordinates;
@@ -1321,7 +1385,7 @@ export default function MapView() {
       <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-col gap-2 md:top-3 md:right-auto md:left-3 md:gap-2.5">
         <div className="pointer-events-auto md:w-72 short:w-auto">
           <SidebarPanel
-            activeTab={activeTab}
+            activeTab={displayTab}
             onTabChange={handleTabChange}
             loadingRoutes={loadingTravelRoutes}
             mobileFilterOpen={mobileFilterOpen}

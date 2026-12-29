@@ -91,6 +91,12 @@ export function useTravelRoutes({
     Map<string, FeatureCollection<Geometry>['features'][number]>
   >(new Map());
   const routeFilterMultiplierRef = useRef<number>(1);
+  const wasTravelTabRef = useRef<boolean>(false);
+  const appliedTravelSourceRef = useRef<{
+    map: MapLibreMap | null;
+    source: GeoJSONSource | null;
+    cacheKey: string;
+  }>({ map: null, source: null, cacheKey: '' });
 
   const routeFilterMultiplier = useMemo(() => {
     const active = districts.filter((d) => d.has_data);
@@ -240,21 +246,36 @@ export function useTravelRoutes({
       'travel-routes-hit',
     ]) {
       if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, 'visibility', visible);
+        const currentVis =
+          map.getLayoutProperty(layerId, 'visibility') ?? 'visible';
+        if (currentVis !== visible) {
+          map.setLayoutProperty(layerId, 'visibility', visible);
+        }
       }
     }
 
     if (activeTab !== 'travel') {
-      hoveredRouteIdRef.current = null;
-      (
-        map.getSource('selected-route-highlight') as GeoJSONSource | undefined
-      )?.setData({ type: 'FeatureCollection', features: [] });
-      setHoveredRouteFilter(map, null);
+      if (wasTravelTabRef.current || hoveredRouteIdRef.current !== null) {
+        wasTravelTabRef.current = false;
+        hoveredRouteIdRef.current = null;
+        (
+          map.getSource('selected-route-highlight') as GeoJSONSource | undefined
+        )?.setData({ type: 'FeatureCollection', features: [] });
+        setHoveredRouteFilter(map, null);
+      }
       return;
     }
 
+    wasTravelTabRef.current = true;
     const controller = new AbortController();
-    const applyTravelHitGeoJson = (fc: FeatureCollection<Geometry>) => {
+    const hitSource = map.getSource('travel-routes-hit-source') as
+      | GeoJSONSource
+      | undefined;
+
+    const applyTravelHitGeoJson = (
+      fc: FeatureCollection<Geometry>,
+      key: string,
+    ) => {
       const enrichedFeatures = fc.features.map((f) => {
         const p = (f.properties ?? {}) as Record<string, unknown>;
         return {
@@ -283,17 +304,37 @@ export function useTravelRoutes({
       setHoveredRouteFilter(map, null);
       travelRoutesByIdRef.current = byId;
       setTravelFeatures(enrichedFeatures);
-      (
-        map.getSource('travel-routes-hit-source') as GeoJSONSource | undefined
-      )?.setData(enrichedFc);
+      hitSource?.setData(enrichedFc);
+      appliedTravelSourceRef.current = {
+        map,
+        source: hitSource ?? null,
+        cacheKey: key,
+      };
     };
 
     const cacheKey = `mobility:${selectedProvinceCode}:${mobilitySlice.tripDate}:${mobilitySlice.hour}`;
     const cached = travelRoutesCacheRef.current.get(cacheKey);
     if (cached) {
+      const applied = appliedTravelSourceRef.current;
+      const alreadyApplied =
+        Boolean(hitSource) &&
+        applied.map === map &&
+        applied.source === hitSource &&
+        applied.cacheKey === cacheKey;
+      if (alreadyApplied) {
+        const frame = requestAnimationFrame(() => {
+          if (!controller.signal.aborted) {
+            setLoadedCacheKey((prev) => (prev === cacheKey ? prev : cacheKey));
+          }
+        });
+        return () => {
+          controller.abort();
+          cancelAnimationFrame(frame);
+        };
+      }
       const frame = requestAnimationFrame(() => {
         if (!controller.signal.aborted) {
-          applyTravelHitGeoJson(cached);
+          applyTravelHitGeoJson(cached, cacheKey);
           setLoadedCacheKey(cacheKey);
         }
       });
@@ -324,7 +365,7 @@ export function useTravelRoutes({
           fc,
           CACHE_LIMITS.travelRoutes,
         );
-        applyTravelHitGeoJson(fc);
+        applyTravelHitGeoJson(fc, cacheKey);
         setLoadedCacheKey(cacheKey);
         onGeoserverError(null);
       } catch (err) {

@@ -120,9 +120,16 @@ export function useWmsLayerSync({
     prevWmsContextRef.current.districts = contextKey;
 
     if (isContextSwitch) {
-      lastWmsUrlsRef.current.districts = nextUrl;
-      source.setTiles([nextUrl]);
-      return;
+      const rafId = requestAnimationFrame(() => {
+        if (lastWmsUrlsRef.current.districts === nextUrl) return;
+        const liveSource = mapRef.current?.getSource('districts-wms') as
+          | RasterTileSource
+          | undefined;
+        if (!liveSource) return;
+        lastWmsUrlsRef.current.districts = nextUrl;
+        liveSource.setTiles([nextUrl]);
+      });
+      return () => cancelAnimationFrame(rafId);
     }
 
     const timer = setTimeout(() => {
@@ -147,11 +154,16 @@ export function useWmsLayerSync({
 
     const showCircles =
       activeTab === 'density' && densityViewMode === 'circles';
-    map.setLayoutProperty(
-      'hotspots-wms-layer',
-      'visibility',
-      showCircles ? 'visible' : 'none',
-    );
+    const nextVisibility = showCircles ? 'visible' : 'none';
+    const currentVisibility =
+      map.getLayoutProperty('hotspots-wms-layer', 'visibility') ?? 'visible';
+    if (currentVisibility !== nextVisibility) {
+      map.setLayoutProperty(
+        'hotspots-wms-layer',
+        'visibility',
+        nextVisibility,
+      );
+    }
 
     if (!showCircles) return;
 
@@ -175,9 +187,16 @@ export function useWmsLayerSync({
     prevWmsContextRef.current.hotspots = contextKey;
 
     if (isContextSwitch) {
-      lastWmsUrlsRef.current.hotspots = nextUrl;
-      source.setTiles([nextUrl]);
-      return;
+      const rafId = requestAnimationFrame(() => {
+        if (lastWmsUrlsRef.current.hotspots === nextUrl) return;
+        const liveSource = mapRef.current?.getSource('hotspots-wms') as
+          | RasterTileSource
+          | undefined;
+        if (!liveSource) return;
+        lastWmsUrlsRef.current.hotspots = nextUrl;
+        liveSource.setTiles([nextUrl]);
+      });
+      return () => cancelAnimationFrame(rafId);
     }
 
     const timer = setTimeout(() => {

@@ -1,6 +1,13 @@
 'use client';
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import {
   ArrowUpDown,
@@ -24,6 +31,9 @@ import { SegmentedPillSwitch } from './ui/segmented-pill-switch';
 const DataDictionaryModal = dynamic(() => import('./DataDictionaryModal'), {
   ssr: false,
 });
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface SidebarPanelProps {
   activeTab: MenuTab;
@@ -92,8 +102,7 @@ const SidebarPanel = memo(function SidebarPanel({
           prev.x === nextX &&
           prev.y === nextY &&
           prev.width === nextWidth &&
-          prev.height === nextHeight &&
-          prev.animate === allowMotion
+          prev.height === nextHeight
         ) {
           return prev;
         }
@@ -134,15 +143,12 @@ const SidebarPanel = memo(function SidebarPanel({
     };
   }, [measureIndicator]);
 
-  // Re-measure when activeTab or locale changes
-  useEffect(() => {
+  // Measure synchronously before paint when activeTab or locale changes
+  useIsomorphicLayoutEffect(() => {
     activeTabRef.current = activeTab;
     const tabChanged =
       hasMeasuredRef.current && lastMeasuredTabRef.current !== activeTab;
-    const rafId = requestAnimationFrame(() =>
-      measureIndicator(activeTab, tabChanged),
-    );
-    return () => cancelAnimationFrame(rafId);
+    measureIndicator(activeTab, tabChanged);
   }, [activeTab, locale, measureIndicator]);
 
   const menuItems: { id: MenuTab; label: string; shortLabel: string }[] = [
@@ -237,7 +243,7 @@ const SidebarPanel = memo(function SidebarPanel({
             }}
             className={`pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-zinc-900 shadow-sm ${
               indicator.animate
-                ? 'transition-[transform,width,height] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none'
+                ? 'transition-transform duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none'
                 : 'transition-none'
             }`}
           />
@@ -253,7 +259,7 @@ const SidebarPanel = memo(function SidebarPanel({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onTabChange(item.id)}
-              className={`relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-[background-color,color,transform] duration-[var(--duration-ui-slide)] ease-[var(--ease-ui-smooth)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${
+              className={`relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-semibold transition-colors duration-[var(--duration-ui-micro)] ease-[var(--ease-ui-smooth)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:w-full md:justify-between md:px-3 md:py-2 md:text-left md:text-sm short:w-auto short:justify-center short:px-2 short:py-1 short:text-[11px] ${
                 isActive
                   ? indicator.ready
                     ? 'text-white'
@@ -284,7 +290,7 @@ const SidebarPanel = memo(function SidebarPanel({
               {item.id === 'travel' && loadingRoutes && (
                 <span
                   aria-label={t.sidebar.loadingRoutesAriaLabel}
-                  className={`ml-1.5 h-3.5 w-3.5 shrink-0 motion-safe:animate-spin rounded-full border-2 ${
+                  className={`pointer-events-none absolute right-1.5 h-3 w-3 shrink-0 motion-safe:animate-spin rounded-full border-2 md:static md:ml-1.5 md:h-3.5 md:w-3.5 short:absolute short:right-1 short:ml-0 short:h-3 short:w-3 ${
                     isActive
                       ? 'border-white/30 border-t-white'
                       : 'border-zinc-300 border-t-zinc-700'

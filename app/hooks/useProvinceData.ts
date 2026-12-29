@@ -118,8 +118,16 @@ export function useProvinceData({
   const provinceCacheRef = useRef<
     Map<string, FeatureCollection<Geometry, GeoServerDistrictProps>>
   >(new Map());
+  const currentRawGeoJsonRef = useRef<FeatureCollection<
+    Geometry,
+    GeoServerDistrictProps
+  > | null>(null);
   const districtsAbortRef = useRef<AbortController | null>(null);
   const pendingFitProvinceRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    currentRawGeoJsonRef.current = rawGeoJson;
+  }, [rawGeoJson]);
 
   const districts = useMemo(
     () => rawGeoJson?.features.map((f) => f.properties) ?? [],
@@ -177,7 +185,10 @@ export function useProvinceData({
         districtsAbortRef.current?.abort();
         districtsAbortRef.current = null;
         setLoadingProvince(false);
-        setRawGeoJson(cached);
+        if (currentRawGeoJsonRef.current !== cached) {
+          currentRawGeoJsonRef.current = cached;
+          setRawGeoJson(cached);
+        }
         if (fitToBounds) {
           fitCollectionToViewport(cached);
         }
