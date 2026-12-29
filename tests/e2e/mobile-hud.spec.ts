@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { computeResponsiveMapPadding } from '../../app/utils/clientCache';
 import {
   assertSliderTicksAlignedAndSeparated,
   waitForInitialMigrationLoad,
@@ -689,6 +690,286 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
       await page.getByRole('button', { name: 'ปิดตัวกรองเพิ่มเติม' }).click();
       await page.waitForTimeout(300);
       await assertNoTrailingBlankSpace('MoreFilters open->close');
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('centers Lamphun Fit-Province framing within visible mobile safe rect (390x844 closed/open sheet & 667x375)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const viewports = [
+      { width: 390, height: 844, label: 'portrait' },
+      { width: 667, height: 375, label: 'landscape' },
+    ] as const;
+
+    const assertCenteredInSafeRect = async (
+      vp: { width: number; height: number; label: string },
+      expectSheetOpen: boolean,
+    ) => {
+      const hud = await page.evaluate(() => {
+        const readRect = (sel: string) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          if (
+            st.display === 'none' ||
+            st.visibility === 'hidden' ||
+            Number(st.opacity) < 0.05 ||
+            r.width === 0 ||
+            r.height === 0
+          ) {
+            return null;
+          }
+          return {
+            top: r.top,
+            bottom: r.bottom,
+            left: r.left,
+            right: r.right,
+            width: r.width,
+            height: r.height,
+          };
+        };
+        return {
+          topBar: readRect('[data-slot="mobile-top-bar"]') ?? readRect('header'),
+          bottomTabBar:
+            readRect('[data-slot="mobile-bottom-tab-bar"]') ??
+            readRect('nav[aria-label]'),
+          legendBar: readRect('[data-slot="mobile-legend-bar"]'),
+          sheet: readRect('[data-slot="mobile-bottom-sheet"]'),
+          hasTimeControls: Boolean(
+            document.querySelector('[data-has-time-controls="true"]'),
+          ),
+        };
+      });
+
+      expect(Boolean(hud.sheet)).toBe(expectSheetOpen);
+
+      const safeTop = hud.topBar ? hud.topBar.bottom : 0;
+      let safeBottom = vp.height;
+      let safeLeft = 0;
+      const safeRight = vp.width;
+
+      if (vp.height > 520) {
+        const blockers = [hud.bottomTabBar, hud.legendBar, hud.sheet].filter(
+          (b): b is NonNullable<typeof b> => Boolean(b),
+        );
+        if (blockers.length > 0) {
+          safeBottom = Math.min(...blockers.map((b) => b.top));
+        }
+      } else {
+        if (hud.sheet) safeLeft = hud.sheet.right;
+        if (hud.legendBar) safeBottom = hud.legendBar.top;
+      }
+
+      const sheetInset = hud.sheet
+        ? vp.height <= 520
+          ? hud.sheet.right
+          : vp.height - hud.sheet.top
+        : undefined;
+
+      const pad = computeResponsiveMapPadding({
+        width: vp.width,
+        height: vp.height,
+        isMobileSheetOpen: Boolean(hud.sheet),
+        mobileSheetInsetPx: sheetInset,
+        hasMobileTimeControls: hud.hasTimeControls,
+      });
+
+      const safeCenterX = (safeLeft + safeRight) / 2;
+      const safeCenterY = (safeTop + safeBottom) / 2;
+      const paddedCenterX = pad.left + (vp.width - pad.left - pad.right) / 2;
+      const paddedCenterY = pad.top + (vp.height - pad.top - pad.bottom) / 2;
+
+      // Projected bbox center under `fitBounds(..., { padding })` must align tightly with visible safe rect
+      expect(
+        Math.abs(paddedCenterX - safeCenterX),
+        `${vp.label} sheetOpen=${expectSheetOpen} horizontal center drift`,
+      ).toBeLessThanOrEqual(12);
+      expect(
+        Math.abs(paddedCenterY - safeCenterY),
+        `${vp.label} sheetOpen=${expectSheetOpen} vertical center drift`,
+      ).toBeLessThanOrEqual(12);
+      expect(safeBottom - safeTop).toBeGreaterThan(150);
+    };
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForInitialMigrationLoad(page);
+
+      const filterBtn = page
+        .getByRole('button', { name: /ตัวกรอง|Filters/ })
+        .first();
+      const fitProvinceBtn = page.getByRole('button', {
+        name: 'ซูมกลับพอดีจังหวัด',
+      });
+
+      // Switch province to Lamphun (51)
+      await filterBtn.click();
+      const lamphunRes = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/geo/geonext/ows') &&
+          res.url().includes('LAMPHUN') &&
+          res.ok(),
+      );
+      await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+      await lamphunRes;
+
+      // (1) Fit map to province with MobileBottomSheet closed
+      await expect(fitProvinceBtn).toBeVisible();
+      await fitProvinceBtn.click();
+      await page.waitForTimeout(250);
+      await assertCenteredInSafeRect(vp, false);
+
+      // (2) Open MobileBottomSheet and click Fit map to province while sheet is open
+      await filterBtn.click();
+      await expect(page.locator('[data-slot="mobile-bottom-sheet"]')).toBeVisible();
+      await fitProvinceBtn.click();
+      await page.waitForTimeout(250);
+      await assertCenteredInSafeRect(vp, true);
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Focus button returns camera to target across Tab 1 Subdistrict, Grid 100m, Tab 2 Travel OD (Lamphun), and Tab 3 Entry/Exit on 390x844 and 667x375', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const viewports = [
+      { width: 390, height: 844, isPortrait: true },
+      { width: 667, height: 375, isPortrait: false },
+    ] as const;
+
+    const panCanvasAway = async (vp: { width: number; height: number }) => {
+      const startX = Math.round(vp.width * 0.85);
+      const startY = Math.round(vp.height * 0.36);
+      const endX = Math.round(vp.width * 0.12);
+      const endY = Math.round(vp.height * 0.12);
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(endX, endY, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(80);
+      }
+      await page.waitForTimeout(250);
+    };
+
+    const verifyFocusReturnsCamera = async (
+      vp: { width: number; height: number; isPortrait: boolean },
+      modeLabel: string,
+    ) => {
+      const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      const focusBtn = sheet.getByRole('button', {
+        name: /โฟกัสตำแหน่งนี้บนแผนที่|Focus on map/i,
+      });
+      await expect(focusBtn, `${modeLabel} focus button visible`).toBeVisible();
+
+      // Pan far away at current zoom so the target leaves the viewport and "Back to ..." pill appears
+      await panCanvasAway(vp);
+
+      const backToBtn = page.getByRole('button', { name: /กลับไปที่|Back to/i });
+      await expect(
+        backToBtn,
+        `${modeLabel} Back-to pill visible after panning away`,
+      ).toBeVisible({ timeout: 5000 });
+
+      // Tap Focus inside the Detail Card
+      await focusBtn.click();
+
+      // Camera must return to target (Back-to pill disappears)
+      await expect(
+        backToBtn,
+        `${modeLabel} Back-to pill disappears after Focus`,
+      ).toBeHidden({ timeout: 5000 });
+
+      // On Mobile Portrait, sheet lowers to peek so the focused map area is visible
+      if (vp.isPortrait) {
+        await expect(
+          sheet,
+          `${modeLabel} sheet lowers to peek on Focus`,
+        ).toHaveAttribute('data-snap', 'peek');
+      }
+    };
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForInitialMigrationLoad(page);
+
+      const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+      const top10Btn = page
+        .getByRole('button', { name: /Top 10/i })
+        .first();
+      const filterBtn = page
+        .getByRole('button', { name: /ตัวกรอง|Filters/ })
+        .first();
+
+      // 1) Tab 1: Subdistrict Detail Card (Chiang Mai - migration data)
+      await top10Btn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+      await sheet.getByRole('button', { name: /^#1/ }).first().click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail');
+      await verifyFocusReturnsCamera(vp, `${vp.width}x${vp.height} Tab1-Subdistrict`);
+
+      // 2) Tab 3: Entry/Exit Subdistrict DetailCard (Chiang Mai - migration data)
+      const entryExitTabBtn = page
+        .getByRole('button', { name: /เข้า\/ออก|เข้า-ออก|Entry/i })
+        .first();
+      await entryExitTabBtn.click();
+      await page.waitForTimeout(400);
+      await top10Btn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+      await sheet.getByRole('button', { name: /^#1/ }).first().click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail');
+      await verifyFocusReturnsCamera(vp, `${vp.width}x${vp.height} Tab3-EntryExit`);
+
+      // Switch to Tab 1 & Lamphun (51) for 100m Grid & cross-province Travel OD routes
+      const popTabBtn = page
+        .getByRole('button', { name: /ประชากร|Population/i })
+        .first();
+      await popTabBtn.click();
+      await filterBtn.click();
+      const lamphunRes = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/geo/geonext/ows') &&
+          res.url().includes('LAMPHUN') &&
+          res.ok(),
+      );
+      await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+      await lamphunRes;
+
+      // 3) Tab 1: 100m Grid HotspotDetailCard (via coordinate search in Lamphun)
+      await filterBtn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'filters');
+      await page.getByRole('button', { name: /Grid 100 ม\.|100m Grid/i }).click();
+      const searchInput = page.locator('#filter-search');
+      await searchInput.fill('18.5707, 99.0447');
+      await searchInput.press('Enter');
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail', {
+        timeout: 10000,
+      });
+      await verifyFocusReturnsCamera(vp, `${vp.width}x${vp.height} Tab1-Grid100m`);
+
+      // 4) Tab 2: Travel OD RouteDetailCard (Lamphun cross-province route)
+      const travelTabBtn = page
+        .getByRole('button', { name: /เดินทาง|การเดินทาง|Travel/i })
+        .first();
+      await travelTabBtn.click();
+      await page.waitForTimeout(600);
+      await top10Btn.click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'ranking');
+      await sheet.getByRole('button', { name: /^#1/ }).first().click();
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail');
+      await verifyFocusReturnsCamera(vp, `${vp.width}x${vp.height} Tab2-TravelOD`);
     }
 
     expect(pageErrors).toEqual([]);

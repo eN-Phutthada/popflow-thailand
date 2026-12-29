@@ -124,6 +124,7 @@ function buildTravelRouteStats(
   props: TravelFeatureProps,
   filter: DemographicFilter,
   defaultHour: number,
+  geometry?: Geometry | null,
 ): TravelRouteStats & { filteredCommuters: number } {
   const commuters = Number(props.commuters ?? 0);
   const filteredCommuters = computeFilteredCountFromBreakdown(
@@ -133,6 +134,12 @@ function buildTravelRouteStats(
   );
   const hourNum = Number(props.hour ?? defaultHour);
   const provEn = String(props.province ?? '');
+  let coordinates: [number, number][] = [];
+  if (geometry?.type === 'LineString') {
+    coordinates = geometry.coordinates as [number, number][];
+  } else if (geometry?.type === 'MultiLineString') {
+    coordinates = (geometry.coordinates[0] ?? []) as [number, number][];
+  }
   return {
     id: routeId,
     proCode:
@@ -148,7 +155,7 @@ function buildTravelRouteStats(
     hour: hourNum,
     distanceKm: Number(props.distance_km ?? 0),
     durationMin: Number(props.duration_min ?? 0),
-    coordinates: [],
+    coordinates,
   };
 }
 
@@ -337,6 +344,7 @@ export function registerMapInteractions({
               u.props,
               filterRef.current,
               mobilitySliceRef.current.hour,
+              u.feature.geometry,
             ),
           )
           .sort((a, b) => b.filteredCommuters - a.filteredCommuters);

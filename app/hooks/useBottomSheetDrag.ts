@@ -224,6 +224,7 @@ export function useBottomSheetDrag({
 
   return {
     snap,
+    setSnap,
     snapHeightClass: SNAP_HEIGHT_CLASS[snap],
     cycleSnap,
     sheetRef,

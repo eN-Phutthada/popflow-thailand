@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Geometry } from 'geojson';
 import {
   boundsFromCoordinates,
+  clampMapPadding,
   computeGeometryBounds,
   getFocusMapPadding,
   isTargetOutsideViewport,
@@ -183,5 +184,29 @@ describe('mapFocus utilities', () => {
     expect(shortLandscape.top).toBeLessThan(80);
     expect(shortLandscape.left).toBeGreaterThanOrEqual(280);
     expect(shortLandscape.right).toBeGreaterThanOrEqual(40);
+  });
+
+  it('reduces mobile portrait bottom padding when mobileSheetSnap is peek and clamps padding to keep viewport valid', () => {
+    const halfPad = getFocusMapPadding(390, 844, { mobileSheetSnap: 'half' });
+    const peekPad = getFocusMapPadding(390, 844, { mobileSheetSnap: 'peek' });
+    expect(peekPad.bottom).toBeLessThan(halfPad.bottom);
+    expect(peekPad.bottom).toBeGreaterThanOrEqual(210);
+    expect(peekPad.top + peekPad.bottom).toBeLessThan(844);
+    expect(peekPad.left + peekPad.right).toBeLessThan(390);
+
+    // Compact portrait (360x800) and extreme tiny viewport safety clamp
+    const compactPeek = getFocusMapPadding(360, 800, {
+      mobileSheetSnap: 'peek',
+    });
+    expect(compactPeek.left + compactPeek.right).toBeLessThan(360);
+    expect(compactPeek.top + compactPeek.bottom).toBeLessThan(800);
+
+    const clamped = clampMapPadding(
+      { top: 200, bottom: 500, left: 300, right: 200 },
+      320,
+      360,
+    );
+    expect(clamped.left + clamped.right).toBeLessThanOrEqual(320 - 80);
+    expect(clamped.top + clamped.bottom).toBeLessThanOrEqual(360 - 80);
   });
 });

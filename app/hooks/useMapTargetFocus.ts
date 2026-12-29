@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Geometry } from 'geojson';
+import { MAP_DEFAULTS } from '../config/map.config';
 import {
   formatSubdistrictName,
   resolveSubdistrictNameByRaw,
@@ -312,11 +313,38 @@ export function useMapTargetFocus({
       const map = mapRef.current;
       if (!map) return;
 
-      const padding =
-        typeof window !== 'undefined'
-          ? getFocusMapPadding(window.innerWidth, window.innerHeight)
-          : { top: 64, bottom: 96, left: 316, right: 416 };
+      const canvas = map.getCanvas();
+      const viewportW =
+        canvas?.clientWidth ||
+        (typeof window !== 'undefined' ? window.innerWidth : 1280);
+      const viewportH =
+        canvas?.clientHeight ||
+        (typeof window !== 'undefined' ? window.innerHeight : 800);
+      const isMobilePortrait = viewportW < 768 && viewportH > 520;
+      const padding = getFocusMapPadding(viewportW, viewportH, {
+        mobileSheetSnap: isMobilePortrait ? 'peek' : undefined,
+      });
       const duration = getMotionDuration(750, softwareWebGLRef.current);
+
+      // If the focused target (e.g. cross-province OD route or border subdistrict)
+      // falls outside the current soft province maxBounds, relax to Thailand bounds
+      // so fitBounds/easeTo is never clamped short of the target.
+      const currentMaxBounds = map.getMaxBounds();
+      if (currentMaxBounds) {
+        const targetOutsideMaxBounds =
+          target.kind === 'point'
+            ? target.lng < currentMaxBounds.getWest() ||
+              target.lng > currentMaxBounds.getEast() ||
+              target.lat < currentMaxBounds.getSouth() ||
+              target.lat > currentMaxBounds.getNorth()
+            : target.bounds[0][0] < currentMaxBounds.getWest() ||
+              target.bounds[1][0] > currentMaxBounds.getEast() ||
+              target.bounds[0][1] < currentMaxBounds.getSouth() ||
+              target.bounds[1][1] > currentMaxBounds.getNorth();
+        if (targetOutsideMaxBounds) {
+          map.setMaxBounds(MAP_DEFAULTS.thailandMaxBounds);
+        }
+      }
 
       if (target.kind === 'bounds') {
         const [[swLng, swLat], [neLng, neLat]] = target.bounds;
@@ -334,6 +362,10 @@ export function useMapTargetFocus({
           );
           return;
         }
+        // Clear any lingering transform padding left by prior easeTo/jumpTo calls
+        // (e.g. Grid 100m point focus) so fitBounds never double-applies padding
+        // and collapses the viewport on compact mobile/landscape screens.
+        map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
         map.fitBounds(target.bounds, {
           padding,
           maxZoom: target.maxZoom,

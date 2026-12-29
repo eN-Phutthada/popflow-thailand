@@ -175,6 +175,49 @@ export function isTargetOutsideViewport(
   );
 }
 
+export interface FocusMapPaddingOptions {
+  /** Optional mobile portrait sheet snap state (`'peek'` when Focus collapses the sheet). */
+  mobileSheetSnap?: 'peek' | 'half';
+}
+
+/**
+ * Ensures `padding.top + padding.bottom` and `padding.left + padding.right`
+ * never collapse or invert the usable MapLibre viewport on compact mobile screens
+ * (preventing `map.fitBounds()` from throwing or failing silently).
+ */
+export function clampMapPadding(
+  padding: { top: number; bottom: number; left: number; right: number },
+  viewportWidth: number,
+  viewportHeight: number,
+  minVisiblePx = 120,
+): { top: number; bottom: number; left: number; right: number } {
+  const safeW = Math.max(0, Math.round(viewportWidth));
+  const safeH = Math.max(0, Math.round(viewportHeight));
+  const maxHorizontal = Math.max(0, safeW - Math.min(minVisiblePx, safeW));
+  const maxVertical = Math.max(0, safeH - Math.min(minVisiblePx, safeH));
+
+  let left = Math.max(0, Math.round(padding.left));
+  let right = Math.max(0, Math.round(padding.right));
+  let top = Math.max(0, Math.round(padding.top));
+  let bottom = Math.max(0, Math.round(padding.bottom));
+
+  const horizSum = left + right;
+  if (horizSum > maxHorizontal && horizSum > 0) {
+    const scale = maxHorizontal / horizSum;
+    left = Math.floor(left * scale);
+    right = Math.floor(right * scale);
+  }
+
+  const vertSum = top + bottom;
+  if (vertSum > maxVertical && vertSum > 0) {
+    const scale = maxVertical / vertSum;
+    top = Math.floor(top * scale);
+    bottom = Math.floor(bottom * scale);
+  }
+
+  return { top, bottom, left, right };
+}
+
 /**
  * Computes safe map padding when focusing a selected target so it clears
  * desktop side panels, short-landscape left-side sheets, and mobile top/bottom bars.
@@ -182,38 +225,59 @@ export function isTargetOutsideViewport(
 export function getFocusMapPadding(
   viewportWidth: number,
   viewportHeight: number,
-): PaddingOptions {
+  options: FocusMapPaddingOptions = {},
+): Required<PaddingOptions> {
   if (viewportHeight <= 520) {
-    return {
-      top: 52,
-      bottom: 92,
-      left: Math.min(304, Math.round(viewportWidth * 0.45)),
-      right: 52,
-    };
+    return clampMapPadding(
+      {
+        top: 52,
+        bottom: 72,
+        left: Math.min(304, Math.round(viewportWidth * 0.45)),
+        right: 40,
+      },
+      viewportWidth,
+      viewportHeight,
+    );
   }
 
   if (viewportWidth < 768) {
-    return {
-      top: 72,
-      bottom: Math.min(440, Math.round(viewportHeight * 0.52)),
-      left: 24,
-      right: 52,
-    };
+    const bottom =
+      options.mobileSheetSnap === 'peek'
+        ? Math.min(280, Math.round(viewportHeight * 0.34))
+        : Math.min(440, Math.round(viewportHeight * 0.52));
+    return clampMapPadding(
+      {
+        top: 68,
+        bottom,
+        left: 20,
+        right: 20,
+      },
+      viewportWidth,
+      viewportHeight,
+    );
   }
 
   if (viewportWidth < 1024) {
-    return {
-      top: 64,
-      bottom: 96,
-      left: 304,
-      right: 316,
-    };
+    return clampMapPadding(
+      {
+        top: 64,
+        bottom: 96,
+        left: 304,
+        right: 316,
+      },
+      viewportWidth,
+      viewportHeight,
+    );
   }
 
-  return {
-    top: 64,
-    bottom: 96,
-    left: 316,
-    right: 416,
-  };
+  return clampMapPadding(
+    {
+      top: 64,
+      bottom: 96,
+      left: 316,
+      right: 416,
+    },
+    viewportWidth,
+    viewportHeight,
+  );
 }

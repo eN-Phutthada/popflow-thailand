@@ -170,6 +170,7 @@ export function useProvinceData({
             map.setMaxBounds(targetBounds);
           }
         });
+        map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
         map.fitBounds(bbox, {
           padding: getResponsiveMapPadding(),
           maxZoom: 12.2,

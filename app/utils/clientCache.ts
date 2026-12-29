@@ -96,6 +96,115 @@ export async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('Network error');
 }
 
+export interface ResponsiveMapPaddingOptions {
+  width: number;
+  height: number;
+  vertical?: number;
+  horizontal?: number;
+  isMobileSheetOpen?: boolean;
+  mobileSheetInsetPx?: number;
+  hasMobileTimeControls?: boolean;
+}
+
+/**
+ * Pure helper that computes `fitBounds` / camera padding for Desktop, Mobile Portrait,
+ * and Mobile Landscape (`height <= 520`) while accounting for open MobileBottomSheet
+ * and expanded Time-Lapse controls inside MobileLegendBar.
+ */
+export function computeResponsiveMapPadding({
+  width,
+  height,
+  vertical = 16,
+  horizontal = 24,
+  isMobileSheetOpen = false,
+  mobileSheetInsetPx,
+  hasMobileTimeControls = false,
+}: ResponsiveMapPaddingOptions): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+} {
+  if (height <= 520) {
+    const bottom = hasMobileTimeControls ? 116 : 68;
+    if (isMobileSheetOpen) {
+      const sheetLeft = Math.min(
+        Math.round(width * 0.52),
+        Math.max(0, Math.round(mobileSheetInsetPx ?? Math.min(296, width * 0.45))) + 12,
+      );
+      return { top: 56, bottom, left: sheetLeft, right: 24 };
+    }
+    return { top: 56, bottom, left: 24, right: 24 };
+  }
+
+  if (width < 768) {
+    if (isMobileSheetOpen) {
+      const maxBottom = Math.max(160, Math.round(height * 0.6));
+      const sheetBottom = Math.min(
+        maxBottom,
+        Math.max(140, Math.round(mobileSheetInsetPx ?? height * 0.5) + 12),
+      );
+      return { top: 68, bottom: sheetBottom, left: 20, right: 20 };
+    }
+    return {
+      top: 68,
+      bottom: hasMobileTimeControls ? 194 : 140,
+      left: 20,
+      right: 20,
+    };
+  }
+
+  const isWideDesktop = width >= 1024;
+  return {
+    top: isWideDesktop ? vertical : 28,
+    bottom: isWideDesktop ? 48 : 76,
+    left: isWideDesktop ? 80 : 28,
+    right: isWideDesktop ? horizontal : 28,
+  };
+}
+
+function readLiveMobileHudInsets(
+  width: number,
+  height: number,
+): Pick<
+  ResponsiveMapPaddingOptions,
+  'isMobileSheetOpen' | 'mobileSheetInsetPx' | 'hasMobileTimeControls'
+> {
+  if (typeof document === 'undefined' || (width >= 768 && height > 520)) {
+    return {};
+  }
+
+  const hasMobileTimeControls = Boolean(
+    document.querySelector('[data-has-time-controls="true"]'),
+  );
+  const sheetEl = document.querySelector('[data-slot="mobile-bottom-sheet"]');
+  if (!sheetEl) {
+    return { isMobileSheetOpen: false, hasMobileTimeControls };
+  }
+
+  const style = window.getComputedStyle(sheetEl);
+  const rect = sheetEl.getBoundingClientRect();
+  const isVisible =
+    style.display !== 'none' &&
+    style.visibility !== 'hidden' &&
+    Number(style.opacity) > 0.05 &&
+    rect.width > 0 &&
+    rect.height > 0;
+
+  if (!isVisible) {
+    return { isMobileSheetOpen: false, hasMobileTimeControls };
+  }
+
+  const mobileSheetInsetPx =
+    height <= 520 ? Math.max(0, rect.right) : Math.max(0, height - rect.top);
+
+  return {
+    isMobileSheetOpen: true,
+    mobileSheetInsetPx,
+    hasMobileTimeControls,
+  };
+}
+
 export function getResponsiveMapPadding(
   vertical = 16,
   horizontal = 24,
@@ -106,20 +215,13 @@ export function getResponsiveMapPadding(
 
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const liveMobile = readLiveMobileHudInsets(width, height);
 
-  if (height <= 520) {
-    return { top: 68, bottom: 40, left: 24, right: 48 };
-  }
-
-  if (width < 768) {
-    return { top: 72, bottom: 136, left: 24, right: 48 };
-  }
-
-  const isWideDesktop = width >= 1024;
-  return {
-    top: isWideDesktop ? vertical : 28,
-    bottom: isWideDesktop ? 48 : 76,
-    left: isWideDesktop ? 80 : 28,
-    right: isWideDesktop ? horizontal : 28,
-  };
+  return computeResponsiveMapPadding({
+    width,
+    height,
+    vertical,
+    horizontal,
+    ...liveMobile,
+  });
 }

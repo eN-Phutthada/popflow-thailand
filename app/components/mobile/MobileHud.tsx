@@ -247,6 +247,7 @@ export default function MobileHud({
   const isLandscape = hudMode === 'mobile-landscape';
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
   const [focusSearchTrigger, setFocusSearchTrigger] = useState(0);
+  const [collapseToPeekToken, setCollapseToPeekToken] = useState(0);
 
   const hasActiveDetail = Boolean(
     (activeTab !== 'travel' &&
@@ -313,6 +314,23 @@ export default function MobileHud({
     setFocusSearchTrigger((n) => n + 1);
   }, [sheetKind, onOpenMobileFilter]);
 
+  const handleMobileFocusSelectedTarget = useCallback(() => {
+    if (!isLandscape && sheetKind !== null) {
+      setCollapseToPeekToken((n) => n + 1);
+    }
+    onFocusSelectedTarget();
+  }, [isLandscape, sheetKind, onFocusSelectedTarget]);
+
+  const handleMobileFocusDistrict = useCallback(
+    (district: GeoServerDistrictProps) => {
+      if (!isLandscape && sheetKind !== null) {
+        setCollapseToPeekToken((n) => n + 1);
+      }
+      onFocusDistrict(district);
+    },
+    [isLandscape, sheetKind, onFocusDistrict],
+  );
+
   const handleCloseActiveSheet = useCallback(() => {
     switch (sheetKind) {
       case 'compare-months':
@@ -372,7 +390,7 @@ export default function MobileHud({
         )}
         filter={filter}
         onSelectMapMonth={onSelectMonth}
-        onFocusOnMap={onFocusSelectedTarget}
+        onFocusOnMap={handleMobileFocusSelectedTarget}
         onClose={onCloseCompareMonths}
       />
     ) : sheetKind === 'compare-districts' && comparePrimary ? (
@@ -383,8 +401,8 @@ export default function MobileHud({
         districts={districts}
         filter={filter}
         onSelectSecondary={onSelectSecondaryCompare}
-        onFocusOnMap={onFocusSelectedTarget}
-        onFocusDistrict={onFocusDistrict}
+        onFocusOnMap={handleMobileFocusSelectedTarget}
+        onFocusDistrict={handleMobileFocusDistrict}
         onClose={onCloseCompareDistricts}
       />
     ) : sheetKind === 'detail' ? (
@@ -420,7 +438,7 @@ export default function MobileHud({
         onStartCompare={onStartCompare}
         onStartCompareMonths={onStartCompareMonths}
         onFocusTravelSubdistrict={onFocusTravelSubdistrict}
-        onFocusOnMap={onFocusSelectedTarget}
+        onFocusOnMap={handleMobileFocusSelectedTarget}
       />
     ) : sheetKind === 'ranking' ? (
       <RankingPanel
@@ -605,7 +623,7 @@ export default function MobileHud({
           data-state={backToPresence.dataState}
           aria-hidden={backToPresence.isExiting || undefined}
           inert={backToPresence.isExiting || undefined}
-          onClick={onFocusSelectedTarget}
+          onClick={handleMobileFocusSelectedTarget}
           className={`ui-presence-pill fixed left-1/2 z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-md transition-[background-color,border-color,color] duration-150 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
             isLandscape
               ? 'top-[3.25rem] max-w-[calc(100vw-8rem)]'
@@ -644,6 +662,7 @@ export default function MobileHud({
         sheetKind={sheetKind}
         contentKey={sheetContentKey}
         resetKey={selectedProvinceCode}
+        collapseToPeekToken={collapseToPeekToken}
         onClose={handleCloseActiveSheet}
         onSnapChange={setSheetSnap}
       >

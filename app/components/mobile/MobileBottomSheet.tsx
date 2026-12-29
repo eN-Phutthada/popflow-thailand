@@ -24,6 +24,7 @@ export interface MobileBottomSheetProps {
   sheetKind: MobileSheetKind;
   contentKey?: string;
   resetKey: string;
+  collapseToPeekToken?: number;
   onClose: () => void;
   onSnapChange?: (snap: SheetSnap) => void;
   children: ReactNode;
@@ -34,6 +35,7 @@ export default function MobileBottomSheet({
   sheetKind,
   contentKey,
   resetKey,
+  collapseToPeekToken = 0,
   onClose,
   onSnapChange,
   children,
@@ -56,6 +58,7 @@ export default function MobileBottomSheet({
   const {
     sheetRef,
     snap,
+    setSnap,
     snapHeightClass,
     cycleSnap,
     sheetTouchHandlers,
@@ -66,6 +69,14 @@ export default function MobileBottomSheet({
     enabled: !isLandscape && sheetKind !== null,
     resetKey: sheetKind ? resolvedContentKey : null,
   });
+
+  const [prevPeekToken, setPrevPeekToken] = useState(collapseToPeekToken);
+  if (collapseToPeekToken !== prevPeekToken) {
+    setPrevPeekToken(collapseToPeekToken);
+    if (!isLandscape && sheetKind !== null && snap !== 'peek') {
+      setSnap('peek');
+    }
+  }
 
   useEffect(() => {
     onSnapChange?.(snap);
@@ -198,6 +209,7 @@ export default function MobileBottomSheet({
     <div
       data-slot="mobile-bottom-sheet"
       data-sheet-kind={activeKind}
+      data-snap={snap}
       data-state={presence.dataState}
       aria-hidden={presence.isExiting || undefined}
       inert={presence.isExiting || undefined}
