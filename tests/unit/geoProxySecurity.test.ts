@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   GEO_PROXY_ERROR_CACHE_CONTROL,
   GEO_PROXY_SUCCESS_CACHE_CONTROL,
+  normalizeClientIp,
+  resolveClientIp,
   resolveGeoProxyCacheControl,
   validateGeoProxyQuery,
 } from '../../app/utils/geoProxySecurity';
@@ -105,5 +107,46 @@ describe('resolveGeoProxyCacheControl', () => {
       );
       expect(resolveGeoProxyCacheControl(status)).toBe('no-store');
     }
+  });
+});
+
+describe('resolveClientIp & normalizeClientIp', () => {
+  it('validates IPv4, IPv6, and IPv4-mapped IPv6 while rejecting malformed values', () => {
+    expect(normalizeClientIp('203.0.113.42')).toBe('203.0.113.42');
+    expect(normalizeClientIp('::ffff:198.51.100.7')).toBe('198.51.100.7');
+    expect(normalizeClientIp('2001:db8::1')).toBe('2001:db8::1');
+    expect(normalizeClientIp('999.999.999.999')).toBeNull();
+    expect(normalizeClientIp('127.0.0.1; DROP TABLE')).toBeNull();
+    expect(normalizeClientIp('')).toBeNull();
+  });
+
+  it('ignores cf-connecting-ip unless trustCloudflareTunnel is enabled', () => {
+    const headers = new Headers({
+      'cf-connecting-ip': '203.0.113.10',
+      'x-forwarded-for': '198.51.100.20, 127.0.0.1',
+    });
+
+    expect(resolveClientIp(headers)).toBe('198.51.100.20');
+    expect(
+      resolveClientIp(headers, { trustCloudflareTunnel: false }),
+    ).toBe('198.51.100.20');
+    expect(
+      resolveClientIp(headers, { trustCloudflareTunnel: true }),
+    ).toBe('203.0.113.10');
+  });
+
+  it('falls back safely through x-forwarded-for, x-real-ip, and local when headers are missing or invalid', () => {
+    expect(
+      resolveClientIp(
+        new Headers({
+          'cf-connecting-ip': 'not-an-ip',
+          'x-forwarded-for': 'bad-value, 10.0.0.1',
+          'x-real-ip': '192.0.2.55',
+        }),
+        { trustCloudflareTunnel: true },
+      ),
+    ).toBe('192.0.2.55');
+
+    expect(resolveClientIp(new Headers())).toBe('local');
   });
 });

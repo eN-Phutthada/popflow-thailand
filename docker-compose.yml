@@ -58,6 +58,30 @@ services:
     command: osrm-routed --algorithm mld /data/thailand-latest.osrm
     restart: unless-stopped
 
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_GEOSERVER_PROXY_PATH: ${NEXT_PUBLIC_GEOSERVER_PROXY_PATH:-/api/geo}
+        NEXT_PUBLIC_GEOSERVER_WORKSPACE: ${NEXT_PUBLIC_GEOSERVER_WORKSPACE:-geonext}
+        NEXT_PUBLIC_BASEMAP_PMTILES_URL: ${NEXT_PUBLIC_BASEMAP_PMTILES_URL:-/tiles/basemap.pmtiles}
+        NEXT_PUBLIC_SATELLITE_TILE_URL: ${NEXT_PUBLIC_SATELLITE_TILE_URL:-}
+        NEXT_PUBLIC_SATELLITE_ATTRIBUTION: ${NEXT_PUBLIC_SATELLITE_ATTRIBUTION:-}
+        NEXT_PUBLIC_LABELS_TILE_URL: ${NEXT_PUBLIC_LABELS_TILE_URL:-}
+    container_name: geonext-web
+    depends_on:
+      - nginx-cache
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      GEOSERVER_PROXY_TARGET: http://nginx-cache:80/geoserver
+      GEOSERVER_INTERNAL_URL: http://geoserver:8080/geoserver
+      TRUST_CLOUDFLARE_TUNNEL: ${TRUST_CLOUDFLARE_TUNNEL:-false}
+    restart: unless-stopped
+
 volumes:
   postgis_data:
   geoserver_data:

@@ -28,6 +28,61 @@ const CRITICAL_QUERY_PARAMS = new Set([
 ]);
 
 const SQL_COMMENT_TOKEN_RE = /--|\/\*|\*\//;
+const IPV4_RE =
+  /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const IPV6_RE = /^[0-9a-fA-F:]{2,45}$/;
+
+export function normalizeClientIp(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 45) return null;
+  if (IPV4_RE.test(trimmed)) return trimmed;
+  // Support IPv4-mapped IPv6 addresses like ::ffff:203.0.113.10
+  if (trimmed.toLowerCase().startsWith('::ffff:')) {
+    const v4Part = trimmed.slice(7);
+    if (IPV4_RE.test(v4Part)) return v4Part;
+  }
+  if (trimmed.includes(':') && IPV6_RE.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  return null;
+}
+
+export interface ClientIpHeaders {
+  get(name: string): string | null;
+}
+
+export interface ResolveClientIpOptions {
+  trustCloudflareTunnel?: boolean;
+}
+
+/**
+ * Resolves a validated client IP for WFS rate-limiting.
+ * Only trusts `cf-connecting-ip` when `trustCloudflareTunnel` is explicitly enabled
+ * (e.g., `TRUST_CLOUDFLARE_TUNNEL=true` behind `cloudflared`), preventing header
+ * spoofing on non-Cloudflare hosts while avoiding shared `127.0.0.1` rate-limit
+ * collisions across Demo viewers behind a Cloudflare Tunnel.
+ */
+export function resolveClientIp(
+  headers: ClientIpHeaders,
+  options: ResolveClientIpOptions = {},
+): string {
+  if (options.trustCloudflareTunnel) {
+    const cfIp = normalizeClientIp(headers.get('cf-connecting-ip'));
+    if (cfIp) return cfIp;
+  }
+
+  const forwarded = headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = normalizeClientIp(forwarded.split(',')[0]);
+    if (first) return first;
+  }
+
+  const realIp = normalizeClientIp(headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
+  return 'local';
+}
 
 /**
  * Validates GeoServer proxy query parameters against duplicate case-insensitive

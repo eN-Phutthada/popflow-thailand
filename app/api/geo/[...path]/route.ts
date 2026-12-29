@@ -6,6 +6,7 @@ import {
 } from '../../../config/map.config';
 import {
   GEO_PROXY_ERROR_CACHE_CONTROL,
+  resolveClientIp,
   resolveGeoProxyCacheControl,
   validateGeoProxyQuery,
 } from '../../../utils/geoProxySecurity';
@@ -67,11 +68,9 @@ function getUpstreamBaseUrl(): string {
 }
 
 function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || 'unknown';
-  }
-  return req.headers.get('x-real-ip') ?? 'local';
+  return resolveClientIp(req.headers, {
+    trustCloudflareTunnel: process.env.TRUST_CLOUDFLARE_TUNNEL === 'true',
+  });
 }
 
 function getParamCI(params: URLSearchParams, name: string): string {

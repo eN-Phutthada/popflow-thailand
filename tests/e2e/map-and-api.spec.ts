@@ -489,18 +489,30 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
     const sliderBoxBefore = await hourSlider.boundingBox();
     expect(sliderBoxBefore).not.toBeNull();
 
-    // Delay Grid WMS tile responses by 650ms (> 250ms anti-flicker threshold, < 1500ms 2x stationary cap)
-    let delayActive = false;
+    // Use a deterministic gate so delayed Grid WMS tiles stay in-flight until we assert the Sync Badge
+    let releaseGate: (() => void) | null = null;
+    let gatePromise: Promise<void> | null = null;
+    const armGate = () => {
+      gatePromise = new Promise<void>((resolve) => {
+        releaseGate = resolve;
+      });
+    };
+    const openGate = () => {
+      releaseGate?.();
+      releaseGate = null;
+      gatePromise = null;
+    };
+
     await page.route('**/api/geo/geonext/wms**', async (route) => {
-      if (delayActive && route.request().url().includes('mobility_density_grid')) {
-        await new Promise((r) => setTimeout(r, 650));
+      if (gatePromise && route.request().url().includes('mobility_density_grid')) {
+        await gatePromise;
       }
       await route.continue();
     });
 
     await speedBtn.click();
     await expect(speedBtn).toHaveText('2x');
-    delayActive = true;
+    armGate();
     await playBtn.click();
 
     // Badge must appear in Thai during slow frame sync without shifting slider geometry
@@ -519,8 +531,8 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
       ).toBeLessThanOrEqual(1);
     }
 
-    // Once slow tiles settle (disable delay), badge must clear cleanly
-    delayActive = false;
+    // Release delayed tiles -> badge must clear cleanly
+    openGate();
     await expect(syncBadge).toHaveAttribute('data-visible', 'false', {
       timeout: 5000,
     });
@@ -530,13 +542,13 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
       .getByRole('group', { name: 'สลับภาษา' })
       .getByRole('button', { name: 'en', exact: true })
       .click();
-    delayActive = true;
+    armGate();
     await expect(syncBadge).toHaveAttribute('data-visible', 'true', {
       timeout: 5000,
     });
     await expect(syncBadge).toContainText('Syncing frame...');
 
-    delayActive = false;
+    openGate();
     await expect(syncBadge).toHaveAttribute('data-visible', 'false', {
       timeout: 5000,
     });
