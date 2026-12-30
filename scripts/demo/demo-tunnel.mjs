@@ -10,6 +10,7 @@
  *   yarn demo:tunnel --with-app               # Start Next.js (127.0.0.1:3000, TRUST_CLOUDFLARE_TUNNEL=true) + Tunnel
  *   yarn demo:tunnel --with-app --build       # Build production bundle, start Next.js, preflight, and open Tunnel
  *   yarn demo:tunnel --port=3001 --with-app   # Use a custom local port
+ *   yarn demo:tunnel --protocol=http2         # Force HTTP/2 if UDP/QUIC 7844 is blocked
  *   yarn demo:tunnel --name=popflow-demo      # Run a configured Named Tunnel
  *   yarn demo:tunnel --skip-check             # Skip preflight check before opening tunnel
  */
@@ -33,13 +34,14 @@ Usage:
   yarn demo:tunnel [options]
 
 Options:
-  --port, -p <port>   Local Next.js port (default: $PORT or 3000)
-  --url <url>         Target origin URL (default: http://127.0.0.1:<port>)
-  --name <tunnel>     Run a Named Tunnel instead of a Quick Tunnel
-  --with-app          Start local Next.js server (127.0.0.1, TRUST_CLOUDFLARE_TUNNEL=true)
-  --build             Run production build before starting Next.js (implies --with-app)
-  --skip-check        Skip demo preflight check before starting cloudflared
-  -h, --help          Show this help message
+  --port, -p <port>       Local Next.js port (default: $PORT or 3000)
+  --url <url>             Target origin URL (default: http://127.0.0.1:<port>)
+  --name <tunnel>         Run a Named Tunnel instead of a Quick Tunnel
+  --protocol <quic|http2> Override cloudflared transport protocol (use http2 if UDP 7844 is blocked)
+  --with-app              Start local Next.js server (127.0.0.1, TRUST_CLOUDFLARE_TUNNEL=true)
+  --build                 Run production build before starting Next.js (implies --with-app)
+  --skip-check            Skip demo preflight check before starting cloudflared
+  -h, --help              Show this help message
 `);
   process.exit(0);
 }
@@ -83,6 +85,13 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 const targetUrl = (explicitUrl ?? `http://127.0.0.1:${port}`).replace(/\/+$/, '');
 const tunnelName = getArgValue(['--name']);
+const protocol = getArgValue(['--protocol']);
+if (protocol && !['quic', 'http2', 'auto'].includes(protocol)) {
+  console.error(
+    `Invalid --protocol value: "${protocol}". Expected one of: auto, quic, http2.`,
+  );
+  process.exit(1);
+}
 const shouldBuild = args.includes('--build');
 const withApp = args.includes('--with-app') || shouldBuild;
 const skipCheck = args.includes('--skip-check');
@@ -249,10 +258,44 @@ function startLocalApp() {
   return appProc;
 }
 
+async function waitForQuickTunnelDnsReady(hostname, timeoutMs = 45_000) {
+  // Initial grace period after tunnel registration so we don't trigger early
+  // negative DNS caching (NXDOMAIN) on Cloudflare's recursive resolver.
+  await new Promise((r) => setTimeout(r, 5000));
+  const deadline = Date.now() + timeoutMs;
+  const dohUrl = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=A`;
+
+  while (Date.now() < deadline && !shuttingDown) {
+    try {
+      const res = await fetch(dohUrl, {
+        headers: { accept: 'application/dns-json' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (
+          data &&
+          data.Status === 0 &&
+          Array.isArray(data.Answer) &&
+          data.Answer.length > 0
+        ) {
+          return true;
+        }
+      }
+    } catch {
+      // Retry until DNS record propagates
+    }
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  return false;
+}
+
 function startCloudflared(cloudflaredBin) {
+  const protocolArgs = protocol ? ['--protocol', protocol] : [];
   const cfArgs = tunnelName
-    ? ['tunnel', 'run', '--url', targetUrl, tunnelName]
-    : ['tunnel', '--url', targetUrl];
+    ? ['tunnel', ...protocolArgs, 'run', '--url', targetUrl, tunnelName]
+    : ['tunnel', ...protocolArgs, '--url', targetUrl];
 
   const modeLabel = tunnelName
     ? `Named Tunnel "${tunnelName}"`
@@ -266,23 +309,61 @@ function startCloudflared(cloudflaredBin) {
   });
   children.add(cfProc);
 
-  let printedBanner = false;
+  let allocatedUrl = null;
+  let allocatedHost = null;
+  let dnsCheckStarted = false;
+
+  const printReadyBanner = (url, dnsReady) => {
+    const statusLine = dnsReady
+      ? '  Status: [READY] Tunnel registered & DNS resolved via Cloudflare DoH'
+      : '  Status: [WARN] Tunnel registered, but DNS is still propagating.\n' +
+        '          Wait ~10s and run `ipconfig /flushdns` if the browser shows NXDOMAIN.';
+    console.log(
+      `\n============================================================\n` +
+        `  PopFlow Thailand Public Demo URL:\n` +
+        `  ${url}\n` +
+        `  Target: ${targetUrl}\n` +
+        `${statusLine}\n` +
+        `  Press Ctrl+C to close the public tunnel immediately.\n` +
+        `============================================================\n`,
+    );
+  };
+
+  const triggerDnsReadinessCheck = () => {
+    if (dnsCheckStarted || !allocatedUrl || !allocatedHost) return;
+    dnsCheckStarted = true;
+    const url = allocatedUrl;
+    const host = allocatedHost;
+    console.log(
+      `\n[WAIT] Tunnel registered. Waiting for DNS propagation of ${host} (via Cloudflare DoH)...`,
+    );
+    void waitForQuickTunnelDnsReady(host).then((ready) => {
+      if (!shuttingDown) {
+        printReadyBanner(url, ready);
+      }
+    });
+  };
+
   const handleStream = (chunk, targetStream) => {
     const text = chunk.toString('utf8');
     targetStream.write(text);
-    if (!printedBanner) {
-      const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+    if (!allocatedUrl) {
+      const match = text.match(/https:\/\/([a-z0-9-]+\.trycloudflare\.com)/i);
       if (match) {
-        printedBanner = true;
+        allocatedUrl = match[0];
+        allocatedHost = match[1];
         console.log(
-          `\n============================================================\n` +
-            `  PopFlow Thailand Public Demo URL:\n` +
-            `  ${match[0]}\n` +
-            `  Target: ${targetUrl}\n` +
-            `  Press Ctrl+C to close the public tunnel immediately.\n` +
-            `============================================================\n`,
+          `\n[INFO] Quick Tunnel URL allocated: ${allocatedUrl}\n` +
+            `       Do NOT open yet — waiting for tunnel registration & DNS propagation...`,
         );
       }
+    }
+    if (
+      allocatedUrl &&
+      !dnsCheckStarted &&
+      /Registered tunnel connection/i.test(text)
+    ) {
+      triggerDnsReadinessCheck();
     }
   };
 
