@@ -31,7 +31,7 @@ node scripts/audit/ui-button-audit.mjs --help           # ดู CLI flags ท�
 | สคริปต์ | คำสั่งหลัก | หน้าที่ |
 | --- | --- | --- |
 | `demo-preflight.mjs` | `yarn demo:check` | ตรวจ `/api/health`, GeoServer `/api/geo` WFS, และ allowlist `403` guard โดยไม่พิมพ์ secrets หรือข้อมูลดิบ |
-| `demo-tunnel.mjs` | `yarn demo:tunnel` | สตาร์ท Next.js (`127.0.0.1`, `TRUST_CLOUDFLARE_TUNNEL=true`), รัน preflight, เปิด Cloudflare Quick/Named Tunnel, รองรับ `--gate` / `--passcode` / `--watermark` และปิด process tree สะอาดเมื่อกด `Ctrl+C` |
+| `demo-tunnel.mjs` | `yarn demo:tunnel` | สตาร์ท Next.js standalone (`127.0.0.1`, `TRUST_CLOUDFLARE_TUNNEL=true`, auto-port fallback), รัน preflight, เปิด Cloudflare Quick/Named Tunnel, รองรับ `--gate` / `--passcode` / `--watermark` / `--verbose` (`-v`) และปิด process tree สะอาดเมื่อกด `Ctrl+C` |
 
 ```powershell
 yarn demo:check --url=http://127.0.0.1:3000

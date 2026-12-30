@@ -23,6 +23,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  verifyTunnelHealth,
+  waitForQuickTunnelDnsReady,
+} from './dns-readiness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
@@ -47,6 +51,7 @@ Options:
   --passcode <value>      Enable Access Gate with an explicit passcode (overrides --gate)
   --watermark [text]      Enable internal watermark (sets NEXT_PUBLIC_WATERMARK_TEXT; requires --build)
   --skip-check            Skip demo preflight check before starting cloudflared
+  --verbose, -v           Show full cloudflared INFO logs (default: errors/warnings only)
   -h, --help              Show this help message
 
 Shortcut:
@@ -86,13 +91,14 @@ if (explicitUrl) {
 }
 
 const portRaw = explicitPort ?? derivedPortFromUrl ?? envPort ?? '3000';
-const port = Number(portRaw);
+let port = Number(portRaw);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error(`Invalid --port value: "${portRaw}"`);
   process.exit(1);
 }
+const hasExplicitPort = Boolean(explicitPort || derivedPortFromUrl || envPort);
 
-const targetUrl = (explicitUrl ?? `http://127.0.0.1:${port}`).replace(/\/+$/, '');
+let targetUrl = (explicitUrl ?? `http://127.0.0.1:${port}`).replace(/\/+$/, '');
 const tunnelName = getArgValue(['--name']);
 const protocol = getArgValue(['--protocol']);
 if (protocol && !['quic', 'http2', 'auto'].includes(protocol)) {
@@ -104,6 +110,24 @@ if (protocol && !['quic', 'http2', 'auto'].includes(protocol)) {
 const shouldBuild = args.includes('--build');
 const withApp = args.includes('--with-app') || shouldBuild;
 const skipCheck = args.includes('--skip-check');
+const verbose = args.includes('--verbose') || args.includes('-v');
+
+const useColor =
+  Boolean(process.stdout.isTTY) && !('NO_COLOR' in process.env);
+const ansi = (code, text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
+const c = {
+  bold: (t) => ansi('1', t),
+  dim: (t) => ansi('2', t),
+  red: (t) => ansi('31', t),
+  green: (t) => ansi('32', t),
+  yellow: (t) => ansi('33', t),
+  cyan: (t) => ansi('36', t),
+  magenta: (t) => ansi('35', t),
+  boldCyan: (t) => ansi('1;36', t),
+  boldGreen: (t) => ansi('1;32', t),
+  boldYellow: (t) => ansi('1;33', t),
+  boldRed: (t) => ansi('1;31', t),
+};
 
 const PASSCODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEFAULT_WATERMARK_TEXT = 'CONFIDENTIAL — INTERNAL DEMO';
@@ -240,17 +264,39 @@ function runSyncOrExit(command, cmdArgs, label, extraEnv = {}, useShell = false)
   }
 }
 
-function checkPortAvailable(portToCheck, host = '127.0.0.1') {
-  return new Promise((resolve) => {
+async function checkPortAvailable(portToCheck, host = '127.0.0.1') {
+  const bindFree = await new Promise((resolve) => {
     const tester = net.createServer();
-    tester.once('error', (err) => {
-      resolve(err && err.code === 'EADDRINUSE' ? false : false);
-    });
+    tester.once('error', () => resolve(false));
     tester.once('listening', () => {
       tester.close(() => resolve(true));
     });
     tester.listen(portToCheck, host);
   });
+  if (!bindFree) return false;
+
+  // Also probe TCP connect on 127.0.0.1 / ::1 in case a dual-stack process
+  // is listening on another interface on Windows.
+  for (const probeHost of ['127.0.0.1', '::1']) {
+    const inUse = await new Promise((resolve) => {
+      const sock = net.createConnection({ port: portToCheck, host: probeHost });
+      sock.setTimeout(400);
+      sock.once('connect', () => {
+        sock.destroy();
+        resolve(true);
+      });
+      sock.once('timeout', () => {
+        sock.destroy();
+        resolve(false);
+      });
+      sock.once('error', () => {
+        sock.destroy();
+        resolve(false);
+      });
+    });
+    if (inUse) return false;
+  }
+  return true;
 }
 
 async function waitForHealth(url, timeoutMs = 30_000) {
@@ -272,25 +318,63 @@ async function waitForHealth(url, timeoutMs = 30_000) {
   throw new Error(`Timed out waiting for ${url}/api/health`);
 }
 
+function syncStandaloneAssets() {
+  const standaloneDir = path.join(ROOT_DIR, '.next', 'standalone');
+  const staticSrc = path.join(ROOT_DIR, '.next', 'static');
+  const staticDst = path.join(standaloneDir, '.next', 'static');
+  const publicSrc = path.join(ROOT_DIR, 'public');
+  const publicDst = path.join(standaloneDir, 'public');
+
+  if (fs.existsSync(staticSrc)) {
+    fs.mkdirSync(path.dirname(staticDst), { recursive: true });
+    fs.cpSync(staticSrc, staticDst, { recursive: true, force: true });
+  }
+  if (fs.existsSync(publicSrc)) {
+    fs.cpSync(publicSrc, publicDst, { recursive: true, force: true });
+  }
+}
+
 function startLocalApp() {
-  const nextBin = path.join(ROOT_DIR, 'node_modules', 'next', 'dist', 'bin', 'next');
+  const standaloneServer = path.join(
+    ROOT_DIR,
+    '.next',
+    'standalone',
+    'server.js',
+  );
+  const useStandalone = fs.existsSync(standaloneServer);
+  const nextBin = path.join(
+    ROOT_DIR,
+    'node_modules',
+    'next',
+    'dist',
+    'bin',
+    'next',
+  );
+
+  if (useStandalone) {
+    syncStandaloneAssets();
+  }
+
   console.log(
-    `\n==> Starting Next.js production server at http://127.0.0.1:${port} (TRUST_CLOUDFLARE_TUNNEL=true)`,
+    `\n${c.boldCyan('==>')} Starting Next.js ${useStandalone ? 'standalone' : 'production'} server at http://127.0.0.1:${port} (TRUST_CLOUDFLARE_TUNNEL=true)`,
   );
-  const appProc = spawn(
-    process.execPath,
-    [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)],
-    {
-      cwd: ROOT_DIR,
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        TRUST_CLOUDFLARE_TUNNEL: 'true',
-        ...demoExtraEnv,
-      },
+
+  const spawnArgs = useStandalone
+    ? [standaloneServer]
+    : [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)];
+
+  const appProc = spawn(process.execPath, spawnArgs, {
+    cwd: ROOT_DIR,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      HOSTNAME: '127.0.0.1',
+      PORT: String(port),
+      TRUST_CLOUDFLARE_TUNNEL: 'true',
+      ...demoExtraEnv,
     },
-  );
+  });
   children.add(appProc);
   appProc.on('exit', (code) => {
     children.delete(appProc);
@@ -303,40 +387,38 @@ function startLocalApp() {
   return appProc;
 }
 
-async function waitForQuickTunnelDnsReady(hostname, timeoutMs = 45_000) {
-  // Initial grace period after tunnel registration so we don't trigger early
-  // negative DNS caching (NXDOMAIN) on Cloudflare's recursive resolver.
-  await new Promise((r) => setTimeout(r, 5000));
-  const deadline = Date.now() + timeoutMs;
-  const dohUrl = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=A`;
-
-  while (Date.now() < deadline && !shuttingDown) {
-    try {
-      const res = await fetch(dohUrl, {
-        headers: { accept: 'application/dns-json' },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(4000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (
-          data &&
-          data.Status === 0 &&
-          Array.isArray(data.Answer) &&
-          data.Answer.length > 0
-        ) {
-          return true;
-        }
-      }
-    } catch {
-      // Retry until DNS record propagates
-    }
-    await new Promise((r) => setTimeout(r, 2500));
+function formatDohFailureReason(dnsResult) {
+  if (dnsResult.lastStatus === 3) {
+    return 'DoH still returned NXDOMAIN (Status 3) — Cloudflare DNS propagation timed out.';
   }
-  return false;
+  if (typeof dnsResult.lastStatus === 'number' && dnsResult.lastStatus !== 0) {
+    return `DoH returned DNS status ${dnsResult.lastStatus}.`;
+  }
+  if (dnsResult.lastError) {
+    return `DoH request failed (${dnsResult.lastError}). Check firewall/network access to 1.1.1.1 and dns.google.`;
+  }
+  return 'DNS record did not appear within the timeout window.';
 }
 
-function startCloudflared(cloudflaredBin) {
+const MAX_QUICK_TUNNEL_ATTEMPTS = 2;
+const QUICK_TUNNEL_DNS_TIMEOUT_MS = 45_000;
+
+function stopChildProcess(child) {
+  if (!child || child.exitCode !== null || child.killed) return;
+  try {
+    if (process.platform === 'win32' && child.pid) {
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        stdio: 'ignore',
+      });
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {
+    // Ignore already-exited child
+  }
+}
+
+function startCloudflared(cloudflaredBin, attempt = 1) {
   const protocolArgs = protocol ? ['--protocol', protocol] : [];
   const cfArgs = tunnelName
     ? ['tunnel', ...protocolArgs, 'run', '--url', targetUrl, tunnelName]
@@ -344,9 +426,11 @@ function startCloudflared(cloudflaredBin) {
 
   const modeLabel = tunnelName
     ? `Named Tunnel "${tunnelName}"`
-    : 'Quick Tunnel (trycloudflare.com)';
-  console.log(`\n==> Opening Cloudflare ${modeLabel} -> ${targetUrl}`);
-  console.log('    Press Ctrl+C to stop the tunnel immediately.\n');
+    : `Quick Tunnel (trycloudflare.com, attempt ${attempt}/${MAX_QUICK_TUNNEL_ATTEMPTS})`;
+  console.log(`\n${c.boldCyan('==>')} Opening Cloudflare ${c.bold(modeLabel)} -> ${c.dim(targetUrl)}`);
+  if (attempt === 1) {
+    console.log(c.dim('    Press Ctrl+C to stop the tunnel immediately.\n'));
+  }
 
   const cfProc = spawn(cloudflaredBin, cfArgs, {
     cwd: ROOT_DIR,
@@ -356,29 +440,46 @@ function startCloudflared(cloudflaredBin) {
 
   let allocatedUrl = null;
   let allocatedHost = null;
+  let tunnelRegistered = false;
   let dnsCheckStarted = false;
+  let restartingForFreshDomain = false;
 
-  const printReadyBanner = (url, dnsReady) => {
-    const statusLine = dnsReady
-      ? '  Status: [READY] Tunnel registered & DNS resolved via Cloudflare DoH'
-      : '  Status: [WARN] Tunnel registered, but DNS is still propagating.\n' +
-        '          Wait ~10s and run `ipconfig /flushdns` if the browser shows NXDOMAIN.';
+  const printReadyBanner = (url, dnsResult, healthResult) => {
+    let statusLine;
+    if (dnsResult.ready && healthResult?.ok) {
+      statusLine = `  Status:      ${c.boldGreen('[READY]')} DoH resolved (${dnsResult.provider}) & /api/health returned 200 OK`;
+    } else if (dnsResult.ready && healthResult?.localDnsStale) {
+      statusLine =
+        `  Status:      ${c.boldYellow('[READY via DoH]')} DoH resolved (${dnsResult.provider}), but local Windows DNS cache is stale (ENOTFOUND).\n` +
+        c.dim('               Mobile (4G/5G) should open immediately; on this PC run `ipconfig /flushdns`.');
+    } else if (dnsResult.ready) {
+      statusLine =
+        `  Status:      ${c.boldYellow('[WARN]')} DoH resolved (${dnsResult.provider}), but /api/health check failed (${healthResult?.error ?? 'unknown'}).\n` +
+        c.dim('               Wait a few seconds and retry opening the URL.');
+    } else {
+      statusLine =
+        `  Status:      ${c.boldYellow('[WARN]')} Tunnel registered, but DNS is not ready yet.\n` +
+        `               ${c.yellow('Reason:')} ${formatDohFailureReason(dnsResult)}\n` +
+        c.dim('               Try re-running with `--protocol http2` or use a Named Tunnel (`--name <tunnel>`).\n') +
+        c.dim('               On Windows, you can also run `ipconfig /flushdns` or test on mobile (4G/5G).');
+    }
     const gateLine = effectivePasscode
-      ? `  Access Gate: ENABLED (Passcode: ${effectivePasscode})\n`
+      ? `  Access Gate: ${c.boldGreen('ENABLED')} ${c.dim('(Passcode:')} ${c.boldYellow(effectivePasscode)}${c.dim(')')}\n`
       : '';
     const watermarkLine = effectiveWatermark
-      ? `  Watermark:   ${effectiveWatermark}\n`
+      ? `  Watermark:   ${c.magenta(effectiveWatermark)}\n`
       : '';
+    const border = c.cyan('============================================================');
     console.log(
-      `\n============================================================\n` +
-        `  PopFlow Thailand Public Demo URL:\n` +
-        `  ${url}\n` +
-        `  Target: ${targetUrl}\n` +
+      `\n${border}\n` +
+        `  ${c.bold('PopFlow Thailand Public Demo URL:')}\n` +
+        `  ${c.boldCyan(url)}\n` +
+        `  Target:      ${c.dim(targetUrl)}\n` +
         `${gateLine}` +
         `${watermarkLine}` +
         `${statusLine}\n` +
-        `  Press Ctrl+C to close the public tunnel immediately.\n` +
-        `============================================================\n`,
+        `  ${c.dim('Press Ctrl+C to close the public tunnel immediately.')}\n` +
+        `${border}\n`,
     );
   };
 
@@ -388,34 +489,98 @@ function startCloudflared(cloudflaredBin) {
     const url = allocatedUrl;
     const host = allocatedHost;
     console.log(
-      `\n[WAIT] Tunnel registered. Waiting for DNS propagation of ${host} (via Cloudflare DoH)...`,
+      `\n${c.yellow('[WAIT]')} Tunnel registered. Waiting 15s before DoH checks for ${c.cyan(host)} ${c.dim('(1.1.1.1 -> dns.google, up to 45s)')}...`,
     );
-    void waitForQuickTunnelDnsReady(host).then((ready) => {
-      if (!shuttingDown) {
-        printReadyBanner(url, ready);
+    void (async () => {
+      try {
+        const dnsResult = await waitForQuickTunnelDnsReady(host, {
+          timeoutMs: QUICK_TUNNEL_DNS_TIMEOUT_MS,
+          isAborted: () => shuttingDown || restartingForFreshDomain,
+          onProgress: ({ attempt: pollAttempt, elapsedMs, lastStatus, lastError }) => {
+            if (pollAttempt === 1 || pollAttempt % 3 === 0) {
+              const secs = Math.round(elapsedMs / 1000);
+              const detail =
+                lastStatus === 3
+                  ? 'NXDOMAIN'
+                  : lastError
+                    ? lastError
+                    : `status=${lastStatus ?? 'pending'}`;
+              console.log(`${c.yellow('[WAIT]')} Still waiting for DNS ${c.dim(`(${secs}s elapsed, ${detail})`)}...`);
+            }
+          },
+        });
+        if (shuttingDown || restartingForFreshDomain) return;
+
+        if (
+          !dnsResult.ready &&
+          !tunnelName &&
+          dnsResult.lastStatus === 3 &&
+          attempt < MAX_QUICK_TUNNEL_ATTEMPTS
+        ) {
+          restartingForFreshDomain = true;
+          console.log(
+            `\n${c.boldYellow('[RETRY]')} ${c.cyan(host)} still returned NXDOMAIN after 45s.\n` +
+              `        Restarting cloudflared to allocate a fresh Quick Tunnel domain (attempt ${attempt + 1}/${MAX_QUICK_TUNNEL_ATTEMPTS})...`,
+          );
+          children.delete(cfProc);
+          stopChildProcess(cfProc);
+          startCloudflared(cloudflaredBin, attempt + 1);
+          return;
+        }
+
+        let healthResult = null;
+        if (dnsResult.ready) {
+          console.log(
+            `${c.boldGreen('[OK]')} DoH resolved ${c.cyan(host)} via ${dnsResult.provider}. Verifying ${c.dim(`${url}/api/health`)}...`,
+          );
+          healthResult = await verifyTunnelHealth(url, {
+            isAborted: () => shuttingDown,
+          });
+        }
+        if (!shuttingDown) {
+          printReadyBanner(url, dnsResult, healthResult);
+        }
+      } catch (err) {
+        if (!shuttingDown && !restartingForFreshDomain) {
+          console.error(
+            `${c.boldRed('[WARN]')} Unexpected error during DNS readiness check: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          printReadyBanner(
+            url,
+            { ready: false, lastStatus: null, lastError: err instanceof Error ? err.message : String(err) },
+            null,
+          );
+        }
       }
-    });
+    })();
   };
 
   const handleStream = (chunk, targetStream) => {
     const text = chunk.toString('utf8');
-    targetStream.write(text);
+    if (verbose) {
+      targetStream.write(text);
+    } else {
+      for (const line of text.split(/\r?\n/)) {
+        if (/\bERR\b/i.test(line)) {
+          targetStream.write(`${c.red(line)}\n`);
+        }
+      }
+    }
     if (!allocatedUrl) {
       const match = text.match(/https:\/\/([a-z0-9-]+\.trycloudflare\.com)/i);
       if (match) {
         allocatedUrl = match[0];
         allocatedHost = match[1];
         console.log(
-          `\n[INFO] Quick Tunnel URL allocated: ${allocatedUrl}\n` +
-            `       Do NOT open yet — waiting for tunnel registration & DNS propagation...`,
+          `\n${c.cyan('[INFO]')} Quick Tunnel URL allocated: ${c.boldCyan(allocatedUrl)}\n` +
+            c.dim('       Do NOT open yet — waiting for tunnel registration & DNS propagation...'),
         );
       }
     }
-    if (
-      allocatedUrl &&
-      !dnsCheckStarted &&
-      /Registered tunnel connection/i.test(text)
-    ) {
+    if (/Registered tunnel connection/i.test(text)) {
+      tunnelRegistered = true;
+    }
+    if (allocatedUrl && tunnelRegistered && !dnsCheckStarted) {
       triggerDnsReadinessCheck();
     }
   };
@@ -425,7 +590,7 @@ function startCloudflared(cloudflaredBin) {
 
   cfProc.on('exit', (code) => {
     children.delete(cfProc);
-    if (!shuttingDown) {
+    if (!shuttingDown && !restartingForFreshDomain) {
       killAllChildren();
       process.exit(code ?? 0);
     }
@@ -438,12 +603,33 @@ async function main() {
   if (withApp) {
     const portFree = await checkPortAvailable(port);
     if (!portFree) {
-      console.error(
-        `[ERROR] Port ${port} on 127.0.0.1 is already in use (e.g. an existing \`next dev\` or \`next start\` server).\n` +
-          `Stop the process on port ${port}, or pass a free port such as \`yarn demo:tunnel --with-app --port=${port === 3000 ? 3001 : port + 1}\`,\n` +
-          `or omit \`--with-app\` to attach the tunnel to the already-running server.`,
+      if (hasExplicitPort) {
+        console.error(
+          `${c.boldRed('[ERROR]')} Port ${port} on 127.0.0.1 is already in use (e.g. an existing \`next dev\` or \`next start\` server).\n` +
+            `Stop the process on port ${port}, or pass a free port such as \`yarn demo:tunnel --with-app --port=${port === 3000 ? 3001 : port + 1}\`,\n` +
+            `or omit \`--with-app\` to attach the tunnel to the already-running server.`,
+        );
+        process.exit(1);
+      }
+
+      let foundPort = null;
+      for (let candidate = port + 1; candidate <= port + 20; candidate += 1) {
+        if (await checkPortAvailable(candidate)) {
+          foundPort = candidate;
+          break;
+        }
+      }
+      if (!foundPort) {
+        console.error(
+          `${c.boldRed('[ERROR]')} Ports ${port}–${port + 20} are all in use. Free a port or specify \`--port=<port>\`.`,
+        );
+        process.exit(1);
+      }
+      console.log(
+        `${c.yellow('[INFO]')} Port ${port} is already in use — automatically switching to free port ${c.boldCyan(String(foundPort))}.`,
       );
-      process.exit(1);
+      port = foundPort;
+      targetUrl = `http://127.0.0.1:${port}`;
     }
 
     if (!shouldBuild && !fs.existsSync(path.join(ROOT_DIR, '.next', 'BUILD_ID'))) {
@@ -495,6 +681,7 @@ async function main() {
       process.execPath,
       [PREFLIGHT_SCRIPT, `--url=${targetUrl}`],
       'Running demo preflight checks',
+      demoExtraEnv,
     );
   }
 

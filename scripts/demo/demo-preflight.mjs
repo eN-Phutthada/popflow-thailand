@@ -16,12 +16,16 @@ const baseUrl = (
 ).replace(/\/+$/, '');
 
 const TIMEOUT_MS = 8000;
+const WFS_PROBE_PATH =
+  '/api/geo/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code&maxFeatures=1';
 
-async function runCheck(name, path, validate) {
+async function runCheck(name, path, validate, options = {}) {
   const start = Date.now();
   try {
     const res = await fetch(`${baseUrl}${path}`, {
-      method: 'GET',
+      method: options.method ?? 'GET',
+      headers: options.headers,
+      body: options.body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const elapsedMs = Date.now() - start;
@@ -39,11 +43,28 @@ async function runCheck(name, path, validate) {
   }
 }
 
-async function main() {
-  console.log(`PopFlow Thailand — Demo Preflight (${baseUrl})`);
+function extractGateCookie(res) {
+  const setCookies =
+    typeof res.headers.getSetCookie === 'function'
+      ? res.headers.getSetCookie()
+      : [res.headers.get('set-cookie')].filter(Boolean);
+  for (const header of setCookies) {
+    const match = header.match(/(popflow_gate=[^;]+)/);
+    if (match) return match[1];
+  }
+  return null;
+}
 
-  const checks = [
-    runCheck('App Health (/api/health)', '/api/health', async (res) => {
+async function main() {
+  const accessCode = process.env.DEMO_ACCESS_CODE?.trim() || null;
+  console.log(
+    `PopFlow Thailand — Demo Preflight (${baseUrl})${accessCode ? ' [Access Gate: ENABLED]' : ''}`,
+  );
+
+  const results = [];
+
+  results.push(
+    await runCheck('App Health (/api/health)', '/api/health', async (res) => {
       if (res.status !== 200) {
         throw new Error(`Expected HTTP 200, got ${res.status}`);
       }
@@ -57,9 +78,58 @@ async function main() {
       }
       return `status=ok, cache-control=${cacheControl}`;
     }),
+  );
+
+  let authHeaders = {};
+
+  if (accessCode) {
+    results.push(
+      await runCheck(
+        'Access Gate Block (/api/geo without cookie)',
+        WFS_PROBE_PATH,
+        async (res) => {
+          if (res.status !== 401) {
+            throw new Error(
+              `Expected HTTP 401 (blocked by proxy.ts), got ${res.status}`,
+            );
+          }
+          return 'blocked=401';
+        },
+      ),
+    );
+
+    let gateCookie = null;
+    results.push(
+      await runCheck(
+        'Access Gate Login (POST /api/auth/gate)',
+        '/api/auth/gate',
+        async (res) => {
+          if (res.status !== 200) {
+            throw new Error(`Expected HTTP 200, got ${res.status}`);
+          }
+          gateCookie = extractGateCookie(res);
+          if (!gateCookie) {
+            throw new Error('Missing popflow_gate Set-Cookie header');
+          }
+          return 'cookie=popflow_gate issued';
+        },
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ passcode: accessCode }),
+        },
+      ),
+    );
+
+    if (gateCookie) {
+      authHeaders = { cookie: gateCookie };
+    }
+  }
+
+  const protectedChecks = await Promise.all([
     runCheck(
       'GeoServer Proxy (/api/geo WFS)',
-      '/api/geo/geonext/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geonext:thailand_provinces&outputFormat=application/json&propertyName=pro_code&maxFeatures=1',
+      WFS_PROBE_PATH,
       async (res) => {
         if (res.status !== 200) {
           throw new Error(`Expected HTTP 200, got ${res.status}`);
@@ -68,6 +138,7 @@ async function main() {
         const cacheControl = res.headers.get('cache-control') ?? 'N/A';
         return `x-cache=${xCache}, cache-control=${cacheControl}`;
       },
+      { headers: authHeaders },
     ),
     runCheck(
       'Proxy Allowlist Guard (403 check)',
@@ -82,10 +153,11 @@ async function main() {
         }
         return 'blocked=403, cache-control=no-store';
       },
+      { headers: authHeaders },
     ),
-  ];
+  ]);
 
-  const results = await Promise.all(checks);
+  results.push(...protectedChecks);
   let failed = 0;
 
   for (const r of results) {
