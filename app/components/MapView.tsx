@@ -88,6 +88,8 @@ const MobileHud = dynamic(() => import('./mobile/MobileHud'), {
   ssr: false,
 });
 
+const WATERMARK_TEXT = (process.env.NEXT_PUBLIC_WATERMARK_TEXT ?? '').trim();
+
 export default function MapView() {
   const { locale, localeRef, t } = useLocale();
   const hudMode = useViewportHudMode();
@@ -1514,6 +1516,18 @@ export default function MapView() {
         ref={mapContainerRef}
         className="h-full w-full"
       />
+
+      {WATERMARK_TEXT && (
+        <div
+          aria-hidden="true"
+          data-slot="map-internal-watermark"
+          className="pointer-events-none fixed inset-0 z-[5] flex select-none items-center justify-center overflow-hidden"
+        >
+          <span className="-rotate-24 text-center text-2xl font-bold tracking-[0.22em] text-white/15 uppercase md:text-4xl">
+            {WATERMARK_TEXT}
+          </span>
+        </div>
+      )}
 
       {isMobileHud && hudMode !== 'desktop' ? (
         <MobileHud

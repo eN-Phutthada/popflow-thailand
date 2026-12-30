@@ -279,4 +279,28 @@ test.describe('PopFlow Thailand smoke & layout checks', () => {
       }
     });
   }
+
+  test('renders /gate passcode page cleanly in TH/EN on 360x800 and leaves / open when DEMO_ACCESS_CODE is unset', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/gate');
+
+    await expect(
+      page.getByRole('heading', { name: 'PopFlow Thailand' }),
+    ).toBeVisible();
+    await expect(page.locator('#gate-passcode')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+
+    // Switch to EN live on /gate
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Unlock Demo' })).toBeVisible();
+
+    // Without DEMO_ACCESS_CODE, root / loads normally without redirecting to /gate
+    await page.goto('/');
+    await expect(page).not.toHaveURL(/\/gate/);
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({
+      timeout: 15000,
+    });
+  });
 });

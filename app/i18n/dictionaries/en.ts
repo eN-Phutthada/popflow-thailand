@@ -369,7 +369,7 @@ export const en: Dictionary = {
       'Hourly 100m spatial grid density (00:00–23:00) for October 2025 in Lamphun. Cells with ',
     section2BodyStrong: '< 30 people',
     section2BodyAfter:
-      ' appear as faint gray points when zoomed in with demographic breakdowns suppressed for privacy.',
+      ' appear as faint gray points when zoomed in with granular breakdowns suppressed under K-Anonymity (PDPA) to protect individual privacy.',
     section3Title: '3. Origin–Destination Travel Corridors',
     section3Body:
       'Daily (1–30 Sep 2025) and hourly inter-subdistrict travel volume with average road distance and travel time across Chiang Mai, Lamphun, and Roi Et.',

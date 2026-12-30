@@ -23,6 +23,11 @@ import {
 import type { DemographicFilter, GeoServerDistrictProps } from '../../types/geo';
 import { DEFAULT_MOBILITY_SLICE } from '../../utils/dataSources';
 import type { HotspotProps } from '../../utils/geoserver';
+import {
+  formatSuppressedCount,
+  isPrivacySuppressed,
+  PRIVACY_SUPPRESSED_LABEL,
+} from '../../utils/privacy';
 import DemographicBreakdownSection from './DemographicBreakdownSection';
 import HourlySparkline from './HourlySparkline';
 
@@ -172,9 +177,9 @@ export default function HotspotDetailCard({
             const selectedIdx = matchedIdx >= 0 ? matchedIdx : 0;
             const total = overlappingHotspots.length;
             const formatDensity = (item: HotspotProps) =>
-              Number(item.raw_density ?? item.density) === 0
-                ? '< 30'
-                : Number(item.density).toLocaleString();
+              isPrivacySuppressed(Number(item.raw_density ?? item.density))
+                ? PRIVACY_SUPPRESSED_LABEL
+                : formatSuppressedCount(Number(item.density), locale);
             const formatLabel = (item: HotspotProps) =>
               item.amp_th ??
               `(${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)})`;
@@ -317,20 +322,22 @@ export default function HotspotDetailCard({
             )}
           </div>
           <div className="text-lg font-bold text-zinc-900 tabular-nums">
-            {Number(hotspot.raw_density ?? hotspot.density) === 0
-              ? `< 30 ${t.common.peopleUnit}`
-              : `${Number(hotspot.density).toLocaleString()} ${t.common.peopleUnit}`}
+            {isPrivacySuppressed(Number(hotspot.raw_density ?? hotspot.density))
+              ? `${PRIVACY_SUPPRESSED_LABEL} ${t.common.peopleUnit}`
+              : `${formatSuppressedCount(Number(hotspot.density), locale)} ${t.common.peopleUnit}`}
             {isDemographicFiltered &&
               hotspot.raw_density !== undefined &&
-              Number(hotspot.raw_density) > 0 && (
+              !isPrivacySuppressed(Number(hotspot.raw_density)) && (
                 <span className="ml-1.5 text-[11px] font-normal text-zinc-600">
                   {t.details.fullTotalLabel(
-                    Number(hotspot.raw_density).toLocaleString(),
+                    formatSuppressedCount(Number(hotspot.raw_density), locale),
                   )}
                 </span>
               )}
           </div>
-          {Number(hotspot.raw_density ?? hotspot.density) === 0 && (
+          {isPrivacySuppressed(
+            Number(hotspot.raw_density ?? hotspot.density),
+          ) && (
             <div className="mt-1 text-[11px] text-zinc-600">
               {t.details.hotspotSuppressedNotice}
             </div>

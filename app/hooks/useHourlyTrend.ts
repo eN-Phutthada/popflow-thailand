@@ -11,6 +11,7 @@ import {
   setBoundedCache,
 } from '../utils/geoserver';
 import { computeFilteredCountFromBreakdown } from '../utils/population';
+import { isPrivacySuppressed } from '../utils/privacy';
 
 export interface HourlyTrendBar {
   hour: number;
@@ -41,7 +42,7 @@ export function normalizeHourlyTrendSeries(
 
   for (let h = 0; h < 24; h++) {
     const pt = byHour.get(h);
-    const suppressed = Boolean(pt && pt.rawCount === 0);
+    const suppressed = Boolean(pt && isPrivacySuppressed(pt.rawCount));
     const count = pt
       ? filter
         ? computeFilteredCountFromBreakdown(pt.rawCount, pt, filter)

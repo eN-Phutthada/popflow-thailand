@@ -138,8 +138,8 @@ scripts/
 sql/
 └── mobility_schema.sql        # PostGIS schema for mobility_db
 tests/
-├── unit/                      # Vitest unit tests (18 files, 109 tests)
-└── e2e/                       # Playwright E2E suite (5 spec files, 44 tests) + shared helpers.ts:
+├── unit/                      # Vitest unit tests (20 files, 114 tests)
+└── e2e/                       # Playwright E2E suite (5 spec files, 45 tests) + shared helpers.ts:
                                # smoke.spec.ts, desktop-hud.spec.ts, mobile-hud.spec.ts,
                                # map-and-api.spec.ts, i18n-a11y.spec.ts
 ```
@@ -196,10 +196,10 @@ docker compose config -q                     # Validate docker-compose.yml and r
 npx next typegen                             # Generate .next/types route helpers (LayoutProps / PageProps)
 npx tsc --noEmit                             # Strict TypeScript typecheck
 yarn lint                                    # ESLint check
-yarn test:unit                               # Vitest unit test suite (18 files, 109 tests)
+yarn test:unit                               # Vitest unit test suite (20 files, 114 tests)
 yarn build                                   # Production build (Next.js 16 Turbopack standalone)
 yarn demo:check                              # Preflight check (/api/health, /api/geo WFS, 403 guard)
-yarn test:e2e                                # Playwright E2E suite (5 files, 44 tests, workers: 1)
+yarn test:e2e                                # Playwright E2E suite (5 files, 45 tests, workers: 1)
 yarn audit:ui --lang=both --all-viewports    # Visual UI audit across TH/EN + Desktop/Mobile/Landscape (92 steps)
 ```
 

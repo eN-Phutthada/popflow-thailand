@@ -3,6 +3,10 @@
 import { memo, useState } from 'react';
 import type { HourlyTrendBar } from '../../hooks/useHourlyTrend';
 import { formatHourLabel, useLocale } from '../../i18n';
+import {
+  formatSuppressedCount,
+  PRIVACY_SUPPRESSED_LABEL,
+} from '../../utils/privacy';
 
 interface HourlySparklineProps {
   bars: HourlyTrendBar[];
@@ -36,8 +40,8 @@ const HourlySparkline = memo(function HourlySparkline({
 
   const formatBarValue = (bar: HourlyTrendBar) =>
     bar.suppressed
-      ? `< 30 ${unit}`
-      : `${bar.count.toLocaleString()} ${unit}`;
+      ? `${PRIVACY_SUPPRESSED_LABEL} ${unit}`
+      : `${formatSuppressedCount(bar.count, locale)} ${unit}`;
 
   return (
     <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-1">
