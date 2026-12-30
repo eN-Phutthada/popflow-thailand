@@ -880,7 +880,10 @@ async function runDesktopAudit(
         'filter-reset',
         'Reset active filters via Reset button',
         async () => {
-          const resetBtn = page.getByRole('button', { name: s.resetBtn });
+          const resetBtn = page.getByRole('button', {
+            name: s.resetBtn,
+            exact: true,
+          });
           await resetBtn.waitFor({ state: 'visible', timeout: 5000 });
           await resetBtn.click();
           await resetBtn.waitFor({ state: 'hidden', timeout: 5000 });

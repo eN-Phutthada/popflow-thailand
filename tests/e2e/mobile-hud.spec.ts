@@ -1064,6 +1064,70 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
+    // Mock WFS OWS responses deterministically so this pure UI-pill test never
+    // collides with /api/geo's 120 req/min WFS rate limit late in the full suite.
+    await page.route('**/api/geo/geonext/ows**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('thailand_provinces')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', geometry: null, properties: { pro_code: '50', pro_th: 'เชียงใหม่', pro_en: 'CHIANG MAI' } },
+              { type: 'Feature', geometry: null, properties: { pro_code: '51', pro_th: 'ลำพูน', pro_en: 'LAMPHUN' } },
+              { type: 'Feature', geometry: null, properties: { pro_code: '45', pro_th: 'ร้อยเอ็ด', pro_en: 'ROI ET' } },
+            ],
+          }),
+        });
+        return;
+      }
+      if (url.includes('mobility_migration') && url.includes('LAMPHUN')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
+        });
+        return;
+      }
+      if (url.includes('mobility_migration')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            type: 'FeatureCollection',
+            features: [
+              {
+                type: 'Feature',
+                geometry: {
+                  type: 'Polygon',
+                  coordinates: [[[98.95, 18.78], [98.99, 18.78], [98.99, 18.81], [98.95, 18.81], [98.95, 18.78]]],
+                },
+                properties: {
+                  tam_code: '500101',
+                  amp_code: '5001',
+                  pro_code: '50',
+                  tam_th: 'ศรีภูมิ',
+                  amp_th: 'เมืองเชียงใหม่',
+                  pro_th: 'เชียงใหม่',
+                  tam_en: 'Si Phum',
+                  amp_en: 'Mueang Chiang Mai',
+                  pro_en: 'CHIANG MAI',
+                  has_data: true,
+                  population: 10000,
+                  center_lng: 98.97,
+                  center_lat: 18.795,
+                },
+              },
+            ],
+          }),
+        });
+        return;
+      }
+      await route.continue().catch(() => {});
+    });
+
     // 1. Mobile Portrait (390x844): select Lamphun (51) -> pill appears immediately after Filters closes
     await page.setViewportSize({ width: 390, height: 844 });
     await waitForInitialMigrationLoad(page);
@@ -1133,6 +1197,7 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
       noGridMetrics.clientWidth + 1,
     );
 
+    await page.unroute('**/api/geo/geonext/ows**');
     expect(pageErrors).toEqual([]);
   });
 });
