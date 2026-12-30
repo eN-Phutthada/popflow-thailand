@@ -381,6 +381,9 @@ export function useMapInstance({
           const fc = rawGeoJsonRef.current;
           const bbox = fc ? computeCollectionBbox(fc) : null;
           if (bbox) {
+            // Clear any lingering transform padding left by prior easeTo/jumpTo
+            // calls (e.g. 100m Grid Detail Card focus) so fitBounds never double-pads.
+            m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
             m.fitBounds(bbox, {
               padding: getResponsiveMapPadding(),
               maxZoom: 12.2,

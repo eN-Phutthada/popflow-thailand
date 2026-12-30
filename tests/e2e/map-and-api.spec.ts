@@ -573,9 +573,10 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
     };
 
     const viewports = [
-      { width: 1280, height: 720, isMobile: false },
-      { width: 390, height: 844, isMobile: true },
-      { width: 667, height: 375, isMobile: true },
+      { width: 1280, height: 720, isMobile: false, isPortrait: false },
+      { width: 390, height: 844, isMobile: true, isPortrait: true },
+      { width: 360, height: 800, isMobile: true, isPortrait: true },
+      { width: 667, height: 375, isMobile: true, isPortrait: false },
     ] as const;
 
     for (const vp of viewports) {
@@ -685,7 +686,7 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
           ).toBeLessThanOrEqual(vp.height + 0.5);
         }
 
-        // On Mobile, neither pill may overlap MobileTopBar
+        // On Mobile, neither pill may overlap MobileTopBar; on Portrait, verify >= 8px safe-lane clearance from Top 10 and Zoom/Compass
         if (vp.isMobile) {
           const topBarBox = await page
             .locator('[data-slot="mobile-top-bar"]')
@@ -700,6 +701,57 @@ test.describe('PopFlow Thailand map interactions, Grid 100m & Travel OD', () => 
               intersectionArea(backToBox, topBarBox),
               `${vp.width}x${vp.height} backTo vs MobileTopBar overlap`,
             ).toBe(0);
+          }
+
+          if (vp.isPortrait) {
+            const top10Box = await page
+              .getByRole('button', { name: /Top 10/i })
+              .first()
+              .boundingBox();
+            const ctrlBox = await page
+              .locator('.maplibregl-ctrl-top-right')
+              .boundingBox();
+            expect(top10Box).not.toBeNull();
+            expect(ctrlBox).not.toBeNull();
+            if (top10Box && ctrlBox) {
+              expect(
+                backToBox.x - (top10Box.x + top10Box.width),
+                `${vp.width}x${vp.height} backTo left gap from Top 10`,
+              ).toBeGreaterThanOrEqual(8);
+              expect(
+                ctrlBox.x - (backToBox.x + backToBox.width),
+                `${vp.width}x${vp.height} backTo right gap from map controls`,
+              ).toBeGreaterThanOrEqual(8);
+            }
+
+            // Concise Mobile 100m Grid label must NOT be truncated in TH or EN
+            const assertNoTruncation = async (langLabel: string) => {
+              const metrics = await backToPill
+                .locator('span.truncate')
+                .evaluate((el) => ({
+                  scrollWidth: el.scrollWidth,
+                  clientWidth: el.clientWidth,
+                  text: el.textContent ?? '',
+                }));
+              expect(
+                metrics.scrollWidth,
+                `${vp.width}x${vp.height} [${langLabel}] "${metrics.text}" truncated`,
+              ).toBeLessThanOrEqual(metrics.clientWidth + 1);
+            };
+            await assertNoTruncation('TH');
+
+            // Toggle to EN and verify concise EN label is also not truncated
+            await page
+              .getByRole('group', { name: /สลับภาษา|Switch language/i })
+              .getByRole('button', { name: 'en', exact: true })
+              .click();
+            await expect(backToPill).toContainText('Back to 100m Grid');
+            await assertNoTruncation('EN');
+            // Restore TH for subsequent checks
+            await page
+              .getByRole('group', { name: /สลับภาษา|Switch language/i })
+              .getByRole('button', { name: 'th', exact: true })
+              .click();
           }
         }
       }

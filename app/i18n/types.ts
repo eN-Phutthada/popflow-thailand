@@ -195,6 +195,9 @@ export interface Dictionary {
     focusOnMapAriaLabel: string;
     focusOnMapTooltip: string;
     backToTarget: (label: string) => string;
+    backToTargetMobile: (label: string) => string;
+    backToHotspotMobile: string;
+    backToRouteMobile: string;
     originMarkerPrefix: string;
     destinationMarkerPrefix: string;
     focusMarkerPrefix: string;

@@ -452,6 +452,7 @@ export function useMapTargetFocus({
     focusSelectedTarget,
     focusDistrict,
     activeTargetLabel: activeTarget?.label ?? null,
+    activeTargetKind: activeTarget?.kind ?? null,
     isTargetOffScreen: Boolean(activeTarget) && isTargetOffScreen,
   };
 }

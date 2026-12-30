@@ -750,6 +750,7 @@ export default function MapView() {
     focusSelectedTarget,
     focusDistrict,
     activeTargetLabel,
+    activeTargetKind,
     isTargetOffScreen,
   } = useMapTargetFocus({
     mapRef,
@@ -1712,9 +1713,16 @@ export default function MapView() {
           activeTab === 'density' &&
           densityViewMode === 'circles'
         }
+        noSubdistrictData={
+          !isGridCirclesMode &&
+          activeTab !== 'travel' &&
+          !loadingProvince &&
+          !districts.some((d) => d.has_data)
+        }
         selectedProvinceCode={selectedProvinceCode}
         pickSecondPresence={pickSecondPresence}
         backToPresence={backToPresence}
+        backToTargetKind={activeTargetKind}
         onCloseCompareDistricts={handleCloseCompareDistricts}
         onFocusSelectedTarget={handleFocusFromBannerPill}
       />

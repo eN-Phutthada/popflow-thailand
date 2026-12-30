@@ -974,4 +974,139 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('Fit map to province centers Lamphun cleanly after 100m Grid Detail Card focus (no double-padding)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const viewports = [
+      { width: 390, height: 844 },
+      { width: 667, height: 375 },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForInitialMigrationLoad(page);
+
+      const filterBtn = page
+        .getByRole('button', { name: /ตัวกรอง|Filters/ })
+        .first();
+      const sheet = page.locator('[data-slot="mobile-bottom-sheet"]');
+
+      // Switch to Lamphun (51) -> 100m Grid -> open HotspotDetailCard at 18.5707, 99.0447
+      await filterBtn.click();
+      await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+      await filterBtn.click();
+      await page.getByRole('button', { name: /Grid 100 ม\.|100m Grid/i }).click();
+      const searchInput = page.locator('#filter-search');
+      await searchInput.fill('18.5707, 99.0447');
+      await searchInput.press('Enter');
+      await expect(sheet).toHaveAttribute('data-sheet-kind', 'detail', {
+        timeout: 10000,
+      });
+
+      // Click Focus on 100m Grid Detail Card (sets easeTo padding on MapLibre transform)
+      await sheet
+        .getByRole('button', { name: /โฟกัสตำแหน่งนี้บนแผนที่|Focus on map/i })
+        .click();
+      await page.waitForTimeout(300);
+
+      // Now click Fit map to province while Detail Card is open -> must reset padding before fitBounds
+      const fitProvinceBtn = page.getByRole('button', {
+        name: 'ซูมกลับพอดีจังหวัด',
+      });
+      await fitProvinceBtn.click();
+      await page.waitForTimeout(350);
+
+      // Verify live MapLibre zoom zoomed back out to province scale (<= 11.2, not stuck at 15 from failed double-padding)
+      const camZoom = await page.evaluate(() => {
+        const el = document.querySelector('[data-hud-mode]');
+        if (!el) return null;
+        const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+        if (!key) return null;
+        let fiber = (el as unknown as Record<string, unknown>)[key] as {
+          memoizedState?: { memoizedState?: unknown; next?: unknown };
+          return?: unknown;
+        } | null;
+        while (fiber) {
+          let s = fiber.memoizedState;
+          let guard = 0;
+          while (s && guard++ < 80) {
+            const v = s.memoizedState as {
+              current?: { getZoom?: () => number };
+            } | null;
+            if (v?.current && typeof v.current.getZoom === 'function') {
+              return v.current.getZoom();
+            }
+            s = s.next as typeof s;
+          }
+          fiber = fiber.return as typeof fiber;
+        }
+        return null;
+      });
+      expect(camZoom).not.toBeNull();
+      if (camZoom !== null) {
+        expect(
+          camZoom,
+          `${vp.width}x${vp.height} Fit-Province zoom after Grid 100m Detail Card`,
+        ).toBeLessThanOrEqual(11.5);
+      }
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('shows no-subdistrict-data status pill immediately on Mobile without opening Filters and hides it on Desktop', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    // 1. Mobile Portrait (390x844): select Lamphun (51) -> pill appears immediately after Filters closes
+    await page.setViewportSize({ width: 390, height: 844 });
+    await waitForInitialMigrationLoad(page);
+
+    const filterBtn = page
+      .getByRole('button', { name: /ตัวกรอง|Filters/ })
+      .first();
+    await filterBtn.click();
+    await page.getByRole('button', { name: 'ลำพูน', exact: true }).click();
+
+    const noSubdistrictPill = page.locator(
+      '[data-slot="map-no-subdistrict-pill"]',
+    );
+    await expect(noSubdistrictPill).toBeVisible({ timeout: 6000 });
+    await expect(noSubdistrictPill).toContainText(
+      'ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้',
+    );
+
+    // Must sit cleanly inside the asymmetric safe lane (>= 8px from Top 10 and map controls)
+    const pillBox = await noSubdistrictPill.boundingBox();
+    const top10Box = await page
+      .getByRole('button', { name: /Top 10/i })
+      .first()
+      .boundingBox();
+    const ctrlBox = await page
+      .locator('.maplibregl-ctrl-top-right')
+      .boundingBox();
+    expect(pillBox).not.toBeNull();
+    expect(top10Box).not.toBeNull();
+    expect(ctrlBox).not.toBeNull();
+    if (pillBox && top10Box && ctrlBox) {
+      expect(pillBox.x - (top10Box.x + top10Box.width)).toBeGreaterThanOrEqual(
+        8,
+      );
+      expect(ctrlBox.x - (pillBox.x + pillBox.width)).toBeGreaterThanOrEqual(8);
+    }
+
+    // 2. Desktop (1280x720): must NOT render duplicate map pill (Sidebar already displays it)
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(noSubdistrictPill).toBeHidden({ timeout: 5000 });
+
+    expect(pageErrors).toEqual([]);
+  });
 });
