@@ -13,6 +13,7 @@
  *   yarn demo:tunnel --protocol=http2         # Force HTTP/2 if UDP/QUIC 7844 is blocked
  *   yarn demo:tunnel --name=popflow-demo      # Run a configured Named Tunnel
  *   yarn demo:tunnel --with-app --build --gate --watermark  # Private demo with passcode + watermark
+ *   yarn demo:tunnel --app-only --build --gate --watermark  # Start local private app only (use Pinggy/ngrok/Tailscale)
  *   yarn demo:tunnel --with-app --passcode=MY-CODE          # Explicit Access Gate passcode
  *   yarn demo:tunnel --skip-check             # Skip preflight check before opening tunnel
  */
@@ -46,16 +47,18 @@ Options:
   --name <tunnel>         Run a Named Tunnel instead of a Quick Tunnel
   --protocol <quic|http2> Override cloudflared transport protocol (use http2 if UDP 7844 is blocked)
   --with-app              Start local Next.js server (127.0.0.1, TRUST_CLOUDFLARE_TUNNEL=true)
+  --app-only              Start local Next.js server + preflight only, skip cloudflared (for Pinggy/ngrok/Tailscale)
   --build                 Run production build before starting Next.js (implies --with-app)
   --gate                  Enable Access Gate (uses $DEMO_ACCESS_CODE or generates a temporary passcode)
   --passcode <value>      Enable Access Gate with an explicit passcode (overrides --gate)
   --watermark [text]      Enable internal watermark (sets NEXT_PUBLIC_WATERMARK_TEXT; requires --build)
   --skip-check            Skip demo preflight check before starting cloudflared
-  --verbose, -v           Show full cloudflared INFO logs (default: errors/warnings only)
+  --verbose, -v           Show full cloudflared INFO logs (default: errors & critical warnings only)
   -h, --help              Show this help message
 
-Shortcut:
+Shortcuts:
   yarn demo:tunnel:private  Equivalent to --with-app --build --gate --watermark
+  yarn demo:private:local   Equivalent to --app-only --build --gate --watermark
 `);
   process.exit(0);
 }
@@ -108,7 +111,8 @@ if (protocol && !['quic', 'http2', 'auto'].includes(protocol)) {
   process.exit(1);
 }
 const shouldBuild = args.includes('--build');
-const withApp = args.includes('--with-app') || shouldBuild;
+const appOnly = args.includes('--app-only');
+const withApp = appOnly || args.includes('--with-app') || shouldBuild;
 const skipCheck = args.includes('--skip-check');
 const verbose = args.includes('--verbose') || args.includes('-v');
 
@@ -355,8 +359,9 @@ function startLocalApp() {
     syncStandaloneAssets();
   }
 
+  const trustCfEnv = appOnly ? {} : { TRUST_CLOUDFLARE_TUNNEL: 'true' };
   console.log(
-    `\n${c.boldCyan('==>')} Starting Next.js ${useStandalone ? 'standalone' : 'production'} server at http://127.0.0.1:${port} (TRUST_CLOUDFLARE_TUNNEL=true)`,
+    `\n${c.boldCyan('==>')} Starting Next.js ${useStandalone ? 'standalone' : 'production'} server at http://127.0.0.1:${port}${appOnly ? ' (app-only mode)' : ' (TRUST_CLOUDFLARE_TUNNEL=true)'}`,
   );
 
   const spawnArgs = useStandalone
@@ -371,7 +376,7 @@ function startLocalApp() {
       NODE_ENV: 'production',
       HOSTNAME: '127.0.0.1',
       PORT: String(port),
-      TRUST_CLOUDFLARE_TUNNEL: 'true',
+      ...trustCfEnv,
       ...demoExtraEnv,
     },
   });
@@ -563,6 +568,11 @@ function startCloudflared(cloudflaredBin, attempt = 1) {
       for (const line of text.split(/\r?\n/)) {
         if (/\bERR\b/i.test(line)) {
           targetStream.write(`${c.red(line)}\n`);
+        } else if (
+          /\bWRN\b/i.test(line) &&
+          /429|rate limit|failed|timeout|error|unable to/i.test(line)
+        ) {
+          targetStream.write(`${c.yellow(line)}\n`);
         }
       }
     }
@@ -597,8 +607,32 @@ function startCloudflared(cloudflaredBin, attempt = 1) {
   });
 }
 
+function printAppOnlyBanner() {
+  const gateLine = effectivePasscode
+    ? `  Access Gate: ${c.boldGreen('ENABLED')} ${c.dim('(Passcode:')} ${c.boldYellow(effectivePasscode)}${c.dim(')')}\n`
+    : `  Access Gate: ${c.dim('DISABLED')}\n`;
+  const watermarkLine = effectiveWatermark
+    ? `  Watermark:   ${c.magenta(effectiveWatermark)}\n`
+    : '';
+  const border = c.cyan('============================================================');
+  console.log(
+    `\n${border}\n` +
+      `  ${c.bold('PopFlow Thailand Local Demo Server Ready (--app-only)')}\n` +
+      `  Local URL:   ${c.boldCyan(`http://127.0.0.1:${port}`)}\n` +
+      `${gateLine}` +
+      `${watermarkLine}` +
+      `\n  ${c.bold('Alternative HTTPS Tunnels (run in another terminal):')}\n` +
+      `  ${c.dim('Pinggy:')}        ${c.cyan(`ssh -p 443 -R0:127.0.0.1:${port} a.pinggy.io`)}\n` +
+      `  ${c.dim('localhost.run:')} ${c.cyan(`ssh -R 80:127.0.0.1:${port} nokey@localhost.run`)}\n` +
+      `  ${c.dim('ngrok:')}         ${c.cyan(`ngrok http ${port}`)}\n` +
+      `  ${c.dim('Tailscale:')}     ${c.cyan(`tailscale funnel ${port}`)}\n` +
+      `\n  ${c.dim('Press Ctrl+C to stop the local demo server.')}\n` +
+      `${border}\n`,
+  );
+}
+
 async function main() {
-  const cloudflaredBin = resolveCloudflaredBin();
+  const cloudflaredBin = appOnly ? null : resolveCloudflaredBin();
 
   if (withApp) {
     const portFree = await checkPortAvailable(port);
@@ -683,6 +717,11 @@ async function main() {
       'Running demo preflight checks',
       demoExtraEnv,
     );
+  }
+
+  if (appOnly) {
+    printAppOnlyBanner();
+    return;
   }
 
   startCloudflared(cloudflaredBin);

@@ -30,13 +30,14 @@ node scripts/audit/ui-button-audit.mjs --help           # ดู CLI flags ท�
 
 | สคริปต์ | คำสั่งหลัก | หน้าที่ |
 | --- | --- | --- |
-| `demo-preflight.mjs` | `yarn demo:check` | ตรวจ `/api/health`, GeoServer `/api/geo` WFS, และ allowlist `403` guard โดยไม่พิมพ์ secrets หรือข้อมูลดิบ |
-| `demo-tunnel.mjs` | `yarn demo:tunnel` | สตาร์ท Next.js standalone (`127.0.0.1`, `TRUST_CLOUDFLARE_TUNNEL=true`, auto-port fallback), รัน preflight, เปิด Cloudflare Quick/Named Tunnel, รองรับ `--gate` / `--passcode` / `--watermark` / `--verbose` (`-v`) และปิด process tree สะอาดเมื่อกด `Ctrl+C` |
+| `demo-preflight.mjs` | `yarn demo:check` | ตรวจ `/api/health`, Access Gate (`401` + login เมื่อตั้ง `DEMO_ACCESS_CODE`), GeoServer `/api/geo` WFS, และ allowlist `403` guard โดยไม่พิมพ์ secrets หรือข้อมูลดิบ |
+| `demo-tunnel.mjs` | `yarn demo:tunnel` | สตาร์ท Next.js standalone (`127.0.0.1`), รัน preflight, เปิด Cloudflare Quick/Named Tunnel หรือโหมด `--app-only` (สำหรับ Pinggy/ngrok/Tailscale), รองรับ `--gate` / `--passcode` / `--watermark` / `--verbose` (`-v`) และปิด process tree สะอาดเมื่อกด `Ctrl+C` |
 
 ```powershell
 yarn demo:check --url=http://127.0.0.1:3000
 yarn demo:tunnel --with-app --build                     # Build + Start + Preflight + Quick Tunnel
 yarn demo:tunnel:private                                # Build + Start + Access Gate (สุ่มรหัส) + Watermark + Quick Tunnel
+yarn demo:private:local                                 # Build + Start + Access Gate + Watermark (เฉพาะ local สำหรับต่อ Pinggy/ngrok/Tailscale)
 yarn demo:tunnel --with-app --passcode=MY-CODE          # เปิด Access Gate ด้วยรหัสที่กำหนดเอง
 yarn demo:tunnel --name=popflow-demo --with-app         # Named Tunnel
 node scripts/demo/demo-tunnel.mjs --help                # ดู CLI flags ทั้งหมด

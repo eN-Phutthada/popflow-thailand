@@ -80,6 +80,24 @@ yarn demo:tunnel
 - `--gate` จะใช้ `DEMO_ACCESS_CODE` จาก environment หากตั้งไว้ หรือสุ่มรหัสผ่านชั่วคราวต่อรอบ (`POP-XXXX-XXXX`) และพิมพ์แสดงในแบนเนอร์พร้อมลิงก์ `https://*.trycloudflare.com`
 - `--passcode=<value>` ใช้กำหนด `DEMO_ACCESS_CODE` เอง (มีผลเหนือ `--gate`)
 - `--watermark` / `--watermark=<text>` ใช้ตั้ง `NEXT_PUBLIC_WATERMARK_TEXT` (ค่าเริ่มต้น `CONFIDENTIAL — INTERNAL DEMO`) ซึ่งต้องใช้คู่กับ `--build` เพื่อให้ค่าถูกฝังลง client bundle
+- `--verbose` / `-v` แสดง log `INF` เต็มของ `cloudflared` (ค่าเริ่มต้นซ่อน `INF` และแสดงเฉพาะ `ERR` / `WRN` สำคัญ)
+- `--app-only` รันเฉพาะ Next.js standalone + preflight (ข้าม `cloudflared`) พร้อมพิมพ์คำสั่งต่อ Tunnel ทางเลือก
+
+### 3.2 โหมด `--app-only` สำหรับใช้คู่กับ Tunnel ทางเลือก (หาก `trycloudflare.com` ติด `NXDOMAIN`)
+
+```powershell
+# สตาร์ท Next.js standalone + Access Gate + Watermark บน http://127.0.0.1:3000
+yarn demo:private:local
+```
+
+จากนั้นเปิดอีกหน้าต่าง PowerShell เพื่อเปิด HTTPS Tunnel ด้วยบริการที่สะดวก:
+
+```powershell
+ssh -p 443 -R0:127.0.0.1:3000 a.pinggy.io           # Pinggy (ไม่ต้องลงโปรแกรมเพิ่ม)
+ssh -R 80:127.0.0.1:3000 nokey@localhost.run        # localhost.run
+ngrok http 3000                                     # ngrok
+tailscale funnel 3000                               # Tailscale Funnel
+```
 
 หรือรัน `cloudflared` โดยตรง:
 
@@ -89,7 +107,7 @@ cloudflared tunnel --url http://127.0.0.1:3000
 
 จะได้ลิงก์สาธารณะ `https://<random-name>.trycloudflare.com` (รองรับ HTTPS + HTTP/2 อัตโนมัติ, ไม่ต้องเปิดพอร์ต Router)
 
-### 3.2 แบบมีโดเมนถาวร (Named Tunnel — สรุปสั้น)
+### 3.3 แบบมีโดเมนถาวร (Named Tunnel — สรุปสั้น)
 
 ```powershell
 cloudflared tunnel login
