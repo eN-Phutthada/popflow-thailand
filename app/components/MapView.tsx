@@ -61,6 +61,7 @@ import {
 } from '../hooks/useViewportHudMode';
 import { useWmsLayerSync } from '../hooks/useWmsLayerSync';
 import { DEFAULT_PROVINCE_CODE, MAP_DEFAULTS } from '../config/map.config';
+import { MOBILITY_LAYER_AVAILABILITY } from '../utils/dataSources';
 import { resolveSubdistrictNameByRaw, useLocale } from '../i18n';
 import type { LngLatBoundsTuple } from '../utils/mapFocus';
 import {
@@ -1718,6 +1719,10 @@ export default function MapView() {
           activeTab !== 'travel' &&
           !loadingProvince &&
           !districts.some((d) => d.has_data)
+        }
+        noGridData={
+          isGridCirclesMode &&
+          !MOBILITY_LAYER_AVAILABILITY[selectedProvinceCode]?.densityGrid
         }
         selectedProvinceCode={selectedProvinceCode}
         pickSecondPresence={pickSecondPresence}

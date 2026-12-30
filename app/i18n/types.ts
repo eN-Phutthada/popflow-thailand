@@ -131,6 +131,7 @@ export interface Dictionary {
     summaryGridMinDensity: (formattedCount: string) => string;
     summaryGridOnlyLamphunPrefix: string;
     summaryGridOnlyLamphunProvince: string;
+    summaryGridOnlyLamphunMobile: string;
     summaryGridViewLamphun: string;
     summaryNetFlowFiltered: string;
     summaryNetFlowAll: string;
@@ -139,6 +140,7 @@ export interface Dictionary {
     summaryPopulationAllSubdistricts: string;
     summaryPopulationProvinceTotal: string;
     summaryNoSubdistrictData: string;
+    summaryNoSubdistrictDataMobile: string;
     summarySwitchToGrid: string;
     summaryGoToTravel: string;
   };
@@ -169,16 +171,21 @@ export interface Dictionary {
   };
   banners: {
     geoserverUnreachable: string;
+    geoserverUnreachableMobile: string;
     provinceLoadFailed: string;
     routesLoadFailed: string;
     retrying: string;
     retry: string;
     dismissGeoserverErrorAriaLabel: string;
     softwareRendererNotice: string;
+    softwareRendererNoticeMobile: string;
     dismissNoticeAriaLabel: string;
     loadingAllProvinces: string;
+    loadingAllProvincesMobile: string;
     loadingProvince: string;
+    loadingProvinceMobile: string;
     loadingHotspots: string;
+    loadingHotspotsMobile: string;
   };
   contextMenu: {
     ariaLabel: string;
@@ -318,6 +325,7 @@ export interface Dictionary {
     metricHeader: string;
     waitingSecondaryNotice: string;
     pickSecondMapHint: string;
+    pickSecondMapHintMobile: string;
     cancelCompareAriaLabel: string;
     metricCountAll: string;
     metricFilteredCount: string;

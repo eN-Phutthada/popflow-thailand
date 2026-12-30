@@ -487,9 +487,7 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
 
     // 2. Start Compare 2 Subdistricts -> floating "Pick 2nd" pill appears & sheet closes
     await page.getByRole('button', { name: /เทียบกับตำบลอื่น/ }).click();
-    const pickSecondPill = page.getByText(
-      'คลิกเลือกตำบลที่ 2 บนแผนที่เพื่อเปรียบเทียบ',
-    );
+    const pickSecondPill = page.getByText('แตะเลือกตำบลที่ 2');
     await expect(pickSecondPill).toBeVisible();
     await expect(sheet).toBeHidden();
     await expect(top10Btn).toHaveAttribute('aria-pressed', 'false');
@@ -1080,8 +1078,15 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
       '[data-slot="map-no-subdistrict-pill"]',
     );
     await expect(noSubdistrictPill).toBeVisible({ timeout: 6000 });
-    await expect(noSubdistrictPill).toContainText(
-      'ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้',
+    await expect(noSubdistrictPill).toContainText('ไม่มีข้อมูลรายตำบล');
+    const noSubMetrics = await noSubdistrictPill
+      .locator('span.truncate')
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+    expect(noSubMetrics.scrollWidth).toBeLessThanOrEqual(
+      noSubMetrics.clientWidth + 1,
     );
 
     // Must sit cleanly inside the asymmetric safe lane (>= 8px from Top 10 and map controls)
@@ -1106,6 +1111,27 @@ test.describe('PopFlow Thailand Mobile HUD layouts & edge cases', () => {
     // 2. Desktop (1280x720): must NOT render duplicate map pill (Sidebar already displays it)
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(noSubdistrictPill).toBeHidden({ timeout: 5000 });
+
+    // 3. Mobile Portrait (390x844) in Grid 100m on Chiang Mai (50) -> shows Grid Lamphun-only pill immediately
+    await page.setViewportSize({ width: 390, height: 844 });
+    await filterBtn.click();
+    await page.getByRole('button', { name: 'เชียงใหม่', exact: true }).click();
+    await filterBtn.click();
+    await page.getByRole('button', { name: /Grid 100 ม\.|100m Grid/i }).click();
+    await page.getByRole('button', { name: 'ปิดตัวกรอง', exact: true }).click();
+
+    const noGridPill = page.locator('[data-slot="map-no-grid-pill"]');
+    await expect(noGridPill).toBeVisible({ timeout: 6000 });
+    await expect(noGridPill).toContainText('Grid 100 ม. มีเฉพาะลำพูน');
+    const noGridMetrics = await noGridPill
+      .locator('span.truncate')
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+    expect(noGridMetrics.scrollWidth).toBeLessThanOrEqual(
+      noGridMetrics.clientWidth + 1,
+    );
 
     expect(pageErrors).toEqual([]);
   });

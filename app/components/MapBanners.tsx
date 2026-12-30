@@ -47,6 +47,7 @@ interface MapBannersProps {
   loadingProvince: boolean;
   loadingHotspots?: boolean;
   noSubdistrictData?: boolean;
+  noGridData?: boolean;
   selectedProvinceCode: string;
   pickSecondPresence: PresenceSnapshot;
   backToPresence: PresenceSnapshot & { displayValue: string | undefined };
@@ -66,6 +67,7 @@ const MapBanners = memo(function MapBanners({
   loadingProvince,
   loadingHotspots = false,
   noSubdistrictData = false,
+  noGridData = false,
   selectedProvinceCode,
   pickSecondPresence,
   backToPresence,
@@ -85,28 +87,39 @@ const MapBanners = memo(function MapBanners({
     return () => clearTimeout(timer);
   }, [loadingHotspots]);
 
+  const isDesktop = hudMode === 'desktop';
+  const isLandscape = hudMode === 'mobile-landscape';
+
   const resolvedError = resolveGeoserverErrorMessage(geoserverError, t);
+  const displayError =
+    resolvedError && !isDesktop
+      ? t.banners.geoserverUnreachableMobile
+      : resolvedError;
   const errorPresence = useAnimatedPresence(
     Boolean(resolvedError),
     PILL_EXIT_MS,
-    { value: resolvedError ?? undefined },
+    { value: displayError ?? undefined },
   );
   const softwarePresence = useAnimatedPresence(
     softwareRendererNotice,
     PILL_EXIT_MS,
   );
-  const loaderLabel = loadingProvince
+  const fullLoaderLabel = loadingProvince
     ? selectedProvinceCode === 'ALL'
       ? t.banners.loadingAllProvinces
       : t.banners.loadingProvince
     : t.banners.loadingHotspots;
+  const loaderLabel = isDesktop
+    ? fullLoaderLabel
+    : loadingProvince
+      ? selectedProvinceCode === 'ALL'
+        ? t.banners.loadingAllProvincesMobile
+        : t.banners.loadingProvinceMobile
+      : t.banners.loadingHotspotsMobile;
   const loaderOpen = (loadingProvince || showHotspotsLoader) && !resolvedError;
   const loaderPresence = useAnimatedPresence(loaderOpen, PILL_EXIT_MS, {
     value: loaderLabel,
   });
-
-  const isDesktop = hudMode === 'desktop';
-  const isLandscape = hudMode === 'mobile-landscape';
 
   const noSubdistrictOpen =
     !isDesktop && noSubdistrictData && !loadingProvince && !resolvedError;
@@ -114,6 +127,9 @@ const MapBanners = memo(function MapBanners({
     noSubdistrictOpen,
     PILL_EXIT_MS,
   );
+  const noGridOpen =
+    !isDesktop && noGridData && !loadingProvince && !resolvedError;
+  const noGridPresence = useAnimatedPresence(noGridOpen, PILL_EXIT_MS);
 
   // Compensate for the 4px (0.25rem) shadow-safe top padding inside each PillSlot.
   const stackPositionClass = isDesktop
@@ -142,6 +158,7 @@ const MapBanners = memo(function MapBanners({
     backToPresence.dataState === 'open' && Boolean(backToPresence.displayValue);
   const loaderSlotOpen = loaderPresence.dataState === 'open';
   const noSubdistrictSlotOpen = noSubdistrictPresence.dataState === 'open';
+  const noGridSlotOpen = noGridPresence.dataState === 'open';
 
   return (
     <div
@@ -153,6 +170,7 @@ const MapBanners = memo(function MapBanners({
         {errorPresence.shouldRender && errorPresence.displayValue && (
           <div
             role="alert"
+            title={resolvedError ?? undefined}
             data-state={errorPresence.dataState}
             aria-hidden={errorPresence.isExiting || undefined}
             inert={errorPresence.isExiting || undefined}
@@ -188,6 +206,7 @@ const MapBanners = memo(function MapBanners({
       <PillSlot open={softwareOpen}>
         {softwarePresence.shouldRender && (
           <div
+            title={t.banners.softwareRendererNotice}
             data-state={softwarePresence.dataState}
             aria-hidden={softwarePresence.isExiting || undefined}
             inert={softwarePresence.isExiting || undefined}
@@ -197,7 +216,11 @@ const MapBanners = memo(function MapBanners({
                 : 'pointer-events-auto'
             }`}
           >
-            <span className="truncate">{t.banners.softwareRendererNotice}</span>
+            <span className="truncate">
+              {isDesktop
+                ? t.banners.softwareRendererNotice
+                : t.banners.softwareRendererNoticeMobile}
+            </span>
             <button
               type="button"
               onClick={onDismissSoftwareNotice}
@@ -215,6 +238,8 @@ const MapBanners = memo(function MapBanners({
         {pickSecondPresence.shouldRender && (
           <div
             role="status"
+            title={t.compare.pickSecondMapHint}
+            aria-label={t.compare.pickSecondMapHint}
             data-state={pickSecondPresence.dataState}
             aria-hidden={pickSecondPresence.isExiting || undefined}
             inert={pickSecondPresence.isExiting || undefined}
@@ -228,7 +253,11 @@ const MapBanners = memo(function MapBanners({
               aria-hidden="true"
               className="h-2 w-2 shrink-0 rounded-full bg-cyan-500"
             />
-            <span className="truncate">{t.compare.pickSecondMapHint}</span>
+            <span className="truncate">
+              {isDesktop
+                ? t.compare.pickSecondMapHint
+                : t.compare.pickSecondMapHintMobile}
+            </span>
             <button
               type="button"
               onClick={onCloseCompareDistricts}
@@ -283,6 +312,8 @@ const MapBanners = memo(function MapBanners({
         {loaderPresence.shouldRender && (
           <div
             role="status"
+            title={fullLoaderLabel}
+            aria-label={fullLoaderLabel}
             data-slot="map-loading-pill"
             data-state={loaderPresence.dataState}
             aria-hidden={loaderPresence.isExiting || undefined}
@@ -301,6 +332,8 @@ const MapBanners = memo(function MapBanners({
         {noSubdistrictPresence.shouldRender && (
           <div
             role="status"
+            title={t.filters.summaryNoSubdistrictData}
+            aria-label={t.filters.summaryNoSubdistrictData}
             data-slot="map-no-subdistrict-pill"
             data-state={noSubdistrictPresence.dataState}
             aria-hidden={noSubdistrictPresence.isExiting || undefined}
@@ -311,7 +344,30 @@ const MapBanners = memo(function MapBanners({
               className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
             />
             <span className="truncate">
-              {t.filters.summaryNoSubdistrictData}
+              {t.filters.summaryNoSubdistrictDataMobile}
+            </span>
+          </div>
+        )}
+      </PillSlot>
+
+      {/* 7. Mobile-only 100m Grid Lamphun-only notice (Desktop already shows this in Sidebar/Filters) */}
+      <PillSlot open={noGridSlotOpen}>
+        {noGridPresence.shouldRender && (
+          <div
+            role="status"
+            title={`${t.filters.summaryGridOnlyLamphunPrefix} ${t.filters.summaryGridOnlyLamphunProvince}`}
+            aria-label={`${t.filters.summaryGridOnlyLamphunPrefix} ${t.filters.summaryGridOnlyLamphunProvince}`}
+            data-slot="map-no-grid-pill"
+            data-state={noGridPresence.dataState}
+            aria-hidden={noGridPresence.isExiting || undefined}
+            className={`pointer-events-none flex min-w-0 items-center gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 px-3 py-1.5 text-xs font-medium text-amber-950 shadow-md ${compactPillMaxW}`}
+          >
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+            />
+            <span className="truncate">
+              {t.filters.summaryGridOnlyLamphunMobile}
             </span>
           </div>
         )}

@@ -123,6 +123,7 @@ export const th: Dictionary = {
     summaryGridMinDensity: (formattedCount) => `≥ ${formattedCount} คน`,
     summaryGridOnlyLamphunPrefix: 'ข้อมูลระดับพิกัด (Lat/Lng) ปัจจุบันมีเฉพาะจังหวัด',
     summaryGridOnlyLamphunProvince: 'ลำพูน',
+    summaryGridOnlyLamphunMobile: 'Grid 100 ม. มีเฉพาะลำพูน',
     summaryGridViewLamphun: 'ดูข้อมูลจังหวัดลำพูน →',
     summaryNetFlowFiltered: 'สุทธิเข้า–ออกทั้งจังหวัด (ตามตัวกรอง)',
     summaryNetFlowAll: 'สุทธิ (เข้า − ออก) ทั้งจังหวัด',
@@ -131,6 +132,7 @@ export const th: Dictionary = {
     summaryPopulationAllSubdistricts: 'รวมทุกตำบลที่มีข้อมูล',
     summaryPopulationProvinceTotal: 'ยอดรวมทั้งจังหวัด',
     summaryNoSubdistrictData: 'ยังไม่มีข้อมูลรายตำบลสำหรับจังหวัดนี้',
+    summaryNoSubdistrictDataMobile: 'ไม่มีข้อมูลรายตำบล',
     summarySwitchToGrid: 'โหมดวงกลม Lat/Lng →',
     summaryGoToTravel: 'ไปที่ การเดินทาง →',
   },
@@ -162,6 +164,7 @@ export const th: Dictionary = {
   banners: {
     geoserverUnreachable:
       'ไม่สามารถเชื่อมต่อ GeoServer ได้ — ระบบจะลองเชื่อมต่อใหม่อัตโนมัติ',
+    geoserverUnreachableMobile: 'เชื่อมต่อแผนที่ไม่ได้',
     provinceLoadFailed: 'ไม่สามารถโหลดข้อมูลจังหวัดได้ — กรุณาลองใหม่อีกครั้ง',
     routesLoadFailed: 'ไม่สามารถโหลดเส้นทางการเดินทางได้ — กรุณาลองใหม่อีกครั้ง',
     retrying: 'กำลังลอง...',
@@ -169,10 +172,14 @@ export const th: Dictionary = {
     dismissGeoserverErrorAriaLabel: 'ปิดการแจ้งเตือน GeoServer',
     softwareRendererNotice:
       'เบราว์เซอร์ใช้โหมด Software (CPU) — แนะนำเปิด Hardware Acceleration เพื่อให้แผนที่ลื่นขึ้น',
+    softwareRendererNoticeMobile: 'โหมด Software (CPU)',
     dismissNoticeAriaLabel: 'ปิดการแจ้งเตือน',
     loadingAllProvinces: 'กำลังโหลดข้อมูลทั้ง 3 จังหวัด...',
+    loadingAllProvincesMobile: 'โหลด 3 จังหวัด...',
     loadingProvince: 'กำลังโหลดข้อมูลจังหวัด...',
+    loadingProvinceMobile: 'โหลดจังหวัด...',
     loadingHotspots: 'กำลังโหลดจุดพิกัด...',
+    loadingHotspotsMobile: 'โหลดจุดพิกัด...',
   },
   contextMenu: {
     ariaLabel: 'เมนูคลิกขวาบนแผนที่',
@@ -325,6 +332,7 @@ export const th: Dictionary = {
     waitingSecondaryNotice:
       'กำลังรอเลือกตำบลที่ 2 — คลิกบนแผนที่ได้เลยครับ',
     pickSecondMapHint: 'คลิกเลือกตำบลที่ 2 บนแผนที่เพื่อเปรียบเทียบ',
+    pickSecondMapHintMobile: 'แตะเลือกตำบลที่ 2',
     cancelCompareAriaLabel: 'ยกเลิกโหมดเปรียบเทียบ',
     metricCountAll: 'จำนวนประชากร',
     metricFilteredCount: 'จำนวน (ตามตัวกรอง)',

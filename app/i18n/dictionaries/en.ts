@@ -123,6 +123,7 @@ export const en: Dictionary = {
     summaryGridMinDensity: (formattedCount) => `≥ ${formattedCount} people`,
     summaryGridOnlyLamphunPrefix: '100m Grid (Lat/Lng) data is currently available only for',
     summaryGridOnlyLamphunProvince: 'Lamphun',
+    summaryGridOnlyLamphunMobile: '100m Grid: Lamphun only',
     summaryGridViewLamphun: 'View Lamphun →',
     summaryNetFlowFiltered: 'Province Net Flow (Filtered)',
     summaryNetFlowAll: 'Province Net Flow (In − Out)',
@@ -131,6 +132,7 @@ export const en: Dictionary = {
     summaryPopulationAllSubdistricts: 'All Covered Subdistricts',
     summaryPopulationProvinceTotal: 'Province Total',
     summaryNoSubdistrictData: 'No subdistrict data for this province',
+    summaryNoSubdistrictDataMobile: 'No subdistrict data',
     summarySwitchToGrid: '100m Grid Mode →',
     summaryGoToTravel: 'Go to Travel →',
   },
@@ -162,6 +164,7 @@ export const en: Dictionary = {
   banners: {
     geoserverUnreachable:
       'Unable to connect to GeoServer — automatically retrying',
+    geoserverUnreachableMobile: 'Map server offline',
     provinceLoadFailed: 'Unable to load province data — please try again',
     routesLoadFailed: 'Unable to load travel routes — please try again',
     retrying: 'Retrying...',
@@ -169,10 +172,14 @@ export const en: Dictionary = {
     dismissGeoserverErrorAriaLabel: 'Dismiss GeoServer alert',
     softwareRendererNotice:
       'Browser is using Software (CPU) rendering — enable Hardware Acceleration for smoother map performance',
+    softwareRendererNoticeMobile: 'Software (CPU) mode',
     dismissNoticeAriaLabel: 'Dismiss notice',
     loadingAllProvinces: 'Loading data for all 3 provinces...',
+    loadingAllProvincesMobile: 'Loading 3 provinces...',
     loadingProvince: 'Loading province data...',
+    loadingProvinceMobile: 'Loading...',
     loadingHotspots: 'Loading grid points...',
+    loadingHotspotsMobile: 'Loading grid...',
   },
   contextMenu: {
     ariaLabel: 'Map context menu',
@@ -326,6 +333,7 @@ export const en: Dictionary = {
     waitingSecondaryNotice:
       'Waiting for 2nd subdistrict — click directly on the map',
     pickSecondMapHint: 'Click a 2nd subdistrict on the map to compare',
+    pickSecondMapHintMobile: 'Tap 2nd subdistrict',
     cancelCompareAriaLabel: 'Cancel comparison',
     metricCountAll: 'Count',
     metricFilteredCount: 'Count (Filtered)',
