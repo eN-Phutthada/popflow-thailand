@@ -125,7 +125,7 @@ app/
     └── viewportHud.ts         # Viewport HUD breakpoint & unified Mobile Bottom Sheet priority helpers
 
 components/ui/                 # Consolidated UI primitives: shadcn/ui (Badge, Button, Card, Command, Dialog,
-                               # DropdownMenu, Input, InputGroup, Popover, Select, Switch, Tabs, Textarea, Tooltip)
+                               # DropdownMenu, Input, InputGroup, Select, Tabs, Textarea, Tooltip)
                                # + app primitives (CollapsibleRegion, SegmentedPillSwitch)
 nginx/
 ├── geoserver-cache.conf       # Internal Nginx tile/WFS cache & gzip proxy (:8081)

@@ -3,8 +3,6 @@ import type { Dictionary } from '../types';
 export const en: Dictionary = {
   meta: {
     title: 'PopFlow Thailand — Population & Mobility Map',
-    description:
-      'Interactive geospatial platform for population density, origin-destination travel flows, and subdistrict migration analytics across Thailand.',
   },
   common: {
     all: 'All',
@@ -19,7 +17,6 @@ export const en: Dictionary = {
     routesUnit: 'routes',
     subdistrictsUnit: 'subdistricts',
     provinceBadge: 'Province',
-    allProvinces: 'All Provinces',
   },
   sidebar: {
     subtitle: 'Population & Mobility Map',
@@ -59,11 +56,8 @@ export const en: Dictionary = {
     tripDateLabel: 'Trip Date (Sep 2025)',
     migrationMonthLabel: 'Data Month',
     migrationTypeLabel: 'Migration Type',
-    missingMigrationTitle: 'No subdistrict migration data for this province',
     viewChiangMai: 'Chiang Mai',
     viewRoiEt: 'Roi Et',
-    missingGridTitle: 'No 100m Grid data for this province',
-    switchToLamphun: 'Switch to Lamphun →',
     searchPlaceholder: 'Search area or lat, lng...',
     searchingCoordAriaLabel: 'Looking up coordinate',
     clearSearchAriaLabel: 'Clear search',

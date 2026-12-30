@@ -133,7 +133,7 @@ export function mergeBounds(
   ];
 }
 
-export function isValidBoundsTuple(bounds: LngLatBoundsTuple): boolean {
+function isValidBoundsTuple(bounds: LngLatBoundsTuple): boolean {
   const [[swLng, swLat], [neLng, neLat]] = bounds;
   return (
     isValidLngLat(swLng, swLat) &&

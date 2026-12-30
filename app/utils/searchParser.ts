@@ -36,7 +36,7 @@ function normalizeQueryTokens(raw: string): string[] {
   return tokens;
 }
 
-export function matchesProvinceQuery(
+function matchesProvinceQuery(
   province: Pick<ProvinceOption, 'pro_code' | 'pro_th' | 'pro_en'>,
   rawQuery: string,
 ): boolean {
@@ -73,7 +73,7 @@ export function searchProvinces(
     .slice(0, limit);
 }
 
-export function matchesDistrictQuery(
+function matchesDistrictQuery(
   district: Pick<
     GeoServerDistrictProps,
     | 'tam_code'

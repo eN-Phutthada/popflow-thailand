@@ -3,8 +3,6 @@ import type { Dictionary } from '../types';
 export const th: Dictionary = {
   meta: {
     title: 'PopFlow Thailand — แผนที่ประชากรและการเดินทาง',
-    description:
-      'ระบบแผนที่วิเคราะห์ความหนาแน่นประชากร เส้นทางการเดินทาง และสถิติเข้า-ออกรายเขต/อำเภอของประเทศไทย',
   },
   common: {
     all: 'ทั้งหมด',
@@ -19,7 +17,6 @@ export const th: Dictionary = {
     routesUnit: 'เส้นทาง',
     subdistrictsUnit: 'ตำบล',
     provinceBadge: 'จังหวัด',
-    allProvinces: 'ทุกจังหวัด',
   },
   sidebar: {
     subtitle: 'แผนที่ประชากรและการเดินทาง',
@@ -59,11 +56,8 @@ export const th: Dictionary = {
     tripDateLabel: 'วันที่เดินทาง (ก.ย. 68)',
     migrationMonthLabel: 'เดือนข้อมูล',
     migrationTypeLabel: 'ประเภทการย้ายถิ่น',
-    missingMigrationTitle: 'ยังไม่มีข้อมูลย้ายถิ่นรายตำบลในจังหวัดนี้',
     viewChiangMai: 'ดูเชียงใหม่',
     viewRoiEt: 'ดูร้อยเอ็ด',
-    missingGridTitle: 'ยังไม่มีข้อมูล Grid Lat/Lng สำหรับจังหวัดนี้',
-    switchToLamphun: 'สลับไปดูจังหวัดลำพูน →',
     searchPlaceholder: 'ค้นหาตำบล / จังหวัด / พิกัด...',
     searchingCoordAriaLabel: 'กำลังค้นหาพิกัด',
     clearSearchAriaLabel: 'ล้างคำค้นหา',

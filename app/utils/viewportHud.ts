@@ -3,8 +3,8 @@ export type ViewportHudMode =
   | 'mobile-portrait'
   | 'mobile-landscape';
 
-export const MOBILE_HUD_BREAKPOINT_PX = 768;
-export const MOBILE_LANDSCAPE_MAX_HEIGHT_PX = 520;
+const MOBILE_HUD_BREAKPOINT_PX = 768;
+const MOBILE_LANDSCAPE_MAX_HEIGHT_PX = 520;
 
 export const MOBILE_PORTRAIT_MEDIA_QUERY = '(max-width: 767.98px)';
 export const MOBILE_LANDSCAPE_MEDIA_QUERY = '(max-height: 520px)';

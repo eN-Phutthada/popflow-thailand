@@ -16,7 +16,6 @@ export type CoordSearchErrorKey =
 export interface Dictionary {
   meta: {
     title: string;
-    description: string;
   };
   common: {
     all: string;
@@ -31,7 +30,6 @@ export interface Dictionary {
     routesUnit: string;
     subdistrictsUnit: string;
     provinceBadge: string;
-    allProvinces: string;
   };
   sidebar: {
     subtitle: string;
@@ -71,11 +69,8 @@ export interface Dictionary {
     tripDateLabel: string;
     migrationMonthLabel: string;
     migrationTypeLabel: string;
-    missingMigrationTitle: string;
     viewChiangMai: string;
     viewRoiEt: string;
-    missingGridTitle: string;
-    switchToLamphun: string;
     searchPlaceholder: string;
     searchingCoordAriaLabel: string;
     clearSearchAriaLabel: string;
