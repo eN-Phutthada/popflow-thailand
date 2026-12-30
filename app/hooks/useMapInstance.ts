@@ -198,6 +198,10 @@ export function useMapInstance({
   const [basemapMode, setBasemapMode] = useState<BasemapMode>(
     SATELLITE_TILE_URL ? 'satellite' : 'dark',
   );
+  const basemapModeRef = useRef<BasemapMode>(basemapMode);
+  useEffect(() => {
+    basemapModeRef.current = basemapMode;
+  }, [basemapMode]);
   const [softwareRendererNotice, setSoftwareRendererNotice] = useState(false);
   const fitProvinceBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -250,7 +254,8 @@ export function useMapInstance({
         around: 'center',
       },
       fadeDuration: softwareWebGL || prefersReducedMotion() ? 0 : 150,
-      maxTileCacheSize: softwareWebGL ? 80 : 150,
+      cancelPendingTileRequestsWhileZooming: true,
+      maxTileCacheSize: softwareWebGL ? 100 : 250,
       pixelRatio: softwareWebGL
         ? 1
         : typeof window !== 'undefined'
@@ -264,6 +269,12 @@ export function useMapInstance({
                 [BASEMAP_VECTOR_SOURCE_ID]: {
                   type: 'vector' as const,
                   url: `pmtiles://${BASEMAP_PMTILES_URL}`,
+                  bounds: [97.0, 5.2, 106.0, 20.8] as [
+                    number,
+                    number,
+                    number,
+                    number,
+                  ],
                   attribution: '© OpenStreetMap contributors',
                 },
               }
@@ -273,6 +284,12 @@ export function useMapInstance({
                 satellite: {
                   type: 'raster' as const,
                   tiles: [SATELLITE_TILE_URL],
+                  bounds: [97.0, 5.2, 106.0, 20.8] as [
+                    number,
+                    number,
+                    number,
+                    number,
+                  ],
                   tileSize: 256,
                   maxzoom: SATELLITE_TILE_URL.includes('eox.at') ? 14 : 18,
                   ...(SATELLITE_ATTRIBUTION
@@ -415,6 +432,47 @@ export function useMapInstance({
     });
     popupRef.current = popup;
 
+    let satelliteRetryCount = 0;
+    let satelliteRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearSatelliteRetryTimer = () => {
+      if (satelliteRetryTimer !== null) {
+        clearTimeout(satelliteRetryTimer);
+        satelliteRetryTimer = null;
+      }
+    };
+
+    const scheduleSatelliteRetry = () => {
+      if (!SATELLITE_TILE_URL) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (basemapModeRef.current !== 'satellite') return;
+      if (satelliteRetryCount >= 2 || satelliteRetryTimer !== null) return;
+
+      const delayMs = satelliteRetryCount === 0 ? 1200 : 3000;
+      satelliteRetryTimer = setTimeout(() => {
+        satelliteRetryTimer = null;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (basemapModeRef.current !== 'satellite') return;
+        satelliteRetryCount += 1;
+        const satSource = map.getSource('satellite') as
+          | RasterTileSource
+          | undefined;
+        satSource?.setTiles([SATELLITE_TILE_URL]);
+      }, delayMs);
+    };
+
+    map.on('sourcedata', (e) => {
+      if (e.sourceId === 'satellite' && e.isSourceLoaded) {
+        satelliteRetryCount = 0;
+        clearSatelliteRetryTimer();
+      }
+    });
+
+    map.on('idle', () => {
+      if (basemapModeRef.current === 'satellite') {
+        satelliteRetryCount = 0;
+      }
+    });
+
     const clearHotspotsLoading = () => {
       setLoadingHotspots(false);
       setWaitingHotspotHourLoad(false);
@@ -471,6 +529,8 @@ export function useMapInstance({
       ) {
         failedWmsSourcesRef.current.add(srcId);
         setGeoserverError('geoserver_unreachable');
+      } else if (srcId === 'satellite') {
+        scheduleSatelliteRetry();
       }
     });
 
@@ -729,6 +789,7 @@ export function useMapInstance({
     mapRef.current = map;
 
     return () => {
+      clearSatelliteRetryTimer();
       initAbort.abort();
       cleanupInteractions?.();
       window.removeEventListener('resize', handleResizePadding);

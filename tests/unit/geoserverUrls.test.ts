@@ -10,6 +10,7 @@ import {
   buildRouteHourlyWfsUrl,
   buildSingleSubdistrictHighlightWfsUrl,
   buildTopHotspotsWfsUrl,
+  resolveSatelliteTileUrl,
 } from '../../app/utils/geoserverUrls';
 import { DEFAULT_DEMOGRAPHIC_FILTER } from '../../app/utils/population';
 
@@ -101,5 +102,19 @@ describe('geoserverUrls', () => {
     const monthly = buildDistrictMonthlyWfsUrl('500101', 'migrate-out');
     expect(monthly).toContain('typeName=geonext%3Amobility_migration_monthly');
     expect(monthly).toContain('tam_code%3A500101%3Bmigration%3Amigrate-out');
+  });
+
+  it('resolves default Nginx-cached satellite tile URL and respects explicit env override', () => {
+    expect(resolveSatelliteTileUrl(undefined)).toBe(
+      '/api/geo/tiles/satellite/{z}/{y}/{x}',
+    );
+    expect(resolveSatelliteTileUrl('   ')).toBe(
+      '/api/geo/tiles/satellite/{z}/{y}/{x}',
+    );
+    expect(
+      resolveSatelliteTileUrl(
+        'https://example.com/sat/{z}/{y}/{x}.jpg',
+      ),
+    ).toBe('https://example.com/sat/{z}/{y}/{x}.jpg');
   });
 });

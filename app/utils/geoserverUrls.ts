@@ -30,8 +30,19 @@ export type BasemapMode = 'dark' | 'satellite';
 
 const GEOSERVER_BASE_URL =
   process.env.NEXT_PUBLIC_GEOSERVER_PROXY_PATH ?? '/api/geo';
-export const SATELLITE_TILE_URL =
-  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ?? '';
+
+export function resolveSatelliteTileUrl(
+  envUrl?: string,
+  proxyBase = GEOSERVER_BASE_URL,
+): string {
+  const trimmed = envUrl?.trim();
+  if (trimmed) return trimmed;
+  return `${proxyBase.replace(/\/+$/, '')}/tiles/satellite/{z}/{y}/{x}`;
+}
+
+export const SATELLITE_TILE_URL = resolveSatelliteTileUrl(
+  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL,
+);
 export const SATELLITE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_SATELLITE_ATTRIBUTION ?? '';
 

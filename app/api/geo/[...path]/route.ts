@@ -6,6 +6,7 @@ import {
 } from '../../../config/map.config';
 import {
   GEO_PROXY_ERROR_CACHE_CONTROL,
+  parseSatelliteTilePath,
   resolveClientIp,
   resolveGeoProxyCacheControl,
   validateGeoProxyQuery,
@@ -110,75 +111,100 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await context.params;
-  const upstreamPath = (path ?? []).join('/');
-  if (!ALLOWED_UPSTREAM_PATHS.has(upstreamPath)) {
-    return errorJson('Forbidden', 403);
-  }
+  const segments = path ?? [];
+  const satelliteTile = parseSatelliteTilePath(segments);
 
-  const queryValidationError = validateGeoProxyQuery(req.nextUrl.searchParams);
-  if (queryValidationError) {
-    return errorJson(queryValidationError, 400);
-  }
+  let targetUrl: string;
+  if (satelliteTile) {
+    if (req.nextUrl.searchParams.size > 0) {
+      return errorJson('Forbidden query parameters', 400);
+    }
+    const nginxOrigin = new URL(getUpstreamBaseUrl()).origin;
+    targetUrl = `${nginxOrigin}/tiles/satellite/${satelliteTile.z}/${satelliteTile.y}/${satelliteTile.x}`;
+  } else {
+    const upstreamPath = segments.join('/');
+    if (!ALLOWED_UPSTREAM_PATHS.has(upstreamPath)) {
+      return errorJson('Forbidden', 403);
+    }
 
-  const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
-  if (upstreamPath === `${GEOSERVER_WORKSPACE}/wms`) {
-    if (!ALLOWED_WMS_REQUESTS.has(reqOp)) {
-      return errorJson('Forbidden WMS operation', 403);
-    }
-    const layersParam = getParamCI(req.nextUrl.searchParams, 'layers');
-    const queryLayersParam = getParamCI(req.nextUrl.searchParams, 'query_layers');
-    const requestedLayers = [layersParam, queryLayersParam]
-      .filter(Boolean)
-      .flatMap((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
-    if (
-      requestedLayers.length === 0 ||
-      requestedLayers.some((l) => !ALLOWED_WMS_LAYERS.has(l))
-    ) {
-      return errorJson('Forbidden WMS layer', 403);
-    }
-  }
-  if (
-    upstreamPath === `${GEOSERVER_WORKSPACE}/gwc/service/wmts` &&
-    !ALLOWED_WMTS_REQUESTS.has(reqOp)
-  ) {
-    return errorJson('Forbidden WMTS operation', 403);
-  }
-  if (upstreamPath === `${GEOSERVER_WORKSPACE}/ows`) {
-    if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
-      return errorJson('Forbidden OWS operation', 403);
-    }
-    const typeName = getParamCI(req.nextUrl.searchParams, 'typeName');
-    if (!ALLOWED_WFS_TYPENAMES.has(typeName)) {
-      return errorJson('Forbidden WFS typeName', 403);
-    }
-    const outputFormat = getParamCI(
+    const queryValidationError = validateGeoProxyQuery(
       req.nextUrl.searchParams,
-      'outputFormat',
-    ).toLowerCase();
-    if (outputFormat && !ALLOWED_WFS_FORMATS.has(outputFormat)) {
-      return errorJson('Forbidden WFS outputFormat', 403);
+    );
+    if (queryValidationError) {
+      return errorJson(queryValidationError, 400);
     }
-    if (typeName === GEOSERVER_LAYERS.densityGrid) {
-      const maxFeaturesRaw = getParamCI(req.nextUrl.searchParams, 'maxFeatures');
-      const maxFeatures = Number(maxFeaturesRaw);
+
+    const reqOp = getParamCI(req.nextUrl.searchParams, 'request').toLowerCase();
+    if (upstreamPath === `${GEOSERVER_WORKSPACE}/wms`) {
+      if (!ALLOWED_WMS_REQUESTS.has(reqOp)) {
+        return errorJson('Forbidden WMS operation', 403);
+      }
+      const layersParam = getParamCI(req.nextUrl.searchParams, 'layers');
+      const queryLayersParam = getParamCI(
+        req.nextUrl.searchParams,
+        'query_layers',
+      );
+      const requestedLayers = [layersParam, queryLayersParam]
+        .filter(Boolean)
+        .flatMap((v) =>
+          v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        );
       if (
-        !Number.isFinite(maxFeatures) ||
-        maxFeatures <= 0 ||
-        maxFeatures > MAX_DENSITY_GRID_WFS_FEATURES
+        requestedLayers.length === 0 ||
+        requestedLayers.some((l) => !ALLOWED_WMS_LAYERS.has(l))
       ) {
-        return errorJson('Forbidden WFS bulk query', 403);
+        return errorJson('Forbidden WMS layer', 403);
       }
     }
-    const rate = checkWfsRateLimit(getClientIp(req));
-    if (!rate.allowed) {
-      return errorJson('Too many requests', 429, {
-        'Retry-After': String(rate.retryAfter),
-      });
+    if (
+      upstreamPath === `${GEOSERVER_WORKSPACE}/gwc/service/wmts` &&
+      !ALLOWED_WMTS_REQUESTS.has(reqOp)
+    ) {
+      return errorJson('Forbidden WMTS operation', 403);
     }
-  }
+    if (upstreamPath === `${GEOSERVER_WORKSPACE}/ows`) {
+      if (!ALLOWED_OWS_REQUESTS.has(reqOp)) {
+        return errorJson('Forbidden OWS operation', 403);
+      }
+      const typeName = getParamCI(req.nextUrl.searchParams, 'typeName');
+      if (!ALLOWED_WFS_TYPENAMES.has(typeName)) {
+        return errorJson('Forbidden WFS typeName', 403);
+      }
+      const outputFormat = getParamCI(
+        req.nextUrl.searchParams,
+        'outputFormat',
+      ).toLowerCase();
+      if (outputFormat && !ALLOWED_WFS_FORMATS.has(outputFormat)) {
+        return errorJson('Forbidden WFS outputFormat', 403);
+      }
+      if (typeName === GEOSERVER_LAYERS.densityGrid) {
+        const maxFeaturesRaw = getParamCI(
+          req.nextUrl.searchParams,
+          'maxFeatures',
+        );
+        const maxFeatures = Number(maxFeaturesRaw);
+        if (
+          !Number.isFinite(maxFeatures) ||
+          maxFeatures <= 0 ||
+          maxFeatures > MAX_DENSITY_GRID_WFS_FEATURES
+        ) {
+          return errorJson('Forbidden WFS bulk query', 403);
+        }
+      }
+      const rate = checkWfsRateLimit(getClientIp(req));
+      if (!rate.allowed) {
+        return errorJson('Too many requests', 429, {
+          'Retry-After': String(rate.retryAfter),
+        });
+      }
+    }
 
-  const query = req.nextUrl.searchParams.toString();
-  const targetUrl = `${getUpstreamBaseUrl()}/${upstreamPath}${query ? `?${query}` : ''}`;
+    const query = req.nextUrl.searchParams.toString();
+    targetUrl = `${getUpstreamBaseUrl()}/${upstreamPath}${query ? `?${query}` : ''}`;
+  }
 
   try {
     const upstreamRes = await fetch(targetUrl, {
@@ -203,7 +229,9 @@ export async function GET(
 
     responseHeaders.set(
       'Cache-Control',
-      resolveGeoProxyCacheControl(upstreamRes.status),
+      resolveGeoProxyCacheControl(upstreamRes.status, {
+        isSatelliteTile: Boolean(satelliteTile),
+      }),
     );
 
     const cacheStatus = upstreamRes.headers.get('x-cache-status');

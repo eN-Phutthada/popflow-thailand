@@ -1,16 +1,58 @@
 export const GEO_PROXY_SUCCESS_CACHE_CONTROL =
   'public, max-age=300, stale-while-revalidate=3600';
 
+export const GEO_PROXY_SATELLITE_CACHE_CONTROL =
+  'public, max-age=604800, immutable';
+
 export const GEO_PROXY_ERROR_CACHE_CONTROL = 'no-store';
 
+export interface GeoProxyCacheControlOptions {
+  isSatelliteTile?: boolean;
+}
+
 /**
- * Resolves the Cache-Control header for read-only GeoServer proxy responses.
+ * Resolves the Cache-Control header for read-only GeoServer/Basemap proxy responses.
  * Only HTTP 200 OK responses are cacheable; all errors return `no-store`.
  */
-export function resolveGeoProxyCacheControl(status: number): string {
-  return status === 200
-    ? GEO_PROXY_SUCCESS_CACHE_CONTROL
-    : GEO_PROXY_ERROR_CACHE_CONTROL;
+export function resolveGeoProxyCacheControl(
+  status: number,
+  options: GeoProxyCacheControlOptions = {},
+): string {
+  if (status !== 200) return GEO_PROXY_ERROR_CACHE_CONTROL;
+  return options.isSatelliteTile
+    ? GEO_PROXY_SATELLITE_CACHE_CONTROL
+    : GEO_PROXY_SUCCESS_CACHE_CONTROL;
+}
+
+const NON_NEGATIVE_INT_RE = /^\d+$/;
+
+/**
+ * Strictly validates and parses `tiles/satellite/{z}/{y}/{x}` proxy segments.
+ * Enforces exact 5-segment structure, integer `z` in `0..18`, and non-negative
+ * integer `y`/`x` coordinates (blocking path traversal or malformed segments).
+ */
+export function parseSatelliteTilePath(
+  segments: readonly string[],
+): { z: number; y: number; x: number } | null {
+  if (segments.length !== 5) return null;
+  if (segments[0] !== 'tiles' || segments[1] !== 'satellite') return null;
+
+  const [, , zRaw, yRaw, xRaw] = segments;
+  if (
+    !NON_NEGATIVE_INT_RE.test(zRaw) ||
+    !NON_NEGATIVE_INT_RE.test(yRaw) ||
+    !NON_NEGATIVE_INT_RE.test(xRaw)
+  ) {
+    return null;
+  }
+
+  const z = Number(zRaw);
+  const y = Number(yRaw);
+  const x = Number(xRaw);
+  if (!Number.isSafeInteger(z) || z < 0 || z > 18) return null;
+  if (!Number.isSafeInteger(y) || !Number.isSafeInteger(x)) return null;
+
+  return { z, y, x };
 }
 
 const CRITICAL_QUERY_PARAMS = new Set([

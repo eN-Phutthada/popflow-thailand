@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   GEO_PROXY_ERROR_CACHE_CONTROL,
+  GEO_PROXY_SATELLITE_CACHE_CONTROL,
   GEO_PROXY_SUCCESS_CACHE_CONTROL,
   normalizeClientIp,
+  parseSatelliteTilePath,
   resolveClientIp,
   resolveGeoProxyCacheControl,
   validateGeoProxyQuery,
@@ -98,6 +100,12 @@ describe('resolveGeoProxyCacheControl', () => {
     expect(resolveGeoProxyCacheControl(200)).toBe(
       'public, max-age=300, stale-while-revalidate=3600',
     );
+    expect(
+      resolveGeoProxyCacheControl(200, { isSatelliteTile: true }),
+    ).toBe(GEO_PROXY_SATELLITE_CACHE_CONTROL);
+    expect(
+      resolveGeoProxyCacheControl(200, { isSatelliteTile: true }),
+    ).toBe('public, max-age=604800, immutable');
   });
 
   it('returns no-store for all non-200 error responses', () => {
@@ -105,8 +113,39 @@ describe('resolveGeoProxyCacheControl', () => {
       expect(resolveGeoProxyCacheControl(status)).toBe(
         GEO_PROXY_ERROR_CACHE_CONTROL,
       );
+      expect(
+        resolveGeoProxyCacheControl(status, { isSatelliteTile: true }),
+      ).toBe('no-store');
       expect(resolveGeoProxyCacheControl(status)).toBe('no-store');
     }
+  });
+});
+
+describe('parseSatelliteTilePath', () => {
+  it('accepts strictly valid 5-segment tiles/satellite/{z}/{y}/{x} paths within z=0..18', () => {
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '0', '0', '0'])).toEqual({
+      z: 0,
+      y: 0,
+      x: 0,
+    });
+    expect(
+      parseSatelliteTilePath(['tiles', 'satellite', '14', '7321', '12695']),
+    ).toEqual({ z: 14, y: 7321, x: 12695 });
+    expect(
+      parseSatelliteTilePath(['tiles', 'satellite', '18', '100', '200']),
+    ).toEqual({ z: 18, y: 100, x: 200 });
+  });
+
+  it('rejects out-of-range zoom, non-numeric segments, path traversal, and wrong segment counts', () => {
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '19', '0', '0'])).toBeNull();
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '-1', '0', '0'])).toBeNull();
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '12', 'abc', '0'])).toBeNull();
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '12', '..', '0'])).toBeNull();
+    expect(parseSatelliteTilePath(['tiles', 'satellite', '12', '10'])).toBeNull();
+    expect(
+      parseSatelliteTilePath(['tiles', 'satellite', '12', '10', '20', 'extra']),
+    ).toBeNull();
+    expect(parseSatelliteTilePath(['tiles', 'labels', '12', '10', '20'])).toBeNull();
   });
 });
 
