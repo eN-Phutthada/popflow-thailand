@@ -12,10 +12,13 @@
  *   yarn demo:tunnel --port=3001 --with-app   # Use a custom local port
  *   yarn demo:tunnel --protocol=http2         # Force HTTP/2 if UDP/QUIC 7844 is blocked
  *   yarn demo:tunnel --name=popflow-demo      # Run a configured Named Tunnel
+ *   yarn demo:tunnel --with-app --build --gate --watermark  # Private demo with passcode + watermark
+ *   yarn demo:tunnel --with-app --passcode=MY-CODE          # Explicit Access Gate passcode
  *   yarn demo:tunnel --skip-check             # Skip preflight check before opening tunnel
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -40,8 +43,14 @@ Options:
   --protocol <quic|http2> Override cloudflared transport protocol (use http2 if UDP 7844 is blocked)
   --with-app              Start local Next.js server (127.0.0.1, TRUST_CLOUDFLARE_TUNNEL=true)
   --build                 Run production build before starting Next.js (implies --with-app)
+  --gate                  Enable Access Gate (uses $DEMO_ACCESS_CODE or generates a temporary passcode)
+  --passcode <value>      Enable Access Gate with an explicit passcode (overrides --gate)
+  --watermark [text]      Enable internal watermark (sets NEXT_PUBLIC_WATERMARK_TEXT; requires --build)
   --skip-check            Skip demo preflight check before starting cloudflared
   -h, --help              Show this help message
+
+Shortcut:
+  yarn demo:tunnel:private  Equivalent to --with-app --build --gate --watermark
 `);
   process.exit(0);
 }
@@ -95,6 +104,41 @@ if (protocol && !['quic', 'http2', 'auto'].includes(protocol)) {
 const shouldBuild = args.includes('--build');
 const withApp = args.includes('--with-app') || shouldBuild;
 const skipCheck = args.includes('--skip-check');
+
+const PASSCODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const DEFAULT_WATERMARK_TEXT = 'CONFIDENTIAL — INTERNAL DEMO';
+
+function generateTempPasscode() {
+  const bytes = crypto.randomBytes(8);
+  let chars = '';
+  for (let i = 0; i < 8; i += 1) {
+    chars += PASSCODE_ALPHABET[bytes[i] & 31];
+  }
+  return `POP-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+const explicitPasscode = getArgValue(['--passcode']);
+const hasGateFlag = args.includes('--gate');
+const envPasscode = process.env.DEMO_ACCESS_CODE?.trim() || null;
+const effectivePasscode =
+  explicitPasscode ||
+  (hasGateFlag ? envPasscode || generateTempPasscode() : envPasscode);
+
+const hasWatermarkFlag = args.some(
+  (token) => token === '--watermark' || token.startsWith('--watermark='),
+);
+const explicitWatermark = getArgValue(['--watermark']);
+const envWatermark = process.env.NEXT_PUBLIC_WATERMARK_TEXT?.trim() || null;
+const effectiveWatermark =
+  explicitWatermark ||
+  (hasWatermarkFlag ? envWatermark || DEFAULT_WATERMARK_TEXT : envWatermark);
+
+const demoExtraEnv = {
+  ...(effectivePasscode ? { DEMO_ACCESS_CODE: effectivePasscode } : {}),
+  ...(effectiveWatermark
+    ? { NEXT_PUBLIC_WATERMARK_TEXT: effectiveWatermark }
+    : {}),
+};
 
 const children = new Set();
 let shuttingDown = false;
@@ -243,6 +287,7 @@ function startLocalApp() {
         ...process.env,
         NODE_ENV: 'production',
         TRUST_CLOUDFLARE_TUNNEL: 'true',
+        ...demoExtraEnv,
       },
     },
   );
@@ -318,11 +363,19 @@ function startCloudflared(cloudflaredBin) {
       ? '  Status: [READY] Tunnel registered & DNS resolved via Cloudflare DoH'
       : '  Status: [WARN] Tunnel registered, but DNS is still propagating.\n' +
         '          Wait ~10s and run `ipconfig /flushdns` if the browser shows NXDOMAIN.';
+    const gateLine = effectivePasscode
+      ? `  Access Gate: ENABLED (Passcode: ${effectivePasscode})\n`
+      : '';
+    const watermarkLine = effectiveWatermark
+      ? `  Watermark:   ${effectiveWatermark}\n`
+      : '';
     console.log(
       `\n============================================================\n` +
         `  PopFlow Thailand Public Demo URL:\n` +
         `  ${url}\n` +
         `  Target: ${targetUrl}\n` +
+        `${gateLine}` +
+        `${watermarkLine}` +
         `${statusLine}\n` +
         `  Press Ctrl+C to close the public tunnel immediately.\n` +
         `============================================================\n`,
@@ -407,12 +460,19 @@ async function main() {
     );
   }
 
+  if (hasWatermarkFlag && !shouldBuild) {
+    console.warn(
+      '[WARN] `--watermark` sets NEXT_PUBLIC_WATERMARK_TEXT, which is baked into the client bundle at build time.\n' +
+        '       Re-run with `--build` (e.g. `yarn demo:tunnel:private` or `--with-app --build --watermark`) to apply it.',
+    );
+  }
+
   if (shouldBuild) {
     runSyncOrExit(
       'yarn',
       ['build'],
       'Building Next.js production bundle',
-      { NODE_ENV: 'production' },
+      { NODE_ENV: 'production', ...demoExtraEnv },
       process.platform === 'win32',
     );
   }

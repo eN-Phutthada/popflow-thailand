@@ -67,9 +67,19 @@ yarn demo:tunnel --with-app
 # หรือ build production ใหม่ก่อนแล้วเปิด Tunnel ทันที
 yarn demo:tunnel --with-app --build
 
+# แบบ Private Demo (Build + เปิด Access Gate สุ่มรหัสผ่านชั่วคราว + ลายน้ำภายใน + Quick Tunnel)
+yarn demo:tunnel:private
+
+# หรือกำหนดรหัสผ่าน Access Gate / ข้อความลายน้ำเองผ่าน CLI flags
+yarn demo:tunnel --with-app --build --passcode=YOUR-CODE --watermark="INTERNAL DEMO"
+
 # หรือกรณีสตาร์ท Next.js / Docker ไว้แล้ว (ต้องตั้ง TRUST_CLOUDFLARE_TUNNEL=true) ต้องการแค่ preflight + เปิด Quick Tunnel
 yarn demo:tunnel
 ```
+
+- `--gate` จะใช้ `DEMO_ACCESS_CODE` จาก environment หากตั้งไว้ หรือสุ่มรหัสผ่านชั่วคราวต่อรอบ (`POP-XXXX-XXXX`) และพิมพ์แสดงในแบนเนอร์พร้อมลิงก์ `https://*.trycloudflare.com`
+- `--passcode=<value>` ใช้กำหนด `DEMO_ACCESS_CODE` เอง (มีผลเหนือ `--gate`)
+- `--watermark` / `--watermark=<text>` ใช้ตั้ง `NEXT_PUBLIC_WATERMARK_TEXT` (ค่าเริ่มต้น `CONFIDENTIAL — INTERNAL DEMO`) ซึ่งต้องใช้คู่กับ `--build` เพื่อให้ค่าถูกฝังลง client bundle
 
 หรือรัน `cloudflared` โดยตรง:
 

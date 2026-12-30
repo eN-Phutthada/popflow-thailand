@@ -11,6 +11,7 @@
     "audit:ui": "node scripts/audit/ui-button-audit.mjs",
     "demo:check": "node scripts/demo/demo-preflight.mjs",
     "demo:tunnel": "node scripts/demo/demo-tunnel.mjs",
+    "demo:tunnel:private": "node scripts/demo/demo-tunnel.mjs --with-app --build --gate --watermark",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
   },
